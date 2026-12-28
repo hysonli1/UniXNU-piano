@@ -1,0 +1,16 @@
+# Optional 4 KiB CPU kernel configuration for piano (scripts/package.sh --page-size 4k).
+# The default macOS 27.3 build uses piano_macos_defconfig (16 KiB CPU + 4 KiB
+# GPU SMMU pages). Values here mirror it except for the CPU page size and the
+# derived CS hash cache setting.
+CONFIG_XNU_BUILD_ARCHIVES=y
+CONFIG_XNU_ARM64_16K_PAGES=n
+CONFIG_XNU_NATIVE_CS_HASH_CACHE=y
+CONFIG_XNU_CRYPTO_BOOTSTRAP="source"
+CONFIG_XNU_DT_PANIC_REGION=y
+CONFIG_XNU_ARMVIRT_PLATFORM=n
+CONFIG_XNU_ARM_DT_PLATFORM=y
+CONFIG_XNU_ARMCPU=y
+CONFIG_XNU_KERNEL_CHAINED_FIXUPS=y
+CONFIG_XNU_NATIVE_LEGACY_DISPLAY=y
+CONFIG_XNU_NATIVE_ADRENO=n
+# CONFIG_XNU_NATIVE_UFS is not set

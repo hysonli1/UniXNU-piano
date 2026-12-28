@@ -1,0 +1,4 @@
+# Required firmware inputs for Xiaomi Pad 8 Pro (piano, SM8750, Adreno 830):
+# relative path | source | SHA-256 | consumer
+# Pending: fill each entry from the piano stock firmware package once the
+# vendor archive and its hashes are recorded in the porting record.

@@ -1,0 +1,13 @@
+# Local build inputs and overrides
+/local.toml
+/unixnu.local.toml
+# Build outputs and caches
+/build/
+/out/
+/.cache/
+__pycache__/
+*.pyc
+# Local agent state
+/.dsh-meow/
+# OS metadata
+.DS_Store

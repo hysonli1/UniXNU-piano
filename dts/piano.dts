@@ -1,0 +1,22 @@
+/dts-v1/;
+/include/ "sm8750.dtsi"
+
+/ {
+    model = "Xiaomi Pad 8 Pro (piano)";
+    compatible = "xiaomi,piano", "qcom,sm8750";
+
+    /*
+     * Placeholder memory map: the zero range marks the RAM layout as not yet
+     * calibrated. Xiaomi Pad 8 Pro (piano) has 12 GiB RAM; replace base/size
+     * from the piano stock FDT/DTB (and the DarwinBoot handoff) before any
+     * device build. macOS only receives the windows DarwinBoot publishes.
+     */
+    memory@0 {
+        device_type = "memory";
+        reg = <0 0 0 0>;
+    };
+};
+
+// TODO(piano): enable the calibrated CPU nodes from sm8750.dtsi and fill in
+// reserved memory carveouts, UFS/display/touch/PMIC wiring and firmware inputs
+// from the real device FDT/DTB and the uefi-piano checkout.

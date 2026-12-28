@@ -1,0 +1,27 @@
+# Kernel configuration for Xiaomi Pad 8 Pro (piano, 12G+256G, SM8750, Adreno 830).
+# OS profile: macOS 27.3 (macos-27.3-26C5035r).
+# Hybrid page tables: 16 KiB CPU pages + 4 KiB GPU SMMU pages.
+# CONFIG_XNU_<NAME> becomes XNU_<NAME> for the kernel build script.
+# This file is applied after the config fragments (arch common.config,
+# soc sm8750.config, os macos.config), so values set here override them. Like
+# the template example_defconfig and the reference sheng macOS defconfig, the
+# initial piano configuration uses a source crypto bootstrap with 16 KiB CPU
+# pages: macos.config's prelinked bootstrap / CS hash cache settings are
+# overridden here until prelink and the macOS ABI fixtures exist for piano.
+CONFIG_XNU_BUILD_ARCHIVES=y
+CONFIG_XNU_ARM64_16K_PAGES=y
+CONFIG_XNU_NATIVE_CS_HASH_CACHE=n
+CONFIG_XNU_CRYPTO_BOOTSTRAP="source"
+# sm8750.config additionally sets NATIVE_ARCH_TIMER=y and NATIVE_PAN=y (Oryon).
+CONFIG_XNU_DT_PANIC_REGION=y
+CONFIG_XNU_ARMVIRT_PLATFORM=n
+CONFIG_XNU_ARM_DT_PLATFORM=y
+CONFIG_XNU_ARMCPU=y
+CONFIG_XNU_KERNEL_CHAINED_FIXUPS=y
+# GOP framebuffer text console (GopFramebuffer selected in board.toml); the
+# board still needs its display archive build recipe before linking.
+CONFIG_XNU_NATIVE_LEGACY_DISPLAY=y
+# No Adreno 830 GPU backend is selected yet (Adreno740/NativeMetal are A740/SM8550).
+CONFIG_XNU_NATIVE_ADRENO=n
+# No piano storage driver yet; SM8750 UFS still needs a board-selected implementation.
+# CONFIG_XNU_NATIVE_UFS is not set

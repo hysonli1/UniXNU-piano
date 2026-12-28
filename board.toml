@@ -1,0 +1,138 @@
+# UniXNU board: Xiaomi Pad 8 Pro (piano, 12G+256G), SM8750, Adreno 830.
+# Target OS: macOS 27.3, profile macos-27.3-26C5035r (Mac17,11 identity).
+# Initial scaffold: hardware values that are not yet taken from piano stock
+# firmware (FDT/DTB) or the uefi-piano checkout are marked TODO/pending below.
+schema_version = 2
+
+[board]
+name = "piano"
+soc = "SM8750"
+soc_source = "sm8750"
+os_profile = "macos-27.3-26C5035r"
+description = "Xiaomi Pad 8 Pro (piano, 12G+256G), SM8750, Adreno 830"
+kit = "piano"
+
+[arch]
+# Default 16 KiB CPU + 4 KiB GPU SMMU hybrid page tables (macOS 27.3 default).
+page_size = 16384
+
+[components]
+# Arrays replace inherited lists, so this is the complete macOS 27.3 selection.
+# - ArmDTPlatform/ArmCpu: generic ARM64 DT platform and CPU bring-up (arch profile).
+# - SoftwareAES: software AES accelerator used by AppleImage4/AKS on macOS.
+# - XnuPrelink: retained kernelcache prelink tooling (arch profile).
+# - DarwinBoot: UEFI XNU loader.
+# - GopFramebuffer: UEFI GOP framebuffer handoff for the text console.
+# - AppleKeyStoreState: AppleKeyStore state and selector handling (macOS 27.3 ABI).
+# Deliberately not selected in this initial commit:
+# - Adreno740/NativeMetal: catalog driver targets Adreno 740 / SM8550 and pulls
+#   Sm8550Platform; piano is Adreno 830 / SM8750 and has no A830 backend yet.
+#   [payload.runtime] gpu_addon is false until that backend exists.
+# - NativeIOA2Audio: iPadOS 27 ABI only; macOS audio needs a HAL bundle (pending).
+include = [
+  "ArmDTPlatform",
+  "ArmCpu",
+  "SoftwareAES",
+  "XnuPrelink",
+  "DarwinBoot",
+  "GopFramebuffer",
+  "AppleKeyStoreState",
+]
+
+[kernel]
+defconfig = "piano_macos_defconfig"
+# Full ordered lists: arrays replace the values inherited from arch/soc/os.
+config_fragments = ["arch:configs/common.config", "soc:configs/sm8750.config", "os:configs/macos.config"]
+patch_series = ["arch:patches/xnu/series", "soc:patches/xnu/series", "os:patches/xnu/series", "device:patches/xnu/series"]
+# Arch profile's complete recipe list plus the selected kernel-stage component
+# AppleKeyStoreState. GopFramebuffer is embedded-stage and still needs a board
+# build recipe (not present yet) before XNU_NATIVE_LEGACY_DISPLAY can link.
+archives = [
+  "build-corecrypto-14.py",
+  "build-corecrypto-14.py --namespace",
+  "component:ArmDTPlatform",
+  "component:ArmCpu",
+  "component:SoftwareAES",
+  "build-software-aes-bindings.py",
+  "build-mockfs-fixture.py",
+  "build-libpthread-kernel.py",
+  "component:AppleKeyStoreState",
+]
+
+[device_tree]
+source = "device:dts/piano.dts"
+include_dirs = ["soc:dts"]
+
+[firmware]
+# Planned uefi-piano (Mu-Silicium) layout: the DSC, Resources/Configs/piano.toml
+# and any preflight scripts live in uefi-piano and are not created here.
+config = "piano"
+dsc = "Platforms/Xiaomi/pianoPkg/piano.dsc"
+fd = "Build/pianoPkg/{target}_CLANGPDB/FV/SILICIUM_UEFI.fd"
+packages = [
+  "{uefi}",
+  "{uefi}/Platforms/Xiaomi",
+  "{uefi}/Silicon/Qualcomm",
+  "{uefi}/Common/Mu",
+  "{uefi}/Common/Mu_OEM_Sample",
+  "{uefi}/Silicon/Silicium",
+  "{uefi}/Silicium-ACPI",
+  "{uefi}/Silicium-ACPI/Platforms/Xiaomi",
+  "{uefi}/Silicium-ACPI/Silicon/Qualcomm",
+  "{tree}/package",
+  "{tree}/drivers/DarwinBoot",
+  "{tree}/kits/piano",
+  "{edk2}",
+]
+
+[firmware.defines]
+DEVICE_MODEL = "piano"
+
+[bootimg]
+# TODO(piano): firmware DTB for the boot image (produced by uefi-piano preflight):
+# dtb = "build/piano/piano.dtb"
+
+[bootimg.image]
+# Android boot image header v4 with embedded UEFI-chunked UNXNFAT1 payload.
+header_version = 4
+embed_ramdisk_in_kernel = true
+ramdisk_compression = "uefi-chunks"
+
+[payload]
+volume = "PIANO"
+# macOS 27.3 logical payload budget recommended by docs/zh/porting/macos.md.
+size_mib = 200
+loader = "firmware"
+title = "UniXNU"
+# macOS 27.3 baseline: verbose serial/on-screen console and software AKS identity
+# (aks-data-identity=2 pairs with unique_chip_id = "required"). Hardware switches
+# for storage, display scanout, touch, Wi-Fi, audio and power are added after
+# bring-up; no GPU switches until an Adreno 830 backend exists.
+kernel_args = ["-v", "serial=3", "vc-text=1", "aks=1", "aks-sls=3", "aks-data-identity=2"]
+
+[payload.runtime]
+tool = "scripts/build-boot-runtime.py"
+target = "macos27"
+build = "26C5035r"
+# Intended mainline backend once an Adreno 830 backend exists; the GPU addon is
+# disabled for now because no selected component builds a Metal plugin.
+gpu_backend = "native"
+gpu_addon = false
+# Initial conservative Data size; set with the piano userdata geometry (256G).
+data_gib = 64
+data_seed_tool = "scripts/make-macos-data-seed.py"
+skip_setup = true
+trust_components = ["StaticTrustCache", "Cryptex1,SystemTrustCache", "Cryptex1,AppTrustCache"]
+
+[payload.adt]
+# T6050, the chip ID of Mac17,11 (from docs/zh/porting/macos.md).
+chip_id = "6050"
+# With kernel arg aks-data-identity=2, each device persists a unique AKS identity.
+unique_chip_id = "required"
+
+[package]
+# The UniXNU checkout, relative to this repository.
+unixnu = "../UniXNU"
+
+[package.defconfig]
+"macos-27.3-26C5035r" = "piano_macos_defconfig"

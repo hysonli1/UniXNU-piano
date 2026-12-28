@@ -1,0 +1,189 @@
+schema_version = 1
+
+[device]
+name = "piano"
+soc = "SM8750"
+os_profile = "macos-27.3-26C5035r"
+summary = "Xiaomi Pad 8 Pro (piano, 12G+256G, SM8750, Adreno 830) macOS 27.3 port. Initial repository scaffold: upstream UniXNU pinned, SM8750 common support fixed, macOS 27.3 defconfig and DTS entry created. Hardware inputs (RAM map, CPU enablement, reserved memory, storage, display, touch, GPU) and uefi-piano are still pending."
+
+[[area]]
+id = "configuration"
+status = "planned"
+components = ["SoftwareAES", "AppleKeyStoreState"]
+paths = ["board.toml", "feeds.toml", "porting.toml", "README.md", "AGENTS.md", "configs/**", ".gitignore", ".gitattributes", ".github/**", "local.toml.example"]
+inputs = ["SM8750 SoC (soc:sm8750 pinned to UniXNU-sm8750-common feaa135df4763e3c19a155402e6b17b124a12e13), macOS 27.3 profile macos-27.3-26C5035r, piano identity (12G+256G, Adreno 830, T6050/Mac17,11 ADT), security state (SoftwareAES, AppleKeyStoreState) and optional Apple ID compatibility (apple_auth_compat)."]
+configuration = ["board.toml schema_version = 2: [board] piano/SM8750/sm8750, [arch] page_size = 16384 (16 KiB CPU + 4 KiB GPU SMMU), [kernel] config_fragments arch+soc+os and the full archives list (arch defaults + component:AppleKeyStoreState), [components] macOS 27.3 subset (no Adreno740/NativeMetal and no NativeIOA2Audio yet), [payload] 200 MiB PIANO volume, chip_id 6050 and runtime macos27/26C5035r.", "configs/piano_macos_defconfig (16 KiB default, source crypto bootstrap, NativeMetal/Adreno n) and optional configs/piano_macos_4k_defconfig; Mac17,11 chip ID 6050 from docs/zh/porting/macos.md.", "DTS entry device:dts/piano.dts includes sm8750.dtsi from soc:dts with a zero placeholder memory node."]
+procedure = ["git clone --recurse-submodules https://github.com/UniXNU/UniXNU.git; cp -R ../UniXNU/examples/device .; rename defconfig and DTS; fill board.toml, feeds.toml and porting.toml; python3 -m tomllib to validate; git init -b main and initial commit."]
+findings = ["Initial scaffold only: no build or hardware observation yet. The SM8750 common repository itself is an early extraction (no A830 GPU backend); Adreno740/NativeMetal were therefore not selected and gpu_addon is false until an Adreno 830 driver exists."]
+completion = ["All source pins resolve; every selected component and dependency has a record; status shows the intended macOS 27.3 profile, security settings and patch order."]
+limits = ["Hardware inputs are pending; the committed config is not expected to build or boot yet."]
+next_action = ["Calibrate RAM/CPU/reserved memory and peripheral wiring from the piano stock FDT/DTB (refs/), then connect uefi-piano."]
+evidence = []
+
+[[area]]
+id = "firmware"
+status = "planned"
+components = ["DarwinBoot"]
+paths = ["proprietary-files.txt", "scripts/extract-files.py", "scripts/stage-*", "firmware/**", "board.toml"]
+inputs = ["UEFI firmware checkout uefi-piano (Mu-Silicium layout: Platforms/Xiaomi/pianoPkg/piano.dsc, Resources/Configs/piano.toml, Build/pianoPkg/{target}_CLANGPDB/FV/SILICIUM_UEFI.fd), piano stock firmware archive and proprietary firmware inputs (GPU ZAP/GMU firmware etc.)."]
+configuration = ["Record board.toml [firmware] fields (config, dsc, fd, packages), [firmware.image] pins and proprietary-files.txt hashes once the uefi-piano and vendor archive inputs are available."]
+procedure = ["Follow the firmware and boot stage in the porting guide and record the actual commands."]
+findings = ["No firmware archive, DSC or preflight script exists yet; the board.toml firmware paths are planned placeholders for uefi-piano and no build was attempted."]
+completion = ["Firmware image builds, enters UniXNU via DarwinBoot, publishes the GOP framebuffer and preserves the documented memory reservations."]
+limits = ["Firmware inputs and uefi-piano are outside this repository and pending."]
+next_action = ["Create uefi-piano with piano.dsc/piano.toml and add the firmware preflight/extract scripts to this repository."]
+evidence = []
+
+[[area]]
+id = "cpu"
+status = "planned"
+components = ["ArmDTPlatform", "ArmCpu"]
+paths = ["dts/piano.dts", "package/CpuFreq*", "scripts/*armcpu*"]
+inputs = ["SM8750 CPU topology (8 Oryon cores, affinities 0,0x100,...,0x10100, two clusters per sm8750.dtsi), GICv3 at 0x16000000, 19.2 MHz timer, PSCI SMC conduit and the SM8750 SMP patch in soc:patches/xnu/series."]
+configuration = ["DTS includes sm8750.dtsi; CPU nodes stay disabled until calibrated from the piano FDT; ArmDTPlatform/ArmCpu selected in [components]."]
+procedure = ["Follow the CPU and interrupts stage in the porting guide and record the actual commands."]
+findings = ["No CPU bring-up or hardware observation yet; SM8750 CPU affinities and the two-cluster SMP candidate are unverified on piano."]
+completion = ["Every enabled CPU reaches its entry checkpoint and timer/IPI handling works on each enabled CPU."]
+limits = ["DTS CPU enablement and interrupt wiring are pending hardware inputs."]
+next_action = ["Enable the calibrated CPU nodes and verify timer/IPI handling on piano."]
+evidence = []
+
+[[area]]
+id = "memory"
+status = "planned"
+components = []
+paths = ["dts/**", "package/*Smmu*", "package/*Memory*", "scripts/*smmu*", "scripts/*memory*"]
+inputs = ["12 GiB DRAM memory map from the piano stock FDT/DTB (base/size placeholders, reserved carveouts, DarwinBoot handoff windows) and SM8750 SMMU stream IDs for 16 KiB CPU + 4 KiB GPU SMMU hybrid page tables."]
+configuration = ["[arch] page_size = 16384 and CONFIG_XNU_ARM64_16K_PAGES=y; dts/piano.dts memory@0 reg is a zero placeholder to be replaced from real device evidence."]
+procedure = ["Follow the memory and DMA stage in the porting guide and record the actual commands."]
+findings = ["No memory map calibration yet; ArmSmmu4K is not selected because no SM8750/piano GPU or DMA consumer is enabled in this scaffold."]
+completion = ["All handoff regions are accounted for, hybrid translation operates cleanly and each enabled DMA engine accesses its allocated range with the documented cache policy."]
+limits = ["Memory map and reserved regions are pending real device FDT/DTB evidence."]
+next_action = ["Collect the piano stock FDT/DTB memory map and replace the zero placeholder in dts/piano.dts."]
+evidence = []
+
+[[area]]
+id = "storage"
+status = "planned"
+components = []
+paths = ["package/*Ufs*", "package/*Storage*", "scripts/*ufs*", "scripts/*storage*", "scripts/*userdata*", "scripts/*root*"]
+inputs = ["SM8750 UFS host (sm8750.dtsi ufs@1d84000, gcc clock controller), userdata partition geometry and root verification inputs (RamBlock, VerifiedRoot, macOS owner root windows) for piano."]
+configuration = ["Record [userdata] geometry, UFS DTS properties and storage defconfig values; CONFIG_XNU_NATIVE_UFS is currently unset."]
+procedure = ["Follow the storage and root stage in the porting guide and record the actual commands."]
+findings = ["No storage driver selected or data partition inventory yet; macOS userdata windows (OS, SystemOS, App) and Data geometry are undefined."]
+completion = ["Host/reads/root/persistence checks pass: controller, capacity, GPT, OS/SystemOS windows within userdata and persistent Data writes."]
+limits = ["Storage hardware inputs and driver implementation are pending."]
+next_action = ["Inventory SM8750 UFS/GCC resources and piano partition layout, then select a storage implementation."]
+evidence = []
+
+[[area]]
+id = "display"
+status = "planned"
+components = ["GopFramebuffer"]
+paths = ["dts/piano.dts", "package/*Display*", "package/*Framebuffer*", "package/*Backlight*", "package/AppleARMBacklight.cpp", "package/GeniI2c*", "scripts/*display*", "scripts/*gop*", "scripts/*framebuffer*"]
+inputs = ["UEFI GOP framebuffer handoff from uefi-piano, piano panel resolution/format, DPU scanout geometry and backlight control."]
+configuration = ["GopFramebuffer selected; CONFIG_XNU_NATIVE_LEGACY_DISPLAY=y in piano_macos_defconfig. The board build recipe for the GopFramebuffer archive is not present yet."]
+procedure = ["Follow the display stage in the porting guide and record the actual commands."]
+findings = ["No display archive recipe or panel inputs yet; only the conservative GOP text-console path is selected (no DPU scanout or GPU presentation)."]
+completion = ["A known frame appears with correct geometry and colors, then userland presentation and backlight controls work."]
+limits = ["Panel/DPU/backlight inputs and the display archive build recipe are pending."]
+next_action = ["Collect piano panel/DPU/backlight data and add a board build recipe for GopFramebuffer."]
+evidence = []
+
+[[area]]
+id = "input"
+status = "planned"
+components = []
+paths = ["package/*Hid*", "package/*Touch*", "package/*Button*", "scripts/*touch*", "scripts/*hid*"]
+inputs = ["piano touch controller (bus, GPIO interrupts), panel physical mapping and button mappings."]
+configuration = ["Record ADT button properties, touch firmware pin and HID driver configuration once hardware inputs are collected."]
+procedure = ["Follow the input stage in the porting guide and record the actual commands."]
+findings = ["No input driver selected or hardware input collected yet."]
+completion = ["Touches map to the display, simultaneous contacts keep stable IDs, release events arrive and buttons produce expected HID reports."]
+limits = ["Input hardware and driver implementation are pending."]
+next_action = ["Identify the piano touch controller, bus wiring and buttons from the stock firmware."]
+evidence = []
+
+[[area]]
+id = "gpu"
+status = "planned"
+components = []
+paths = ["package/*Gpu*", "package/*Gmu*", "package/*Adreno*", "scripts/*adreno*", "scripts/*gpu*", "scripts/*metal*", "scripts/*air*"]
+inputs = ["Adreno 830 (SM8750, sm8750.dtsi disabled gpu/gmu/gpucc/gpu_smmu nodes), Gen8 GMU firmware, ZAP shader and a NativeMetal-compatible A830 backend; the shared Sm8750Platform kit provides GMU/power/SMMU candidates."]
+configuration = ["No GPU component selected in board.toml; CONFIG_XNU_NATIVE_ADRENO=n and [payload.runtime] gpu_addon = false. Revisit once an Adreno 830 driver exists."]
+procedure = ["Follow the GPU stage in the porting guide and record the actual commands."]
+findings = ["Catalog Adreno740/NativeMetal are Adreno 740 / SM8550-only (and pull in Sm8550Platform); the SM8750 common README confirms there is no A830 backend yet. No GPU path is claimed for piano."]
+completion = ["GPU submissions complete over 4 KiB SMMU mappings, fence/shared-event handling is correct, a known image renders and NativeMetal presents it cleanly."]
+limits = ["Adreno 830 kernel driver and userspace Metal backend do not exist in the selected sources yet."]
+next_action = ["Port/verify an Adreno 830 backend on piano before selecting GPU components and GPU kernel arguments."]
+evidence = []
+
+[[area]]
+id = "network"
+status = "planned"
+components = []
+paths = ["package/*Wifi*", "package/MhiBoot*", "scripts/*wifi*", "scripts/*mhi*", "scripts/*bluetooth*"]
+inputs = ["piano Wi-Fi/Bluetooth chipsets, PCIe/UART wiring and firmware manifests."]
+configuration = ["Record board.toml network component selections, DTS properties and firmware manifests once hardware inputs are collected."]
+procedure = ["Follow the network stage in the porting guide and record the actual commands."]
+findings = ["No network driver selected or hardware input collected yet."]
+completion = ["Scanning, association, address configuration and sustained receive/transmit traffic pass with the selected firmware."]
+limits = ["Network hardware and driver implementation are pending."]
+next_action = ["Identify the piano Wi-Fi/Bluetooth hardware and firmware inputs."]
+evidence = []
+
+[[area]]
+id = "audio"
+status = "planned"
+components = []
+paths = ["package/*Adsp*", "package/*Audio*", "package/*Gpr*", "package/QcomGlink*", "package/QcomMdt*", "package/QcomSmem*", "package/QcomSmp2p*", "scripts/*adsp*", "scripts/*audio*", "scripts/*gpr*", "hal/**"]
+inputs = ["piano ADSP/AudioReach backend, speaker/headphone codecs, microphone routes and a macOS CoreAudio HAL plug-in (the iPadOS-only NativeIOA2Audio is not applicable)."]
+configuration = ["Record macOS audio tool/component selection and board PCM/DSP routing once inputs are collected."]
+procedure = ["Follow the audio stage in the porting guide and record the actual commands."]
+findings = ["No audio component selected yet; NativeIOA2Audio declares iPadOS 27 ABI only and macOS needs a HAL bundle in /Library/Audio/Plug-Ins/HAL."]
+completion = ["Each declared route carries the selected audio format through playback or capture and handles start/stop cleanly."]
+limits = ["Audio DSP, codec, routing inputs and macOS HAL are pending."]
+next_action = ["Collect ADSP/audio hardware inputs and plan the macOS audio HAL plug-in."]
+evidence = []
+
+[[area]]
+id = "power"
+status = "planned"
+components = []
+paths = ["package/*Battery*", "package/*Battmgr*", "package/*Power*", "package/*PlatformPower*", "package/QcomQmp*", "package/QcomRpmh*", "package/QcomScm.h", "scripts/*power*", "scripts/*battery*", "scripts/*pmgr*"]
+inputs = ["piano PMIC, RPMh rails, battery manager, thermal sensors and sleep/reset controls (SM8750 Rpmh/PeripheralIO helpers are in the shared SoC kit)."]
+configuration = ["Record DTS power properties and defconfig values used for power once inputs are collected."]
+procedure = ["Follow the power stage in the porting guide and record the actual commands."]
+findings = ["No power driver selected or hardware input collected yet."]
+completion = ["Declared power controls and battery readings match observations; each claimed sleep/resume transition restores its dependent peripherals."]
+limits = ["Power hardware inputs and driver implementation are pending."]
+next_action = ["Inventory piano PMIC/RPMh/battery/thermal inputs."]
+evidence = []
+
+[[area]]
+id = "packaging"
+status = "planned"
+components = ["XnuPrelink"]
+paths = ["scripts/**", "patches/**", "package/**", "board.toml", "configs/**", "local.toml.example"]
+inputs = ["Kernel prelink closure (XnuPrelink), macOS Data seed workflow, payload volume budget (200 MiB PIANO) and boot image limits for piano."]
+configuration = ["[package] unixnu = ../UniXNU, [package.defconfig] macos-27.3-26C5035r = piano_macos_defconfig, [payload] volume PIANO / 200 MiB / loader firmware, [payload.runtime] macos27 + 26C5035r, [bootimg.image] header v4 + embedded uefi-chunks ramdisk; package/core|soc|drivers skeleton and patches/xnu/series present."]
+procedure = ["Run scripts/package.sh --dry-run --os macos-27 once UniXNU deps/toolchain are available; record the resolved command before any real build."]
+findings = ["Initial commit only: no dry-run/build yet; --dry-run is expected to parse board.toml, but a full build still needs uefi-piano, a Data seed, a boot DTB and the missing board scripts."]
+completion = ["Kernel and prelink succeed, payload contains all declared inputs and the boot image matches the bootloader format and size limit."]
+limits = ["Build inputs (toolchain, IPSW, Data seed, uefi-piano, boot DTB) are not prepared in this repository."]
+next_action = ["Run scripts/package.sh --dry-run --os macos-27 and record its output, then prepare the macOS Data seed."]
+evidence = []
+
+[[area]]
+id = "diagnostics"
+status = "planned"
+components = []
+paths = ["scripts/check-*", "scripts/probe-*", "scripts/audit-*", "scripts/read-*", "scripts/prepare-*", "scripts/data/**", "package/tests/**", "package/*Tests*", "package/*Diagnostic*", "package/*Probe*", "package/Boot*", "package/linux-log/**", "unixnu.lock"]
+inputs = ["piano serial/log export path, firmware log capture setup and host/device verification scripts."]
+configuration = ["Record board.toml fields, DTS properties and defconfig values used for diagnostics once implemented."]
+procedure = ["Follow the diagnostics stage in the porting guide and record the actual commands."]
+findings = ["No diagnostics script or on-device observation yet; initial commit records only source pins and template validation."]
+completion = ["Each claimed milestone has a reproducible command, a matching source/image revision and an accessible result."]
+limits = ["No hardware verification has been performed for piano."]
+next_action = ["Plan serial/log capture and write piano probe scripts after the first firmware build."]
+evidence = []
