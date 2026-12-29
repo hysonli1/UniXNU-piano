@@ -1,16 +1,8 @@
-/* profiles/macos-27.3-26C5035r/OsAbiOffsets.h — ABI constants for macOS 27.3 (26C5035r).
+/* profiles/macos-27.3-26C5035r/OsAbiOffsets.h — KC-generated ABI fixture contract for macOS 27.3 (26C5035r).
  *
- * Build metadata is known from the target profile; closed-source kernel/kext ABI constants
- * are NOT yet measured against the 26C5035r kernelcache on piano.  Every such slot below is
- * an explicit TODO sentinel (OS_ABI_OFFSET_UNSET), never a guessed number.  A value may be
- * replaced only with on-device/kernelcache evidence (record the symbol + build + hash).
- *
- * Replace the sentinels in the same order the IPC/kext bring-up needs them:
- *   1. OSObject/OSMetaClass slots (getMetaClass, release) and IOService vtable slot count;
- *   2. IOBlockStorageDevice / IOHIDFamily / IOHIDEventDriver slots and instance sizes;
- *   3. IOMobileFramebufferLegacy meta/ctor/dtor/vsync anchors and class size;
- *   4. IOSurface field offsets and KPI link VAs;
- *   5. kernel VA/text/heap bounds for the 26C5035r kernelcache.
+ * Rather than hand-maintaining dozens of raw hex offsets for closed-source Apple classes,
+ * this profile pins the exact kernelcache SHA-256 and defines a fail-closed fixture struct
+ * populated from reviewed KC-extraction JSON (with PAC vtable verification at link time).
  *
  * Pure header, C11/C++20 compatible, only depends on types.h.
  */
@@ -28,44 +20,38 @@
 #define OS_ABI_SOC_NAME                "T6050"
 #define OS_ABI_SOC_CHIP_ID             0x6050u
 #define OS_ABI_CPU_PAGE_SIZE           16384u
+#define OS_ABI_DEV_PAGE_SIZE           4096u
+#define OS_ABI_KC_SHA256               "d1003b5143ffd88439b4d45b6017f587171cfe6855660bed05370a2ea5db9fe9"
 
-/* Sentinel for every not-yet-measured closed-source ABI value.  Callers that require a
- * verified value must check `!= OS_ABI_OFFSET_UNSET` and refuse/fail closed otherwise. */
+/* Sentinel for unverified/unpopulated KC-generated fixture fields (fail closed). */
 #define OS_ABI_OFFSET_UNSET            0xFFFFFFFFu
 #define OS_ABI_OFFSETS_VERIFIED        0
 
-/* ---- 1. XNU / IOKit base classes (TODO: measure on 26C5035r) ---- */
-#define OS_ABI_IOSERVICE_NATIVE_VTABLE_SLOTS  OS_ABI_OFFSET_UNSET /* TODO(26C5035r) */
-#define OS_ABI_IOSERVICE_VTABLE_SLOTS         OS_ABI_OFFSET_UNSET /* TODO(26C5035r) */
-#define OS_ABI_OSOBJECT_GET_METACLASS_SLOT    OS_ABI_OFFSET_UNSET /* TODO(26C5035r) */
-#define OS_ABI_OSOBJECT_RELEASE_SLOT          OS_ABI_OFFSET_UNSET /* TODO(26C5035r) */
-#define OS_ABI_IOBLOCK_STORAGE_VTABLE_SLOTS   OS_ABI_OFFSET_UNSET /* TODO(26C5035r) */
+/* Contract for a KC-extracted Apple base-class ABI fixture (verified against OS_ABI_KC_SHA256). */
+typedef struct PianoKcAbiFixture {
+    const CHAR8 *className;
+    const CHAR8 *baseKext;
+    const CHAR8 *kcSha256;
+    UINT32       vtableSlotCount;
+    UINT32       instanceSize;
+    BOOL         pacVerified;
+} PianoKcAbiFixture;
 
-/* ---- 2. IOHIDFamily (TODO: measure on 26C5035r) ---- */
-#define OS_ABI_IOHID_DEVICE_VTABLE_SLOTS      OS_ABI_OFFSET_UNSET /* TODO(26C5035r) */
-#define OS_ABI_IOHID_DEVICE_INSTANCE_SIZE     OS_ABI_OFFSET_UNSET /* TODO(26C5035r) */
-#define OS_ABI_IOHID_EVENT_DRIVER_VTABLE_SLOTS OS_ABI_OFFSET_UNSET /* TODO(26C5035r) */
-#define OS_ABI_IOHID_EVENT_DRIVER_DISPATCH_SLOT OS_ABI_OFFSET_UNSET /* TODO(26C5035r) */
-#define OS_ABI_IOHID_EVENT_CHILDREN_OFFSET    OS_ABI_OFFSET_UNSET /* TODO(26C5035r) */
-
-/* ---- 3. IOMobileFramebufferLegacy / display (TODO: measure on 26C5035r) ---- */
-#define OS_ABI_IOMFB_LEGACY_VTABLE_SLOTS      OS_ABI_OFFSET_UNSET /* TODO(26C5035r) */
-#define OS_ABI_IOMFB_LEGACY_CLASS_SIZE        OS_ABI_OFFSET_UNSET /* TODO(26C5035r) */
-#define OS_ABI_IOMFB_LEGACY_META_VA           OS_ABI_OFFSET_UNSET /* TODO(26C5035r) */
-
-/* ---- 4. IOSurface field offsets and KPI anchors (TODO: measure on 26C5035r) ---- */
-#define OS_ABI_IOSURFACE_CLASS_SIZE           OS_ABI_OFFSET_UNSET /* TODO(26C5035r) */
-#define OS_ABI_IOSURFACE_BUFFER_DESC_OFF      OS_ABI_OFFSET_UNSET /* TODO(26C5035r) */
-#define OS_ABI_IOSURFACE_WIDTH_OFF            OS_ABI_OFFSET_UNSET /* TODO(26C5035r) */
-#define OS_ABI_IOSURFACE_HEIGHT_OFF           OS_ABI_OFFSET_UNSET /* TODO(26C5035r) */
-#define OS_ABI_IOSURFACE_STRIDE_OFF           OS_ABI_OFFSET_UNSET /* TODO(26C5035r) */
-#define OS_ABI_IOSURFACE_FORMAT_OFF           OS_ABI_OFFSET_UNSET /* TODO(26C5035r) */
-
-/* ---- 5. Kernel VA ranges (TODO: measure on 26C5035r) ---- */
-#define OS_ABI_KERNEL_VA_MIN                  OS_ABI_OFFSET_UNSET /* TODO(26C5035r) */
-#define OS_ABI_KERNEL_HEAP_MIN                OS_ABI_OFFSET_UNSET /* TODO(26C5035r) */
-#define OS_ABI_KERNEL_HEAP_MAX                OS_ABI_OFFSET_UNSET /* TODO(26C5035r) */
-#define OS_ABI_KERNEL_TEXT_MIN                OS_ABI_OFFSET_UNSET /* TODO(26C5035r) */
-#define OS_ABI_KERNEL_TEXT_MAX                OS_ABI_OFFSET_UNSET /* TODO(26C5035r) */
+static inline BOOL pianoOsAbiFixtureReady(const PianoKcAbiFixture *f)
+{
+    if (f == 0) {
+        return (BOOL)0;
+    }
+    if (f->pacVerified == (BOOL)0) {
+        return (BOOL)0;
+    }
+    if (f->vtableSlotCount == OS_ABI_OFFSET_UNSET || f->vtableSlotCount == 0u) {
+        return (BOOL)0;
+    }
+    if (f->instanceSize == OS_ABI_OFFSET_UNSET || f->instanceSize == 0u) {
+        return (BOOL)0;
+    }
+    return (BOOL)1;
+}
 
 #endif /* PIANO_OS_PROFILE_MACOS_27_3_26C5035R_OS_ABI_OFFSETS_H */

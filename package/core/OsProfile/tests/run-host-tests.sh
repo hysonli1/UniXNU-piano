@@ -24,7 +24,8 @@ echo "== OsProfile C11/C++20 header probes"
 #include "core/OsProfile/OsAbiOffsets.h"
 _Static_assert(sizeof(UINT32) == 4, "UINT32");
 _Static_assert(OS_ABI_OFFSETS_VERIFIED == 0, "ABI slots are TODO sentinels");
-_Static_assert(OS_ABI_IOSERVICE_VTABLE_SLOTS == OS_ABI_OFFSET_UNSET, "TODO sentinel");
+_Static_assert(OS_ABI_DEV_PAGE_SIZE == 4096u, "4 KiB device/SMMU page size");
+_Static_assert(sizeof(PianoKcAbiFixture) > 0, "KC ABI fixture struct");
 int piano_os_profile_c11_probe(void)
 {
     return (int)(PIANO_OS_SOC_CHIP_ID + OS_ABI_CPU_PAGE_SIZE + PIANO_PAC_ENABLED);
@@ -49,12 +50,17 @@ fi
 CXXFLAGS=(-std=c++20 -O1 -g -Wall -Wextra -Werror -fno-exceptions -fno-rtti
           -I "$PKG" -I "$COMMON" -I "$OS_DIR")
 
+CFLAGS=(-std=c11 -O1 -g -Wall -Wextra -Werror
+        -I "$PKG" -I "$COMMON" -I "$OS_DIR")
+
 echo "== compiling active profile $PROFILE"
 "$CXX" "${CXXFLAGS[@]}" "${SAN_ARRAY[@]}" \
     -c "$OS_DIR/profiles/$PROFILE/OsProfileImpl.cpp" -o "$WORK/OsProfileImpl.o"
+"$CC" "${CFLAGS[@]}" "${SAN_ARRAY[@]}" \
+    -c "$OS_DIR/PianoMacGlue.c" -o "$WORK/PianoMacGlue.o"
 "$CXX" "${CXXFLAGS[@]}" "${SAN_ARRAY[@]}" \
     -c "$HERE/test_os_profile.cpp" -o "$WORK/test_os_profile.o"
 "$CXX" "${CXXFLAGS[@]}" "${SAN_ARRAY[@]}" \
-    "$WORK/test_os_profile.o" "$WORK/OsProfileImpl.o" -o "$WORK/os_profile_test"
+    "$WORK/test_os_profile.o" "$WORK/OsProfileImpl.o" "$WORK/PianoMacGlue.o" -o "$WORK/os_profile_test"
 echo "== running os_profile_test"
 "$WORK/os_profile_test"

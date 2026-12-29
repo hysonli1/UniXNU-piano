@@ -24,10 +24,13 @@ page_size = 16384
 # - DarwinBoot: UEFI XNU loader.
 # - GopFramebuffer: UEFI GOP framebuffer handoff for the text console.
 # - AppleKeyStoreState: AppleKeyStore state and selector handling (macOS 27.3 ABI).
-# Deliberately not selected in this initial commit:
+# Deliberately not selected in this initial scaffold:
 # - Adreno740/NativeMetal: catalog driver targets Adreno 740 / SM8550 and pulls
-#   Sm8550Platform; piano is Adreno 830 / SM8750 and has no A830 backend yet.
-#   [payload.runtime] gpu_addon is false until that backend exists.
+#   Sm8550Platform. Note that UniXNU-sm8750-common/kits/Sm8750Platform already
+#   provides hardware-verified Adreno 830 GMU/GPUCC/GPU-SMMU/ZAP building blocks
+#   for a future L3 GPU driver; [payload.runtime] gpu_addon remains false until
+#   that piano L3 backend is wired.
+# Target deployment is Android (HyperOS) + macOS dual-boot only (no Windows).
 # - NativeIOA2Audio: iPadOS 27 ABI only; macOS audio needs a HAL bundle (pending).
 include = [
   "ArmDTPlatform",
@@ -43,10 +46,13 @@ include = [
 defconfig = "piano_macos_defconfig"
 # Full ordered lists: arrays replace the values inherited from arch/soc/os.
 config_fragments = ["arch:configs/common.config", "soc:configs/sm8750.config", "os:configs/macos.config"]
-patch_series = ["arch:patches/xnu/series", "soc:patches/xnu/series", "os:patches/xnu/series", "device:patches/xnu/series"]
+# soc:patches/xnu/series is excluded intentionally: sm8750-smp.patch targets
+# xnu-10063 and conflicts with arm64-aff2-mpidr-and-16cpus.patch on xnu-12377.
+patch_series = ["arch:patches/xnu/series", "os:patches/xnu/series", "device:patches/xnu/series"]
 # Arch profile's complete recipe list plus the selected kernel-stage component
-# AppleKeyStoreState. GopFramebuffer is embedded-stage and still needs a board
-# build recipe (not present yet) before XNU_NATIVE_LEGACY_DISPLAY can link.
+# AppleKeyStoreState and the piano core archive builder (libPianoCore.a).
+# GopFramebuffer is embedded-stage and still needs a board build recipe before
+# XNU_NATIVE_LEGACY_DISPLAY can be enabled.
 archives = [
   "build-corecrypto-14.py",
   "build-corecrypto-14.py --namespace",
@@ -57,6 +63,7 @@ archives = [
   "build-mockfs-fixture.py",
   "build-libpthread-kernel.py",
   "component:AppleKeyStoreState",
+  "device:scripts/build-piano-core.py",
 ]
 
 [device_tree]
@@ -108,7 +115,7 @@ title = "UniXNU"
 # (aks-data-identity=2 pairs with unique_chip_id = "required"). Hardware switches
 # for storage, display scanout, touch, Wi-Fi, audio and power are added after
 # bring-up; no GPU switches until an Adreno 830 backend exists.
-kernel_args = ["-v", "serial=3", "vc-text=1", "aks=1", "aks-sls=3", "aks-data-identity=2"]
+kernel_args = ["-v", "serial=3", "vc-text=1", "aks=1", "aks-sls=3", "aks-data-identity=2", "timebase-hz=24000000", "apfs-boot-shim=1"]
 
 [payload.runtime]
 tool = "scripts/build-boot-runtime.py"
@@ -118,6 +125,8 @@ build = "26C5035r"
 # disabled for now because no selected component builds a Metal plugin.
 gpu_backend = "native"
 gpu_addon = false
+# Keep official macOS 27.3 runtime addon helpers active while gpu_addon is false.
+boot_shims = true
 # Initial conservative Data size; set with the piano userdata geometry (256G).
 data_gib = 64
 data_seed_tool = "scripts/make-macos-data-seed.py"

@@ -8,11 +8,11 @@ on no other piano module and never includes headers from `OsProfile` (L0.5), `Qc
 seams are weak symbols (`piano_bootarg_u64`, `piano_console_log_write`, `piano_panic_hook`)
 or callbacks installed by upper layers (`pianoMmioSetMapper`, `DebugUtil::SetOutput`).
 
-**`hwmonitor/` reserved slot.**  There is deliberately no `hwmonitor/` directory and no
-monitor code in `libCommon.a` yet.  Task 3 has not decided whether the hardware-monitor
-subsystem is adopted for piano; when that decision is made the slot is expected to land at
-`package/core/Common/hwmonitor/` behind its own `ARCHITECTURE.md` and build list.  Do not
-create or reference it before then.
+**Plan C+ `hwmonitor/` (out-of-band diagnostic track).**  `package/core/Common/hwmonitor/`
+is active in `libCommon.a` as the lightweight lock-free SeqLock telemetry table
+(`HwMonitor.{h,cpp}`) and cross-boot `SHPREV01` snapshot encoder (`PrevLog.{h,cpp}`).
+It deliberately has **NO framebuffer OSD HUD** (to avoid competing with DPU, UBWC, and
+WindowServer scanout); end-user telemetry uses L2.5 `Contracts/` and L5 `userland/piano-top/`.
 
 ## 2. Directory and compilation units
 
@@ -32,14 +32,21 @@ compiles as both C11 and C++20 before any object is built.
 | `debug/DebugConsole.{h,cpp}` | Line router: `log.*`, then `trace.*`, then the command-family registry. |
 | `debug/PianoCmdRegistry.{h,cpp}` | Fixed-capacity, heap-free command-family registry (`piano_cmd_*`): longest prefix wins, fallback matchers, lock released before callbacks. |
 | `init/PianoInitTable.{h,cpp}` | 64-slot, 7-level (`PIANO_INIT_L0_CORE`..`PIANO_INIT_L6_LATE_GPU`) boot hook registry; mandatory/optional entries, each runs once in `(level, priority, reg_order)`. |
-| `fs/PianoFatFs.{h,c}` | Read-only FAT32 (and FAT16) volume reader driven by a 4 KiB block callback: mount, path lookup, file read, directory walk. No heap, no globals. |
-| `fs/PianoFirmware.h` | Header-only firmware descriptor contract (`PianoFirmwareReader`) plus FAT and in-memory adapters and split-image naming helpers. |
+| `fs/PianoFatFs.{h,c}` | Read-only FAT32 (and FAT16) volume reader driven by a 4 KiB block callback: mount, path lookup, file read, directory walk. No heap, no globals, 4 KiB scratch buffer lives in `PianoFatVolume`. |
+| `fs/PianoSha256.{h,c}` | Freestanding FIPS 180-4 SHA-256 implementation with constant-time digest compare (`piano_sha256_*`). |
+| `fs/PianoFirmware.h` | Header-only firmware descriptor contract (`PianoFirmwareReader`) with FAT/in-memory adapters, source-kind enum, split-image helpers, and streaming `pianoFirmwareVerifySha256()`. |
 | `bootlog/BootLog.{h,cpp}` | 4 KiB byte ring buffer + 16 checkpoint records; no I/O, no heap; `boot_log_*` C ABI for a later UFS writer. |
-| `tests/common_test.cpp`, `tests/run-host-tests.sh` | Host test suite and its self-contained build script (`-Wall -Wextra -Werror`). |
+| `hwmonitor/HwMonitor.{h,cpp}` | Plan C+ 32-slot SeqLock telemetry bus (TAS writer spinlock, lock-free readers, `hwmon.*` console handler; **NO framebuffer OSD HUD**). |
+| `hwmonitor/PrevLog.{h,cpp}` | Cross-boot `SHPREV01` snapshot encoder/validator over `BootLog` with IEEE 802.3 CRC32. |
+| `tests/common_test.cpp`, `tests/run-host-tests.sh` | Host test suite and its self-contained build script (`-Wall -Wextra -Werror`, plus non-ASan `-Wframe-larger-than=2048` production probe). |
 
-`build.mk` export gate (`EXPORTS`): `piano_fat_mount`, `piano_init_register`,
-`piano_cmd_register`, `piano_console_handle_command`, `pianoMmioMapOnce`,
-`pianoTimeNowTicks`, `boot_log_init`, `boot_log_checkpoint`.
+`build.mk` export gate (`EXPORTS`): `piano_fat_mount`, `piano_sha256_buffer`,
+`piano_init_register`, `piano_cmd_register`, `piano_console_handle_command`,
+`pianoMmioMapOnce`, `pianoTimeNowTicks`, `boot_log_init`, `boot_log_checkpoint`,
+`hw_mon_init`, `hw_mon_publish`, `hw_mon_read`, `piano_prev_log_pack`,
+`piano_prev_log_validate`.  `DEBUG_SHELL_SRCS` (`DebugTrace.cpp`, `DebugConsole.cpp`,
+`PianoCmdRegistry.cpp`) is optional in lean kernel builds; `DebugConsole` routes `hwmon.*`
+one-way into always-present `HwMonitor`.
 
 ## 3. Data flow and concurrency
 
@@ -82,10 +89,10 @@ compiles as both C11 and C++20 before any object is built.
 
 | Boot argument | Default | Meaning |
 |---|---|---|
-| `piano-core=<hex>` | `0` | Core feature bits: `BIT(0)` bootlog heartbeat, `BIT(1)` monitor HUD (reserved). |
+| `piano-core=<hex>` | `0` | Core feature bits: `BIT(0)` bootlog heartbeat, `BIT(1)` HUD (deprecated/unused under Plan C+). |
 | `piano-log-<mod>-<v\|d\|i\|w\|e>=<hex64>` | absent | Per-module, per-level submodule mask; `<mod>` is the short arg name in `DebugTags.def`. |
 | `piano-fb-console=<0\|1>` | platform choice | Early video-console mirror flag (stored by `DebugUtil::SetVideoConsole`). |
-| `piano-hud-pos=<0..3>` | `0` | Reserved HUD corner. |
+| `piano-hud-pos=<0..3>` | `0` | Deprecated/unused under Plan C+ (no kernel framebuffer OSD HUD). |
 | `piano-bootlog=<0\|1>` | `0` | Enable the persistent bootlog writer (once wired). |
 | `piano-bootlog-period-ms=<50..5000>` | `400` | Bootlog commit period. |
 
@@ -105,8 +112,8 @@ silently lost.
 - **No retired-board identifiers or comments** anywhere under `package/` or `scripts/piano/`.
 - **`types.h` is not owned by this change**; do not overwrite it.  It remains the single
   definition of the base types and bit macros.
-- **`hwmonitor/` is a reserved slot** pending the task 3 decision; it must not be created,
-  included or linked until then.
+- **No framebuffer OSD HUD** in `hwmonitor/`: end-user telemetry goes through L2.5
+  `Contracts/` and L5 `userland/piano-top/`.
 - MMIO windows default to cache-inhibit; out-of-range cache modes also fall back to it.
   `pianoMmioRd32*` returns 0 for rejected accesses — call `pianoMmioAccessOk()` first when
   zero is ambiguous.
@@ -119,11 +126,13 @@ silently lost.
   `bash package/core/Common/tests/run-host-tests.sh`
   builds `common_test.cpp` with `-std=c++20 -Wall -Wextra -Werror` (and the C11 `types.h`
   probe), covering MMIO, time, DebugUtil, DebugTrace, the command registry, the init table,
-  the FAT32 reader and BootLog.
+  the FAT32 reader, BootLog, SHA-256 + firmware verification, Plan C+ HwMonitor, and PrevLog.
 - **Whole-device gate**: `bash scripts/check-device.sh` runs `check-modules.py`, the
-  `../UniXNU` cleanliness check and every `package/**/tests/run-host-tests.sh`.
+  `../UniXNU` cleanliness check, builder/gate unit tests, and every `package/**` and
+  `userland/**/tests/run-host-tests.sh` suite.
 - **Kernel build (once a compiler config exists)**: `make -f scripts/piano/piano.mk Common`
-  (or `Common`, `OsProfile`, `list`, `clean-Common`).  A kernel build passes its SDK flags
-  through `PIANO_CFLAGS`/`PIANO_CXXFLAGS`/`PIANO_DEFINES`; the default is a host smoke build.
+  (or `OsProfile`, `Qcom`, `Board`, `Contracts`, `list`, `clean-Common`).  A kernel build
+  passes its SDK flags through `PIANO_CFLAGS`/`PIANO_CXXFLAGS`/`PIANO_DEFINES`; the default
+  is a host smoke build.
 - **Console**: `log.list`, `log.status`, `log.level <mod> <v|d|i|w|e> <hex64>`,
-  `log.enable <0|1>`, `trace.on|off|clear|status|dump [N]`.
+  `log.enable <0|1>`, `trace.on|off|clear|status|dump [N]`, `hwmon.status|dump|help`.

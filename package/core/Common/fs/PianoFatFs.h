@@ -57,6 +57,8 @@ typedef struct {
     UINT32 root_cluster;     /* FAT32 root directory cluster */
     UINT32 cluster_limit;    /* one past the last valid cluster number */
     UINT32 total_clusters;
+    UINT8 *scratch;                          /* points to scratch_buf; avoids 4 KiB stack frames */
+    UINT8  scratch_buf[PIANO_FAT_BLOCK_BYTES];
 } PianoFatVolume;
 
 typedef struct {

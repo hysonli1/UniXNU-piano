@@ -1,6 +1,12 @@
 # Local build inputs and overrides
 /local.toml
 /unixnu.local.toml
+# Per-unit identity and private firmware blobs (never commit)
+/config/machine.env
+*.private.bin
+mipps-keys.bin
+spk-prot.bin
+spk-re25.bin
 # Build outputs and caches
 /build/
 /out/

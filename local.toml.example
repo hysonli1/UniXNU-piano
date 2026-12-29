@@ -4,3 +4,9 @@
 [local]
 drivers = "~/Code/dev/drivers"
 kits = "~/Code/dev/kits"
+
+# Example: point soc:sm8750 at the local read-only reference checkout instead of fetching.
+# [[source]]
+# kind = "soc"
+# name = "sm8750"
+# local = "../refs/gpu-qcom/UniXNU-sm8750-common"

@@ -104,10 +104,11 @@ typedef struct QcomRpmhCmd {
     BOOL   waitForCompletion;
 } QcomRpmhCmd;
 
-/* Caller-owned software lease bitmap over the Active TCS slots. A hardware-busy slot is
- * also skipped (its CONTROL/ENABLE/WAIT registers are non-zero). */
+/* Caller-owned software lease bitmap over the Active TCS slots. A hardware-busy slot or
+ * a poisoned slot (one that timed out in flight) is never reused. */
 typedef struct QcomRpmhPool {
     UINT32 usedMask;
+    UINT32 poisonedMask;
     UINT32 tcsCount;   /* <= QCOM_RPMH_TCS_MAX_CMDS, normally QCOM_SOC_APPS_RSC_ACTIVE_TCS */
     UINT32 next;       /* round-robin hint */
 } QcomRpmhPool;
@@ -146,7 +147,9 @@ INT32 qcomRpmhLayout(UINT32 hwMajor, UINT32 ncmd, QcomRpmhTcsLayout *out);
 
 VOID qcomRpmhPoolInit(QcomRpmhPool *pool, UINT32 tcsCount);
 INT32 qcomRpmhPoolAcquire(QcomRpmhPool *pool, UINT32 *outTcs);
-VOID qcomRpmhPoolRelease(QcomRpmhPool *pool, UINT32 tcs);
+VOID   qcomRpmhPoolRelease(QcomRpmhPool *pool, UINT32 tcs);
+VOID   qcomRpmhPoolPoison(QcomRpmhPool *pool, UINT32 tcs);
+UINT32 qcomRpmhPoolPoisonedMask(const QcomRpmhPool *pool);
 
 /* Sends one batch through the APPS RSC DRV identified by `rscBase`:
  *   - refuses (QCOM_ERR_BUSY) without writing a single register when every pool slot is
@@ -154,7 +157,8 @@ VOID qcomRpmhPoolRelease(QcomRpmhPool *pool, UINT32 tcs);
  *   - programs each command (msgid 0x10108, address, data, status), then wait/enable masks;
  *   - writes AMC enable, then enable|trigger as two separate stores;
  *   - polls TCS_STATUS == 1 and every command status word (bits 0x10100 set, != 0xFFFFFFFF);
- *   - always clears command registers and the IRQ latch and releases the pool slot.
+ *   - clears registers and releases the slot on success/non-timeout errors; on
+ *     QCOM_ERR_TIMEOUT, poisons the slot permanently instead of releasing/reusing it.
  * Returns QCOM_OK, QCOM_ERR_ARG, QCOM_ERR_BUSY, QCOM_ERR_IO (register readback mismatch)
  * or QCOM_ERR_TIMEOUT. `timeoutUs`/`pollUs` bound the completion poll. */
 INT32 qcomRpmhSendActive(const QcomRegIo *io, UINT32 rscBase, const QcomRpmhTcsLayout *layout,

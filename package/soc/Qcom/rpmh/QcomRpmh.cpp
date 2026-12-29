@@ -279,6 +279,7 @@ VOID qcomRpmhPoolInit(QcomRpmhPool *pool, UINT32 tcsCount)
         return;
     }
     pool->usedMask = 0u;
+    pool->poisonedMask = 0u;
     pool->next = 0u;
     pool->tcsCount = (tcsCount == 0u) ? 1u : ((tcsCount > QCOM_RPMH_TCS_MAX_CMDS) ? QCOM_RPMH_TCS_MAX_CMDS : tcsCount);
 }
@@ -291,7 +292,7 @@ INT32 qcomRpmhPoolAcquire(QcomRpmhPool *pool, UINT32 *outTcs)
     for (UINT32 i = 0; i < pool->tcsCount; ++i) {
         const UINT32 slot = (pool->next + i) % pool->tcsCount;
         const UINT32 bit = (UINT32)1u << slot;
-        if ((pool->usedMask & bit) == 0u) {
+        if (((pool->usedMask | pool->poisonedMask) & bit) == 0u) {
             pool->usedMask |= bit;
             pool->next = (slot + 1u) % pool->tcsCount;
             *outTcs = slot;
@@ -307,6 +308,21 @@ VOID qcomRpmhPoolRelease(QcomRpmhPool *pool, UINT32 tcs)
         return;
     }
     pool->usedMask &= ~((UINT32)1u << tcs);
+}
+
+VOID qcomRpmhPoolPoison(QcomRpmhPool *pool, UINT32 tcs)
+{
+    if (pool == 0 || tcs >= pool->tcsCount || tcs >= QCOM_RPMH_TCS_MAX_CMDS) {
+        return;
+    }
+    const UINT32 bit = (UINT32)1u << tcs;
+    pool->poisonedMask |= bit;
+    pool->usedMask &= ~bit;
+}
+
+UINT32 qcomRpmhPoolPoisonedMask(const QcomRpmhPool *pool)
+{
+    return (pool == 0) ? 0u : pool->poisonedMask;
 }
 
 INT32 qcomRpmhSendActive(const QcomRegIo *io, UINT32 rscBase, const QcomRpmhTcsLayout *layout,
@@ -418,7 +434,12 @@ INT32 qcomRpmhSendActive(const QcomRegIo *io, UINT32 rscBase, const QcomRpmhTcsL
         }
     }
 
-    FinishTcs(io, rscBase, layout, pool, slot, irqEnableSaved);
+    if (rc == QCOM_ERR_TIMEOUT) {
+        /* Never clear or reuse a TCS whose hardware completion timed out. */
+        qcomRpmhPoolPoison(pool, slot);
+    } else {
+        FinishTcs(io, rscBase, layout, pool, slot, irqEnableSaved);
+    }
     return rc;
 }
 

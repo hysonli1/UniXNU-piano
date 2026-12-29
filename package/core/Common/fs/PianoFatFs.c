@@ -54,15 +54,16 @@ static VOID fat_strcpy(CHAR8 *dst, UINT32 capacity, const CHAR8 *src)
 /* Reads count4k 4 KiB blocks of the volume at its first LBA. */
 static INT32 fat_read_bytes(const PianoFatVolume *vol, UINT64 offset, void *dst, BYTES length)
 {
-    UINT8 block[PIANO_FAT_BLOCK_BYTES];
+    UINT8 *block;
     UINT8 *out = (UINT8 *)dst;
     UINT64 cur = offset;
     BYTES rem = length;
     UINT64 part_bytes;
 
-    if (!vol || !vol->read_blocks || !dst) {
+    if (!vol || !vol->read_blocks || !vol->scratch || !dst) {
         return PianoFatBadArg;
     }
+    block = vol->scratch;
     if (!length) {
         return PianoFatOk;
     }
@@ -422,6 +423,7 @@ INT32 piano_fat_mount(PianoFatVolume *vol, PianoFatReadBlocks read_blocks, void 
         return PianoFatBadArg;
     }
     memset(vol, 0, sizeof(*vol));
+    vol->scratch = vol->scratch_buf;
     vol->read_blocks = read_blocks;
     vol->context = context;
     vol->part_first_lba = part_first_lba;

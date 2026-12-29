@@ -54,7 +54,7 @@ AR    ?= ar
 NM    ?= nm
 OTOOL ?= otool
 
-PIANO_CFLAGS   ?= -O2 -g -fno-common -Wall -Wextra -Werror
+PIANO_CFLAGS   ?= -O2 -g -fno-common -Wall -Wextra -Werror -Wframe-larger-than=2048
 PIANO_CXXFLAGS ?= $(PIANO_CFLAGS) -fno-exceptions -fno-rtti
 PIANO_DEFINES  ?= DEBUGUTIL_HOSTED
 
@@ -105,6 +105,9 @@ include $(DEVICE)/package/core/Board/build.mk
 else
 $(info piano.mk: package/core/Board/build.mk not present yet; Board not registered)
 endif
+
+# Auto-register optional L2.5 Contracts, L3 drivers/*, and L4 services/* modules.
+$(foreach mk,$(sort $(wildcard $(DEVICE)/package/core/Contracts/build.mk) $(wildcard $(DEVICE)/package/drivers/*/build.mk) $(wildcard $(DEVICE)/package/services/*/build.mk)),$(eval include $(mk)))
 
 # Wire cross-module DEPS after all build.mk files are registered (order-independent).
 define _wire_deps

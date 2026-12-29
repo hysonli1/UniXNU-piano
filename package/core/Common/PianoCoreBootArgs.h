@@ -30,7 +30,7 @@
  * --------------------------------------------------------------------------------------- */
 #define PIANO_CORE_BOOTARG              "piano-core"
 #define PIANO_CORE_BOOT_WATCH           BIT(0) /* persistent bootlog heartbeat */
-#define PIANO_CORE_BOOT_HUD             BIT(1) /* on-screen monitor HUD (reserved) */
+#define PIANO_CORE_BOOT_HUD             BIT(1) /* deprecated/unused under Plan C+ (no kernel framebuffer OSD HUD) */
 #define PIANO_CORE_BOOT_DEFAULT         0u
 
 /* ---------------------------------------------------------------------------------------
@@ -51,7 +51,7 @@
  * --------------------------------------------------------------------------------------- */
 /* 0 = never draw early logs on the framebuffer; 1 = draw while the video console is up. */
 #define PIANO_BOOTARG_FB_CONSOLE        "piano-fb-console"
-/* Monitor HUD corner: 0 = top-left, 1 = top-right, 2 = bottom-left, 3 = bottom-right. */
+/* Deprecated/unused under Plan C+ (no kernel framebuffer OSD HUD); kept for ABI/test compatibility. */
 #define PIANO_BOOTARG_HUD_POS           "piano-hud-pos"
 #define PIANO_BOOTARG_HUD_POS_MAX       3u
 /* Persistent bootlog commit period in milliseconds; valid range [50, 5000], default 400. */

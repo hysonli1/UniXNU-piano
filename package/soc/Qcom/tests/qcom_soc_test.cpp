@@ -36,6 +36,8 @@
 #include "gpr/QcomGpr.h"
 #include "gpr/QcomLpassRegs.h"
 #include "iris/QcomIris35Power.h"
+#include "arbiter/QcomBusArbiter.h"
+#include "arbiter/PianoIrq.h"
 
 #ifndef TRUE
 #define TRUE ((BOOL)1)
@@ -266,12 +268,23 @@ static void test_rpmh(void)
         qcomRpmhPoolRelease(&pool, slot);
     }
 
-    /* completion never arrives: timeout, slot still returned to the pool */
+    /* completion never arrives: timeout poisons slot 0 permanently (never cleared/reused) */
+    qcomRpmhPoolInit(&pool, 3);
     gRpmhStall = TRUE;
     CHECK(qcomRpmhSendActive(&io, 0, &layout, &pool, cmds, 1, 4, 1, &out) == QCOM_ERR_TIMEOUT);
     CHECK(pool.usedMask == 0u);
-    CHECK(gRpmhRegs[(0xD00 + 0x24) / 4u] == 0u);
+    CHECK((qcomRpmhPoolPoisonedMask(&pool) & (1u << out.tcs)) != 0u);
+    CHECK(gRpmhRegs[(0xD00 + out.tcs * 0x2A0 + 0x24) / 4u] != 0u);
+    const UINT32 poisonedSlot = out.tcs;
     gRpmhStall = FALSE;
+    /* Subsequent send skips poisoned slot and succeeds on another slot. */
+    CHECK(qcomRpmhSendActive(&io, 0, &layout, &pool, cmds, 1, 100, 1, &out) == QCOM_OK);
+    CHECK(out.tcs != poisonedSlot);
+    /* Reset stalled hardware TCS bank and pool for the trailing ARC vote check below. */
+    gRpmhRegs.assign(0x2000u / 4u, 0u);
+    gRpmhRegs[0x0] = 0x00030000u;
+    gRpmhRegs[0xC / 4u] = (3u << 12) | (4u << 27);
+    qcomRpmhPoolInit(&pool, 3);
 
     /* ARC vote: data written is the level index, not the value */
     const UINT32 writesBefore3 = gRpmhWrites;
@@ -2372,6 +2385,163 @@ static void test_iris(void)
     gIrisStallPll = FALSE;
 }
 
+static UINT64 gArbNowTick = 0u;
+static UINT64 ArbNowTicks(VOID *) { return gArbNowTick; }
+static VOID   ArbDelay(VOID *, UINT32) { gArbNowTick += 100u; }
+
+static UINT32 gArbGccVal = 0u;
+static UINT32 ArbGccRd(VOID *, UINT32) { return gArbGccVal; }
+static VOID   ArbGccWr(VOID *, UINT32, UINT32 v) { gArbGccVal = v; }
+
+static VOID test_bus_arbiter(void)
+{
+    QcomBusArbiter *arb = qcomBusArbiterGlobal();
+    CHECK(arb != 0);
+    qcomBusArbiterReset(arb);
+
+    /* Lock acquire/contention/release/stale-owner takeover. */
+    const UINT32 t1 = QCOM_ARBITER_TAG('T', 'S', 'T', '1');
+    const UINT32 t2 = QCOM_ARBITER_TAG('T', 'S', 'T', '2');
+    gArbNowTick = 1000u;
+    CHECK(qcomArbiterTryLock(&arb->spmiLock, 0u, gArbNowTick) == (BOOL)0);
+    CHECK(qcomArbiterTryLock(&arb->spmiLock, t1, gArbNowTick) != (BOOL)0);
+    CHECK(qcomArbiterTryLock(&arb->spmiLock, t2, gArbNowTick) == (BOOL)0);
+    CHECK(qcomArbiterLockRelease(&arb->spmiLock, t2) == (BOOL)0);
+    gArbNowTick = 1000u + 50u;
+    CHECK(qcomArbiterLockAcquire(&arb->spmiLock, t2, ArbNowTicks, ArbDelay, 0, 100u, 5000u) == QCOM_ERR_TIMEOUT);
+    gArbNowTick = 1000u + 6000u;
+    CHECK(qcomArbiterLockAcquire(&arb->spmiLock, t2, ArbNowTicks, ArbDelay, 0, 100u, 5000u) == QCOM_OK);
+    CHECK(arb->spmiLock.takeovers == 1u);
+    CHECK(qcomArbiterLockRelease(&arb->spmiLock, t2) != (BOOL)0);
+
+    /* GCC shared vote serialized RMW. */
+    gArbGccVal = 0x01u;
+    QcomRegIo gccIo = { 0, ArbGccRd, ArbGccWr, 0 };
+    UINT32 rb = 0u;
+    CHECK(qcomArbiterGccVoteSet(arb, &gccIo, 0x52008u, 0x10u, &rb, t1, ArbNowTicks, ArbDelay, 100u, 500u) == QCOM_OK);
+    CHECK(rb == 0x11u);
+    CHECK(arb->gccVoteLock.ownerTag == 0u);
+
+    /* SPMI serialized ReadStable (via mock bus). */
+    gSpmiCore.assign(0x3000u / 4u, 0u);
+    gSpmiCnfg[0].assign(0x4000u / 4u, 0u);
+    gSpmiCnfg[1].assign(0x4000u / 4u, 0u);
+    gSpmiChnls.assign(0x40000u / 4u, 0u);
+    gSpmiObs.assign(0x1000u / 4u, 0u);
+    gSpmiCore[0] = 0x70010000u;
+    gSpmiCore[1] = 2u;
+    gSpmiCore[QCOM_SPMI_APID_MAP_OFF / 4u] = ((UINT32)0x012u << QCOM_SPMI_PPID_SHIFT);
+    gSpmiData[0][0x10] = 0x5Au;
+    gSpmiDenyReads = FALSE;
+    gSpmiReadSeq = 0u;
+    QcomSpmiIo spmiIo = { 0, SpmiRd, SpmiWr, 0 };
+    UINT8 val = 0u;
+    UINT32 st = 0u;
+    CHECK(qcomArbiterSpmiReadStable(arb, &spmiIo, 0u, 0x012u, 0x10u, &val, 1u, 4u, &st,
+                                    t1, ArbNowTicks, ArbDelay, 100u, 500u) == QCOM_OK);
+    CHECK(val == 0x5Au);
+
+    /* Piano UFS SID 0x60 allows bank 0 or bank 1 only. */
+    CHECK(qcomArbiterUfsBankAllowed(0x60u, 0u) != (BOOL)0);
+    CHECK(qcomArbiterUfsBankAllowed(0x60u, 1u) != (BOOL)0);
+    CHECK(qcomArbiterUfsBankAllowed(0x60u, 2u) == (BOOL)0);
+    CHECK(qcomArbiterUfsBankAllowed(0x61u, 1u) == (BOOL)0);
+
+    /* Multimedia votes resolve to max active across clients. */
+    UINT32 mxc = 99u, mmcx = 99u, mm1 = 99u;
+    CHECK(qcomArbiterMmVoteResolved(arb, &mxc, &mmcx, &mm1) == QCOM_OK);
+    CHECK(mxc == 0u && mmcx == 0u && mm1 == 0u);
+    CHECK(qcomArbiterMmVoteSet(arb, 0u, 2u, 1u, 400u) == QCOM_OK);
+    CHECK(qcomArbiterMmVoteSet(arb, 1u, 1u, 3u, 200u) == QCOM_OK);
+    CHECK(qcomArbiterMmVoteResolved(arb, &mxc, &mmcx, &mm1) == QCOM_OK);
+    CHECK(mxc == 2u && mmcx == 3u && mm1 == 400u);
+    CHECK(qcomArbiterMmVoteClear(arb, 0u) == QCOM_OK);
+    CHECK(qcomArbiterMmVoteResolved(arb, &mxc, &mmcx, &mm1) == QCOM_OK);
+    CHECK(mxc == 1u && mmcx == 3u && mm1 == 200u);
+    CHECK(qcomArbiterMmVoteSet(arb, QCOM_MM_VOTE_MAX_CLIENTS, 1u, 1u, 1u) == QCOM_ERR_RANGE);
+
+    /* WCN ref-counted rails: 0->1 powers on, 1->2 no-op, 2->1 no-op, 1->0 powers off. */
+    BOOL pwrOn = FALSE, pwrOff = FALSE;
+    CHECK(qcomArbiterWcnAcquire(arb, QCOM_WCN_CLIENT_WIFI, &pwrOn) == QCOM_OK && pwrOn);
+    CHECK(qcomArbiterWcnAcquire(arb, QCOM_WCN_CLIENT_BT, &pwrOn) == QCOM_OK && !pwrOn);
+    CHECK(qcomArbiterWcnRelease(arb, QCOM_WCN_CLIENT_WIFI, &pwrOff) == QCOM_OK && !pwrOff);
+    CHECK(qcomArbiterWcnRelease(arb, QCOM_WCN_CLIENT_BT, &pwrOff) == QCOM_OK && pwrOff);
+    CHECK(qcomArbiterWcnRelease(arb, QCOM_WCN_CLIENT_BT, &pwrOff) == QCOM_OK && !pwrOff);
+
+    /* RPMh serialized send through arbiter honors TCS poison. */
+    gRpmhRegs.assign(0x2000u / 4u, 0u);
+    gRpmhRegs[0] = 0x00030000u;
+    gRpmhRegs[3] = (3u << 12) | (4u << 27);
+    QcomRpmhTcsLayout lay;
+    CHECK(qcomRpmhLayout(3u, 4u, &lay) == QCOM_OK);
+    QcomRpmhCmd cmd = { 0x10000u, 1u, (BOOL)1 };
+    QcomRpmhResult rout;
+    gRpmhStall = TRUE;
+    QcomRegIo rpmhIo = { 0, RpmhRd, RpmhWr, 0 };
+    CHECK(qcomArbiterRpmhSend(arb, &rpmhIo, 0u, &lay, &cmd, 1u, 2u, 1u, &rout,
+                              t1, ArbNowTicks, ArbDelay, 100u, 500u) == QCOM_ERR_TIMEOUT);
+    gRpmhStall = FALSE;
+    CHECK((qcomRpmhPoolPoisonedMask(&arb->rpmhPool) & 1u) != 0u);
+}
+
+static UINT32 gIrqAttachedSpi = 0u;
+static UINT32 gIrqDisabledSpi = 0u;
+static UINT32 gIrqHits[4] = { 0u, 0u, 0u, 0u };
+static INT32  MockAttachSpi(VOID *, UINT32 spi, PianoIrqHandlerFn, VOID *) { gIrqAttachedSpi = spi; return QCOM_OK; }
+static VOID   MockDisableSpi(VOID *, UINT32 spi) { gIrqDisabledSpi = spi; }
+static VOID   MockIrqHandler(VOID *ctx, UINT32) { *static_cast<UINT32 *>(ctx) += 1u; }
+
+static std::vector<UINT32> gMuxTlmmRegs;
+static UINT32 MuxTlmmRd(VOID *, UINT32 off) { return gMuxTlmmRegs[off / 4u]; }
+static VOID   MuxTlmmWr(VOID *, UINT32 off, UINT32 v)
+{
+    if ((off & 0xFFFu) == QCOM_TLMM_REG_INTR_STATUS) {
+        gMuxTlmmRegs[off / 4u] &= ~v;
+    } else {
+        gMuxTlmmRegs[off / 4u] = v;
+    }
+}
+
+static VOID test_piano_irq(void)
+{
+    gIrqAttachedSpi = 0u;
+    gIrqDisabledSpi = 0u;
+    gIrqHits[0] = gIrqHits[1] = gIrqHits[2] = 0u;
+    PianoIrqHostOps ops = { 0, MockAttachSpi, MockDisableSpi, 0 };
+    PianoIrqLine line;
+    pianoIrqLineInit(&line, 265u, 3u, 100u, &ops);
+    CHECK(pianoIrqLineAttach(&line, MockIrqHandler, &gIrqHits[0]) == QCOM_OK);
+    CHECK(gIrqAttachedSpi == 265u);
+    CHECK(pianoIrqLineFire(&line, 10u) != (BOOL)0);
+    CHECK(pianoIrqLineFire(&line, 20u) != (BOOL)0);
+    CHECK(pianoIrqLineFire(&line, 30u) != (BOOL)0);
+    CHECK(gIrqHits[0] == 3u && !line.stormTripped);
+    CHECK(pianoIrqLineFire(&line, 40u) == (BOOL)0);
+    CHECK(line.stormTripped && gIrqDisabledSpi == 265u);
+    CHECK(pianoIrqLineFire(&line, 500u) == (BOOL)0);
+
+    /* TLMM SPI 208 multi-pin demux dispatches only registered pins with status != 0. */
+    gMuxTlmmRegs.assign((220u * 0x1000u) / 4u, 0u);
+    QcomRegIo tio = { 0, MuxTlmmRd, MuxTlmmWr, 0 };
+    QcomTlmm tlmm;
+    CHECK(qcomTlmmInit(&tlmm, &tio, 0u, 220u * 0x1000u, 220u) == QCOM_OK);
+    PianoTlmmIrqMux mux;
+    pianoIrqTlmmInit(&mux, 4u, 100u, &ops);
+    CHECK(pianoIrqTlmmRegister(&mux, 40u, MockIrqHandler, &gIrqHits[1]) == QCOM_OK);
+    CHECK(pianoIrqTlmmRegister(&mux, 162u, MockIrqHandler, &gIrqHits[2]) == QCOM_OK);
+    CHECK(pianoIrqTlmmRegister(&mux, 40u, MockIrqHandler, &gIrqHits[1]) == QCOM_ERR_BUSY);
+    gMuxTlmmRegs[(40u * 0x1000u + QCOM_TLMM_REG_INTR_STATUS) / 4u] = 1u;
+    gMuxTlmmRegs[(99u * 0x1000u + QCOM_TLMM_REG_INTR_STATUS) / 4u] = 1u; /* unregistered */
+    CHECK(pianoIrqTlmmDispatch(&mux, &tlmm, 10u) == 1u);
+    CHECK(gIrqHits[1] == 1u && gIrqHits[2] == 0u);
+    CHECK(gMuxTlmmRegs[(40u * 0x1000u + QCOM_TLMM_REG_INTR_STATUS) / 4u] == 0u);
+    gMuxTlmmRegs[(162u * 0x1000u + QCOM_TLMM_REG_INTR_STATUS) / 4u] = 1u;
+    CHECK(pianoIrqTlmmDispatch(&mux, &tlmm, 20u) == 1u);
+    CHECK(gIrqHits[2] == 1u);
+    CHECK(pianoIrqTlmmUnregister(&mux, 40u) == QCOM_OK);
+    CHECK(pianoIrqTlmmUnregister(&mux, 40u) == QCOM_ERR_NODEV);
+}
+
 int main(void)
 {
     test_soc_config();
@@ -2396,6 +2566,8 @@ int main(void)
     test_dpu();
     test_gpr_lpass();
     test_iris();
+    test_bus_arbiter();
+    test_piano_irq();
     std::printf("Qcom host tests: %d PASS, %d FAIL\n", g_pass, g_fail);
     return (g_fail == 0) ? 0 : 1;
 }

@@ -4,8 +4,8 @@
 # Gates (all -Wall -Wextra -Werror):
 #   1. tests/board_map_test.cpp (C++20, ASan+UBSan when the host compiler supports it) linked
 #      with PianoBoardInit.cpp / PianoBoardCmds.cpp (-DPI..._HOST_TEST=1) and Common's
-#      PianoInitTable.cpp + PianoCmdRegistry.cpp: exhaustive map invariants + the 21-hook
-#      boot manifest order/idempotency + board.* command rendering.
+#      PianoInitTable.cpp + PianoCmdRegistry.cpp: exhaustive map invariants + the 4-slot
+#      early/late boot manifest order/idempotency + board.* command rendering.
 #   2. Strict C11 probe (-std=c11 -Wall -Wextra -Werror) including all six truth-table headers
 #      + PianoBoardInit.h + PianoBoardCmds.h.
 #   3. Production C++ TU compile (without the host-test define) and the repository archive
@@ -37,6 +37,7 @@ if command -v xcrun >/dev/null 2>&1; then
 fi
 
 COMMON_FLAGS="-O1 -fno-exceptions -fno-rtti"
+PROD_STACK_FLAG="-Wframe-larger-than=2048"
 SAN_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
 echo "== board/piano: map invariants + board init + board commands (C++20 + ASan/UBSan)"
 # shellcheck disable=SC2086
@@ -49,6 +50,7 @@ $CXX $SYSROOT_FLAG $COMMON_FLAGS -std=c++20 -Wall -Wextra -Werror $CODESIGN_FLAG
     "$BOARD/PianoBoardCmds.cpp" \
     "$COMMON/init/PianoInitTable.cpp" \
     "$COMMON/debug/PianoCmdRegistry.cpp" \
+    "$COMMON/hwmonitor/HwMonitor.cpp" \
     -o "$OUT/board-host-tests"
 
 if ! "$OUT/board-host-tests" > "$OUT/suite.log" 2>&1; then
@@ -102,8 +104,8 @@ int main(void)
     if (PIANO_BOARD_XNU_WINDOW_BASE != 0x8C0000000ULL) return 23;
     if (PIANO_BOARD_XNU_WINDOW_SIZE != 0x240000000ULL) return 24;
     if (PIANO_BOARD_PRAM_BASE != 0xAFFE00000ULL) return 25;
-    if (PIANO_BOARD_INIT_HOOK_COUNT != 21u) return 26;
-    if (sizeof(PianoBoardInitHooks) != 21u * sizeof(PianoInitFn)) return 27;
+    if (PIANO_BOARD_INIT_HOOK_COUNT != 4u) return 26;
+    if (sizeof(PianoBoardInitHooks) != 4u * sizeof(PianoInitFn)) return 27;
     if (PIANO_BOARD_PIN_COUNT != 30u) return 28;
     if (PIANO_BOARD_QUP_SE_COUNT != 14u) return 29;
     if (PIANO_BOARD_I2C_DEVICE_COUNT != 15u) return 30;
@@ -125,10 +127,10 @@ $CC $SYSROOT_FLAG -std=c11 -Wall -Wextra -Werror -O1 $CODESIGN_FLAG \
 echo "   C11 probe: PASS"
 
 echo "== board/piano: production TU compile + archive gate (0 ctors, exported symbols)"
-$CXX $SYSROOT_FLAG $COMMON_FLAGS -std=c++20 -Wall -Wextra -Werror \
+$CXX $SYSROOT_FLAG $COMMON_FLAGS $PROD_STACK_FLAG -std=c++20 -Wall -Wextra -Werror \
     -I"$PKG" -I"$COMMON" \
     -c "$BOARD/PianoBoardInit.cpp" -o "$OUT/PianoBoardInit.o"
-$CXX $SYSROOT_FLAG $COMMON_FLAGS -std=c++20 -Wall -Wextra -Werror \
+$CXX $SYSROOT_FLAG $COMMON_FLAGS $PROD_STACK_FLAG -std=c++20 -Wall -Wextra -Werror \
     -I"$PKG" -I"$COMMON" \
     -c "$BOARD/PianoBoardCmds.cpp" -o "$OUT/PianoBoardCmds.o"
 "$AR" rcs "$OUT/libBoard.a" "$OUT/PianoBoardInit.o" "$OUT/PianoBoardCmds.o"
@@ -136,9 +138,8 @@ $CXX $SYSROOT_FLAG $COMMON_FLAGS -std=c++20 -Wall -Wextra -Werror \
 GATE="$DEVICE/scripts/piano/archive-gate.sh"
 if [ -x "$GATE" ]; then
     "$GATE" "$OUT/libBoard.a" "$NM" "$OTOOL" \
-        piano_board_init_register_all piano_board_init_run_early \
-        piano_board_init_run_bsd piano_board_init_run_peripherals \
-        piano_board_init_run_post_peripherals piano_board_init_run_late_gpu \
+        piano_board_hwmon_init piano_board_init_register_all piano_board_init_run_early \
+        piano_board_init_run_storage piano_board_init_run_late \
         piano_board_init_run_all piano_board_cmds_register_all \
         piano_board_handle_command
 else

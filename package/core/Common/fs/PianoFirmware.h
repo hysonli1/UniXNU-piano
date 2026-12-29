@@ -32,6 +32,7 @@
 
 #include "types.h"
 #include "PianoFatFs.h"
+#include "PianoSha256.h"
 
 /* Status codes: 0 on success, negative otherwise. */
 #define PIANO_FW_OK             0
@@ -39,6 +40,14 @@
 #define PIANO_FW_ERR_NOT_FOUND (-2) /* no such entry */
 #define PIANO_FW_ERR_IO      (-3) /* the backing store failed */
 #define PIANO_FW_ERR_RANGE   (-4) /* offset past the end, or a path that does not fit */
+#define PIANO_FW_ERR_HASH    (-5) /* SHA-256 verification failed */
+
+typedef enum PianoFirmwareSourceKind {
+    PIANO_FW_SRC_MEM   = 0,
+    PIANO_FW_SRC_FAT   = 1,
+    PIANO_FW_SRC_ADDON = 2,
+    PIANO_FW_SRC_VFS   = 3,
+} PianoFirmwareSourceKind;
 
 #define PIANO_FW_MAX_NAME   PIANO_FAT_MAX_NAME
 #define PIANO_FW_MAX_PATH   PIANO_FAT_MAX_PATH
@@ -375,16 +384,54 @@ static inline INT32 pianoFirmwareCopyFileChunked(const PianoFatVolume *volume,
     return PIANO_FW_OK;
 }
 
+/* Streams `name` through caller-supplied `chunkBuf` and verifies its SHA-256 digest. */
+static inline INT32 pianoFirmwareVerifySha256(const PianoFirmwareReader *reader,
+                                              const CHAR8 *name,
+                                              const UINT8 expected[PIANO_SHA256_BYTES],
+                                              UINT8 *chunkBuf, UINT32 chunkBytes)
+{
+    PianoSha256Ctx ctx;
+    UINT8 digest[PIANO_SHA256_BYTES];
+    UINT32 totalSize = 0u;
+    UINT32 offset = 0u;
+    INT32 rc;
+
+    if (reader == 0 || name == 0 || expected == 0 || chunkBuf == 0 || chunkBytes == 0u) {
+        return PIANO_FW_ERR_ARG;
+    }
+    rc = pianoFirmwareSize(reader, name, &totalSize);
+    if (rc != PIANO_FW_OK) {
+        return rc;
+    }
+    piano_sha256_init(&ctx);
+    while (offset < totalSize) {
+        UINT32 got = 0u;
+        UINT32 want = totalSize - offset;
+        if (want > chunkBytes) {
+            want = chunkBytes;
+        }
+        rc = pianoFirmwareRead(reader, name, offset, chunkBuf, want, &got);
+        if (rc != PIANO_FW_OK) {
+            return rc;
+        }
+        if (got == 0u) {
+            return PIANO_FW_ERR_IO;
+        }
+        piano_sha256_update(&ctx, chunkBuf, (BYTES)got);
+        offset += got;
+    }
+    piano_sha256_final(&ctx, digest);
+    return piano_sha256_equals(digest, expected) ? PIANO_FW_OK : PIANO_FW_ERR_HASH;
+}
+
 #if defined(KERNEL) && !defined(PIANO_FW_HOST_TEST)
 #ifdef __cplusplus
 extern "C" {
 #endif
 /* Single ABI declaration for package/drivers/UfsDisk's partition reader (weak_import so
  * kernels built without UfsDisk still link cleanly). */
-extern INT32 native_ufs_part_find(const CHAR8 *name, UINT32 *lun, UINT64 *first,
-                                  UINT64 *blocks) __attribute__((weak_import));
-extern INT32 native_ufs_part_read(UINT32 lun, UINT64 lba, UINT32 blocks, VOID *dst)
-    __attribute__((weak_import));
+extern INT32 native_ufs_part_find(const CHAR8 *name, UINT32 *lun, UINT64 *first, UINT64 *blocks) __attribute__((weak_import));
+extern INT32 native_ufs_part_read(UINT32 lun, UINT64 lba, UINT32 blocks, VOID *dst) __attribute__((weak_import));
 #ifdef __cplusplus
 }
 #endif

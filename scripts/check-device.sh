@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # check-device.sh — UniXNU-piano offline pre-commit gate.
 #
-# Runs three stages from any working directory (double-quoted throughout for path safety):
+# Runs four stages from any working directory (double-quoted throughout for path safety):
 #   1. python3 scripts/piano/check-modules.py --device <repo>
 #      module layout, layer DAG, types.h discipline, retired-marker scan, TOML syntax,
 #      piano.mk registration;
 #   2. ../UniXNU tracked/untracked working-tree check (skipped when ../UniXNU is absent);
-#   3. every package/**/tests/run-host-tests.sh discovered under the repository.
+#   3. build-piano-core.py --check-plan, test-build-piano-core.py, and test-check-modules.py;
+#   4. every package/**/tests/run-host-tests.sh and userland/**/tests/run-host-tests.sh suite.
 #
 # Usage:
 #   bash scripts/check-device.sh            # full gate
@@ -33,9 +34,11 @@ if ! command -v "$PYTHON" >/dev/null 2>&1; then
 fi
 
 discover_suites() {
-    if [ -d "$REPO/package" ]; then
-        find "$REPO/package" -type f -name run-host-tests.sh 2>/dev/null | LC_ALL=C sort
-    fi
+    for root in "$REPO/package" "$REPO/userland"; do
+        if [ -d "$root" ]; then
+            find "$root" -type f -name run-host-tests.sh 2>/dev/null
+        fi
+    done | LC_ALL=C sort
 }
 
 if [ "${1:-}" = "--list" ]; then
@@ -63,7 +66,7 @@ echo "check-device: python $("$PYTHON" -c 'import sys; print(sys.version.split()
 
 # ---- stage 1: structural gate ---------------------------------------------------------
 echo
-echo "== 1/3 check-modules"
+echo "== 1/4 check-modules"
 if "$PYTHON" "$SCRIPT_DIR/piano/check-modules.py" --device "$REPO" 2>&1 | tee "$LOGS/check-modules.log"; then
     echo "   PASS check-modules"
 else
@@ -74,7 +77,7 @@ fi
 
 # ---- stage 2: ../UniXNU working tree must be untouched --------------------------------
 echo
-echo "== 2/3 ../UniXNU working tree"
+echo "== 2/4 ../UniXNU working tree"
 UPSTREAM="$(cd "$REPO/.." && pwd -P)/UniXNU"
 if [ ! -d "$UPSTREAM/.git" ]; then
     echo "   -- ../UniXNU is not a git checkout; skipped"
@@ -92,9 +95,37 @@ else
     fi
 fi
 
-# ---- stage 3: host test suites --------------------------------------------------------
+# ---- stage 3: mainline kernel archive plan & builder unit tests -----------------------
 echo
-echo "== 3/3 host test suites (package/**/tests/run-host-tests.sh)"
+echo "== 3/4 build-piano-core plan & unit tests"
+if "$PYTHON" "$SCRIPT_DIR/build-piano-core.py" --device "$REPO" --check-plan >"$LOGS/build-piano-core-plan.log" 2>&1; then
+    echo "   PASS build-piano-core --check-plan"
+else
+    status=$?
+    echo "   FAIL build-piano-core --check-plan (exit $status)"
+    sed 's/^/   | /' "$LOGS/build-piano-core-plan.log" | tail -n 30
+    FAILURES=$((FAILURES + 1))
+fi
+if "$PYTHON" "$SCRIPT_DIR/piano/test-build-piano-core.py" >"$LOGS/test-build-piano-core.log" 2>&1; then
+    echo "   PASS test-build-piano-core.py"
+else
+    status=$?
+    echo "   FAIL test-build-piano-core.py (exit $status)"
+    sed 's/^/   | /' "$LOGS/test-build-piano-core.log" | tail -n 30
+    FAILURES=$((FAILURES + 1))
+fi
+if "$PYTHON" "$SCRIPT_DIR/piano/test-check-modules.py" >"$LOGS/test-check-modules.log" 2>&1; then
+    echo "   PASS test-check-modules.py"
+else
+    status=$?
+    echo "   FAIL test-check-modules.py (exit $status)"
+    sed 's/^/   | /' "$LOGS/test-check-modules.log" | tail -n 30
+    FAILURES=$((FAILURES + 1))
+fi
+
+# ---- stage 4: host test suites --------------------------------------------------------
+echo
+echo "== 4/4 host test suites (package/** + userland/**/tests/run-host-tests.sh)"
 SUITE_TOTAL=0
 SUITE_FAILED=0
 while IFS= read -r suite_script; do
@@ -118,7 +149,7 @@ while IFS= read -r suite_script; do
 done < <(discover_suites)
 
 if [ "$SUITE_TOTAL" -eq 0 ]; then
-    echo "   FAIL no package/**/tests/run-host-tests.sh found"
+    echo "   FAIL no package/** or userland/**/tests/run-host-tests.sh found"
     FAILURES=$((FAILURES + 1))
 else
     echo "   suites: $((SUITE_TOTAL - SUITE_FAILED)) PASS / $SUITE_FAILED FAIL / $SUITE_TOTAL TOTAL"

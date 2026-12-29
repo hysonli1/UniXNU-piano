@@ -6,7 +6,7 @@
 
 - 仅依赖 `core/Common` (L0) 与 `soc/Qcom` (L1, 由 `build.mk` 的 `DEPS := Common Qcom` 声明)，不包含任何 `drivers/*` 头文件。
 - 6 张纯头文件真值表只强依赖 `types.h`；`PianoBoardInit.cpp`/`PianoBoardCmds.cpp` 通过 Common 的 `PianoInitTable`/`PianoCmdRegistry` 对接，对外设钩子全部 `weak_import` 解耦。
-- 不写 `hwmonitor/`；L0 `hwmon` 槽位留给任务 3 决策（见 §3）。
+- L0 `hwmon` 槽位已接入 `piano_board_hwmon_init()`（初始化 Plan C+ `HwMonitor` 并写入平台身份；无内核画屏 OSD HUD）。
 - 零静态构造器、零堆分配、零 IOKit、零 MMIO。
 
 ## 2. 目录与编译单元
@@ -19,29 +19,24 @@
 | `PianoSmmuMap.h` | Apps SMMU `0x15000000`+1 MiB，22 条流；独立 KGSL SMMU `0x03DA0000`+256 KiB，4 条 GPU 流；15-bit SID 掩码规则；`sde_unsec=0x800 mask 0x02`、`sde_sec=0x801` |
 | `PianoPasMap.h` | 7 路 PAS carveout（mpss 4 disabled、spss 14、video 9、cvp 26、cdsp 18、soccp 51、adsp 1），含物理基址/大小/固件名 |
 | `PianoPowerMap.h` | 17 个 SPMI0 PMIC SID（0..15 合法；同 SID 多 die 允许）、21 路 ADC5-Gen3（11 路核心热敏 + 10 路辅助；code 高 4 位即 SID）、6 个 RPMh 资源（`gfx.lvl`/`cx.lvl`/`mx.lvl`/`mmcx.lvl`/`MC4`/`SH5`）、39 条保留内存/12G 内存窗口 |
-| `PianoBoardInit.{h,cpp}` | 21 条 L0..L6 启动清单，向 `PianoInitTable` 注册；5 个阶段入口 |
-| `PianoBoardCmds.{h,cpp}` | `board.info/pins/buses/pas/power/help` 只读命令族，注册进 `PianoCmdRegistry` |
-| `build.mk` | `DEPS := Common Qcom`、`INCS := . core/Common`、`PROBE_TYPES := c,cxx`、`SRCS := PianoBoardInit.cpp PianoBoardCmds.cpp`，产出 `libBoard.a` 并导出门禁符号 |
-| `tests/board_map_test.cpp` | 地图不变量 + 启动清单 + 命令输出，5532 checks |
+| `PianoBoardInit.{h,cpp}` | 4 条精简早期/延迟启动槽位（`hwmon`/`apps_smmu_adopt`/`ufs_storage`/`late_init`）与 `piano_board_hwmon_init()` |
+| `PianoBoardCmds.{h,cpp}` | `board.info/pins/buses/pas/power/help` 只读命令族（`DEBUG_SHELL_SRCS`，精简内核可选跳过） |
+| `build.mk` | `DEPS := Common Qcom`、`INCS := . core/Common`、`PROBE_TYPES := c,cxx`、`DEBUG_SHELL_SRCS := PianoBoardCmds.cpp`、`SRCS := PianoBoardInit.cpp $(DEBUG_SHELL_SRCS)` |
+| `tests/board_map_test.cpp` | 地图不变量 + 4 槽启动清单 + `piano_board_hwmon_init` 身份 + 命令输出 |
 | `tests/run-host-tests.sh` | C++20 + ASan/UBSan 单测、C11 头文件探针、生产 TU 编译 + archive-gate（0 ctor、导出符号） |
 
 ## 3. 启动编排（`PianoBoardInit`）
 
-清单共 **21 条**，全部以 `PIANO_INIT_FLAG_OPTIONAL` 注册到 Common 的 `PianoInitTable`；`PianoBoardInit.cpp` 启动时把每个驱动器钩子解析为 `weak_import` 地址，未链接的归档为 `NULL`，注册时自动跳过。
+清单已精简为 **4 条**早期/延迟桥接槽位，全部以 `PIANO_INIT_FLAG_OPTIONAL` 注册到 Common 的 `PianoInitTable`；未链接的 `weak_import` 由 `scripts/build-piano-core.py` 自动生成隐藏弱桩（宿主单测下为 `NULL`）。L3 `drivers/*` 与 L4 `services/*` 走原生 IOKit 匹配（`STAGE=kernel`）或自动生成的 `PianoLateInitTable`（`STAGE=late`），**无需修改本表**。
 
 | Level | Priority | Name | 钩子（weak_import） |
 |---|---|---|---|
-| L0_CORE | 10 | `hwmon` | **NULL（待任务 3 决策）**；未调用 `hw_mon_init`/`hw_mon_set_platform_identity` |
+| L0_CORE | 10 | `hwmon` | `piano_board_hwmon_init`（调用 `hw_mon_init` + 平台身份） |
 | L1_SOC | 10 | `apps_smmu_adopt` | `piano_apps_smmu_adopt` |
 | L2_STORAGE | 10 | `ufs_storage` | `piano_ufs_storage_start` |
-| L3_EARLY_SERVICES | 10/20/30 | `gpu_bringup`/`video`/`display` | `piano_gpu_bringup`/`piano_video_module_init`/`piano_display_module_init` |
-| L4_PERIPHERALS | 10..110 | `keystore`,`backlight`,`usb_debug`,`touch`,`buttons`,`keyboard`,`sensors`,`battery`,`audio`,`charging`,`bluetooth`,`wifi`,`power_reset` | `piano_keystore_probe`,`piano_backlight_probe`,`piano_usb_debug_probe`,`piano_touch_probe`,`piano_buttons_probe`,`piano_keyboard_probe`,`piano_sensors_probe`,`piano_battery_probe`,`piano_audio_probe`,`piano_charging_init`,`piano_bt_probe_init`,`piano_wifi_phase_a_init`,`piano_power_halt_restart_init` |
-| L5_POST_PERIPH | 10 | `display_post` | `piano_display_post_init` |
-| L6_LATE_GPU | 10 | `gpu_late_start` | `piano_gpu_late_start` |
+| L5_POST_PERIPH | 10 | `late_init` | `piano_late_init_run`（触发 `PianoLateInitTable`） |
 
-阶段入口：`piano_board_init_run_early` (L0..L1)、`_run_bsd` (L0..L3)、`_run_peripherals` (L0..L4)、`_run_post_peripherals` (L5)、`_run_late_gpu` (L6)、`_run_all` (L0..L6)；全部幂等，依赖 `PianoInitTable` 的单次执行保证。
-
-**对接 Common 的函数（父代理联调确认）**：`piano_init_register_table`、`piano_init_run_range`、`piano_init_run_level`、`piano_init_run_all`、`piano_init_entry_count`，以及仅测试用的 `piano_init_reset_for_test`、`piano_init_get_record`、`piano_init_has_run`。任务 3 若采用 HWMonitor，需把 `hw_mon_set_platform_identity(PIANO_BOARD_NAME, PIANO_BOARD_SOC_NAME, PIANO_BOARD_CPU_MODEL, PIANO_BOARD_CPU_COUNT)` 与 `hw_mon_init()` 接入 L0 `hwmon`（当前刻意留空）。
+阶段入口：`piano_board_init_run_early` (L0..L1)、`_run_storage` (L0..L2)、`_run_late` (L5)、`_run_all` (L0..L6)；全部幂等，依赖 `PianoInitTable` 的单次执行保证。
 
 ## 4. 只读控制台命令（`PianoBoardCmds`）
 
@@ -76,4 +71,4 @@ bash package/core/Board/tests/run-host-tests.sh
 make -f scripts/piano/piano.mk Board
 ```
 
-`run-host-tests.sh` 当前结果：`board_map_test: 5532 checks, 0 failures`，C11 probe PASS，生产 TU archive gate PASS。`make` 的 `Board` 目标需要 `soc/Qcom/build.mk` 先注册（DEPS 按 DAG 要求声明为 Common Qcom）。
+`run-host-tests.sh` 执行 `board_map_test`（C++20 + ASan/UBSan，含 4 槽启动清单与 `piano_board_hwmon_init` 检查）、C11 probe 以及带 `-Wframe-larger-than=2048` 的生产 TU archive gate（0 ctor、全部导出符号）。

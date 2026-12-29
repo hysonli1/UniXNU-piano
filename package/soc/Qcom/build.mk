@@ -6,9 +6,11 @@
 # zero heap allocation, zero static constructors.
 DEPS        := Common
 PROBE_TYPES := cxx,c
-INCS        := . rpmh spmi clk pinctrl geni ipc scm smmu tsens adc scmi ufs usb pcie dpu gpr iris core/Common
+INCS        := . arbiter rpmh spmi clk pinctrl geni ipc scm smmu tsens adc scmi ufs usb pcie dpu gpr iris core/Common
 
-SRCS := \
+# Verified core SoC primitives + shared bus arbiter / IRQ demux (compiled in lean kernel builds).
+QCOM_CORE_SRCS := \
+	arbiter/QcomBusArbiter.cpp arbiter/PianoIrq.cpp \
 	rpmh/QcomRpmh.cpp \
 	spmi/QcomSpmiV7.cpp \
 	clk/QcomClk.cpp \
@@ -20,16 +22,29 @@ SRCS := \
 	tsens/QcomTsens.cpp \
 	adc/QcomAdc5Gen3.cpp \
 	scmi/QcomScmiPerf.cpp \
-	ufs/QcomUfsHc.cpp \
+	ufs/QcomUfsHc.cpp
+
+# TBD-LIGHTUP bring-up skeletons (built by host piano.mk/tests; opt-in via --with-bringup-soc).
+BRINGUP_SRCS := \
 	usb/QcomUsbHw.cpp \
 	pcie/QcomPcieRc.cpp \
 	dpu/QcomDpuScanout.cpp \
 	gpr/QcomGpr.c gpr/QcomLpass.c \
 	iris/QcomIris35Power.cpp
 
+SRCS := $(QCOM_CORE_SRCS) $(BRINGUP_SRCS)
+
 EXPORTS := \
 	qcomRpmhCmdDbParse qcomRpmhLevelIndex qcomRpmhRscProbe qcomRpmhLayout \
-	qcomRpmhPoolInit qcomRpmhPoolAcquire qcomRpmhPoolRelease qcomRpmhSendActive qcomRpmhVoteArc \
+	qcomRpmhPoolInit qcomRpmhPoolAcquire qcomRpmhPoolRelease qcomRpmhPoolPoison \
+	qcomRpmhPoolPoisonedMask qcomRpmhSendActive qcomRpmhVoteArc \
+	qcomArbiterLockInit qcomArbiterTryLock qcomArbiterLockAcquire qcomArbiterLockRelease \
+	qcomBusArbiterGlobal qcomBusArbiterReset qcomArbiterSpmiReadStable \
+	qcomArbiterRpmhSend qcomArbiterGccVoteSet qcomArbiterUfsBankAllowed \
+	qcomArbiterMmVoteSet qcomArbiterMmVoteClear qcomArbiterMmVoteResolved \
+	qcomArbiterWcnAcquire qcomArbiterWcnRelease \
+	pianoIrqLineInit pianoIrqLineAttach pianoIrqLineFire \
+	pianoIrqTlmmInit pianoIrqTlmmRegister pianoIrqTlmmUnregister pianoIrqTlmmDispatch \
 	qcomSpmiProbe qcomSpmiFindPpid qcomSpmiRead qcomSpmiRead8 qcomSpmiWrite qcomSpmiWrite8 \
 	qcomSpmiReadStable \
 	qcomClkGccVoteSet qcomClkBranchRunning qcomClkEnableBranch qcomClkGdscSet \

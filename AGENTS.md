@@ -15,33 +15,41 @@ partition layout, packaging, and the piano package/scripts (`package/`, `scripts
    or modify a remote, rewrite history, or commit without the user's/parent agent's review and
    an explicit instruction. Boards/code live under `UniXNU-piano/`; a subagent may only write
    its assigned paths.
-3. **Code discipline (L0/L0.5 and all new package code).** Every `.c`/`.cpp`/`.h` under
-   `package/` except `types.h` includes `types.h` directly and uses only
+3. **Code discipline.** Every `.c`/`.cpp`/`.h` under `package/core/` and `package/soc/`
+   except `types.h` includes `types.h` directly and uses only
    `UINT8/16/32/64`, `INT8/16/32/64`, `BOOL`, `CHAR8`, `ADDRESS`, `BYTES`, `OFFSET`,
-   `BIT()`, `MASK()`, `ARRAY_SIZE()` — never raw fixed-width names. L0/L0.5 have **zero static
-   constructors** and **zero heap allocation**, are pure C11/C++20, and compile on the macOS
-   host with `-Wall -Wextra -Werror`. No retired-board identifiers or comments; use `piano` /
-   `UniXNU-piano`.
+   `BIT()`, `MASK()`, `ARRAY_SIZE()` — never raw fixed-width names (`uint8_t`..`int64_t`).
+   L3 `package/drivers/` and L4 `package/services/` may use standard `<stdint.h>` types to
+   reduce porting friction. L0/L0.5/L1/L2/L2.5 have **zero static constructors**, **zero heap
+   allocation**, pure C11/C++20, and compile with `-Wall -Wextra -Werror -Wframe-larger-than=2048`.
+   Static `SYSCTL_*` macros, L3/L4 cross-layer/cross-module `#include`, private identity files,
+   and proprietary firmware blobs are banned by `scripts/piano/check-modules.py`. No
+   retired-board identifiers or comments; use `piano` / `UniXNU-piano`.
 4. **Quote every path; use relative make paths.** The workspace root is `unixnu-piano` (no trailing
    space). Keep bash expansions double-quoted (`"$WS/..."`) for path safety, and invoke GNU make
    from the repository root with a relative `-f` (`make -f scripts/piano/piano.mk <Module>`, never
    an absolute `-f`) so paths with spaces never break make variables.
 
-## Architecture (four layers)
+## Architecture (five layers + L5 userland)
 
 | Layer | Path | Module(s) | Depends on |
 | --- | --- | --- | --- |
 | L0 | `package/core/Common/` | `Common` (`libCommon.a`) | none |
 | L0.5 | `package/core/OsProfile/` | `OsProfile` (`libOsProfile.a`) | `Common` |
-| L1 | `package/soc/Qcom/` | `Qcom` | `Common` |
-| L2 | `package/core/Board/` | `Board` | `Common`, `Qcom` |
-| L3 | `package/drivers/<Mod>/` | `drivers/*` | subset of L0..L2 only; never another driver |
+| L1 | `package/soc/Qcom/` | `Qcom` (`libQcom.a`) | `Common` |
+| L2 | `package/core/Board/` | `Board` (`libBoard.a`) | `Common`, `Qcom` |
+| L2.5 | `package/core/Contracts/` | `Contracts` (`libContracts.a`) | `Common` |
+| L3 | `package/drivers/<Mod>/` | `drivers/*` | subset of L0..L2.5 only; never another driver/service |
+| L4 | `package/services/<Mod>/` | `services/*` | subset of L0..L2.5 only; never another driver/service |
+| L5 | `userland/<Mod>/` | `piano-top`, etc. | consumes `Contracts/` / sysctl in userland |
 
-`package/core/Common/hwmonitor/` is a **reserved slot**: do not create it until task 3 decides
-whether to adopt the hardware-monitor subsystem. `package/core/Common/ARCHITECTURE.md` and
-`package/core/OsProfile/ARCHITECTURE.md` describe the L0/L0.5 contracts (MMIO, time, debug,
-init table, FAT32, bootlog, PAC, ABI offsets). Every active module directory
-(`package/{core,soc,drivers}/<Mod>/`) must carry both `ARCHITECTURE.md` and `build.mk`.
+`package/core/Common/hwmonitor/` implements the Plan C+ out-of-band diagnostic backbone
+(`HwMonitor.{h,cpp}` + `PrevLog.{h,cpp}`, **NO framebuffer OSD HUD**); end-user telemetry
+lives in L2.5 `Contracts/` and L5 `userland/piano-top/`. Official `UniXNU` kernel archive
+builds run through `scripts/build-piano-core.py` (supporting `STAGE=kernel|late` with
+`llvm-objcopy` ctor stripping for Apple-parent subclasses and auto-generated weak defaults).
+Every active module directory (`package/{core,soc,drivers,services}/<Mod>/`) must carry both
+`ARCHITECTURE.md` and `build.mk`.
 
 ## `types.h` and naming
 
@@ -67,11 +75,13 @@ bash scripts/check-device.sh               # REQUIRED before every commit
 ```
 
 `scripts/check-device.sh` is the offline gate and runs from any directory with quoted paths:
-`python3 scripts/piano/check-modules.py --device <repo>` (module layout, layer DAG,
-`types.h` include and raw-type ban, retired-marker scan, TOML syntax for `board.toml` /
-`feeds.toml` / `porting.toml`, piano.mk registration), the `../UniXNU` zero-modification check
-(when present), and every `package/**/tests/run-host-tests.sh`. Never weaken or skip a gate to
-make a change pass; fix the cause or report the blocking condition.
+(1) `python3 scripts/piano/check-modules.py --device <repo>` (9 rules: module layout, 5-layer
+DAG, `core/`/`soc/` `types.h` + raw-type ban with L3/L4 `<stdint.h>` allowed, retired-marker
+scan, TOML syntax, `piano.mk` registration, static `SYSCTL_*` ban, L3/L4 cross-include ban, and
+privacy/proprietary-blob scan), (2) the `../UniXNU` zero-modification check (when present),
+(3) `build-piano-core.py --check-plan` + `test-build-piano-core.py` + `test-check-modules.py`,
+and (4) every `package/**` and `userland/**/tests/run-host-tests.sh` suite. Never weaken or
+skip a gate to make a change pass; fix the cause or report the blocking condition.
 
 ## Board facts and constraints
 

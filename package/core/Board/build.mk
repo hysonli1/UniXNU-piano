@@ -4,14 +4,14 @@ DEPS := Common Qcom
 INCS := . core/Common
 PROBE_TYPES := c,cxx
 
-SRCS := PianoBoardInit.cpp PianoBoardCmds.cpp
+DEBUG_SHELL_SRCS := PianoBoardCmds.cpp
+SRCS := PianoBoardInit.cpp $(DEBUG_SHELL_SRCS)
 
-EXPORTS := piano_board_init_register_all \
+EXPORTS := piano_board_hwmon_init \
+           piano_board_init_register_all \
            piano_board_init_run_early \
-           piano_board_init_run_bsd \
-           piano_board_init_run_peripherals \
-           piano_board_init_run_post_peripherals \
-           piano_board_init_run_late_gpu \
+           piano_board_init_run_storage \
+           piano_board_init_run_late \
            piano_board_init_run_all \
            piano_board_cmds_register_all \
            piano_board_handle_command

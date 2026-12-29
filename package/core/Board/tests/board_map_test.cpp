@@ -15,7 +15,7 @@
  *      matches a populated SPMI SID, 6 RPMh resources, complete low-4G reserved table
  *      (top-level rows disjoint, children contained in their named parent), 12G DRAM and
  *      9 GiB XNU window boundary checks, /pram inside the XNU window.
- *   7. PianoBoardInit: 21-hook manifest order, idempotency, optional-NULL skipping through
+ *   7. PianoBoardInit: 4-hook early/late manifest order, idempotency, optional-NULL skipping through
  *      Layer 0 PianoInitTable (compiled with PIANO_BOARD_INIT_HOST_TEST).
  *   8. PianoBoardCmds: registration + read-only board.info/pins/buses/pas/power rendering.
  *
@@ -36,6 +36,7 @@
 #include "core/Board/PianoPowerMap.h"
 #include "core/Board/PianoBoardInit.h"
 #include "core/Board/PianoBoardCmds.h"
+#include "hwmonitor/HwMonitor.h"
 
 namespace {
 
@@ -880,33 +881,12 @@ UINT32 gHookOrderCount = 0u;
 DEFINE_FAKE_HOOK(FakeHwmon, 1u)
 DEFINE_FAKE_HOOK(FakeAppsSmmu, 2u)
 DEFINE_FAKE_HOOK(FakeUfs, 3u)
-DEFINE_FAKE_HOOK(FakeGpu, 4u)
-DEFINE_FAKE_HOOK(FakeVideo, 5u)
-DEFINE_FAKE_HOOK(FakeDisplay, 6u)
-DEFINE_FAKE_HOOK(FakeKeystore, 7u)
-DEFINE_FAKE_HOOK(FakeBacklight, 8u)
-DEFINE_FAKE_HOOK(FakeUsbDebug, 9u)
-DEFINE_FAKE_HOOK(FakeTouch, 10u)
-DEFINE_FAKE_HOOK(FakeButtons, 11u)
-DEFINE_FAKE_HOOK(FakeKeyboard, 12u)
-DEFINE_FAKE_HOOK(FakeSensors, 13u)
-DEFINE_FAKE_HOOK(FakeBattery, 14u)
-DEFINE_FAKE_HOOK(FakeAudio, 15u)
-DEFINE_FAKE_HOOK(FakeCharging, 16u)
-DEFINE_FAKE_HOOK(FakeBluetooth, 17u)
-DEFINE_FAKE_HOOK(FakeWifi, 18u)
-DEFINE_FAKE_HOOK(FakePowerReset, 19u)
-DEFINE_FAKE_HOOK(FakeDisplayPost, 20u)
-DEFINE_FAKE_HOOK(FakeGpuLate, 21u)
+DEFINE_FAKE_HOOK(FakeLateInit, 4u)
 
 PianoBoardInitHooks MakeFullHooks()
 {
     PianoBoardInitHooks hooks = {
-        FakeHwmon,      FakeAppsSmmu,  FakeUfs,      FakeGpu,        FakeVideo,
-        FakeDisplay,    FakeKeystore,  FakeBacklight, FakeUsbDebug,  FakeTouch,
-        FakeButtons,    FakeKeyboard,  FakeSensors,  FakeBattery,    FakeAudio,
-        FakeCharging,   FakeBluetooth, FakeWifi,     FakePowerReset, FakeDisplayPost,
-        FakeGpuLate,
+        FakeHwmon, FakeAppsSmmu, FakeUfs, FakeLateInit,
     };
     return hooks;
 }
@@ -938,14 +918,14 @@ bool HasRecord(const CHAR8 *name, PianoInitLevel *level, UINT16 *priority, BOOL 
 void TestBoardInit()
 {
     CHECK(piano_board_init_hook_count() == PIANO_BOARD_INIT_HOOK_COUNT);
-    CHECK(PIANO_BOARD_INIT_HOOK_COUNT == 21u);
+    CHECK(PIANO_BOARD_INIT_HOOK_COUNT == 4u);
 
     piano_init_reset_for_test();
     gHookOrderCount = 0u;
     PianoBoardInitHooks full = MakeFullHooks();
     piano_board_init_set_hooks_for_test(&full);
     piano_board_init_register_all();
-    CHECK(piano_init_entry_count() == 21u);
+    CHECK(piano_init_entry_count() == 4u);
 
     PianoInitLevel level = PIANO_INIT_L0_CORE;
     UINT16 priority = 0u;
@@ -954,66 +934,55 @@ void TestBoardInit()
     CHECK(level == PIANO_INIT_L0_CORE);
     CHECK(priority == 10u);
     CHECK(ran == FALSE);
-    CHECK(HasRecord("display_post", &level, &priority, &ran));
+    CHECK(HasRecord("apps_smmu_adopt", &level, &priority, &ran));
+    CHECK(level == PIANO_INIT_L1_SOC);
+    CHECK(HasRecord("ufs_storage", &level, &priority, &ran));
+    CHECK(level == PIANO_INIT_L2_STORAGE);
+    CHECK(HasRecord("late_init", &level, &priority, &ran));
     CHECK(level == PIANO_INIT_L5_POST_PERIPH);
     CHECK(priority == 10u);
-    CHECK(HasRecord("gpu_late_start", &level, &priority, &ran));
-    CHECK(level == PIANO_INIT_L6_LATE_GPU);
 
     piano_board_init_run_early();
     CHECK(gHookOrderCount == 2u);
     CHECK(gHookOrder[0] == 1u);
     CHECK(gHookOrder[1] == 2u);
 
-    piano_board_init_run_bsd();
-    CHECK(gHookOrderCount == 6u);
+    piano_board_init_run_storage();
+    CHECK(gHookOrderCount == 3u);
     CHECK(gHookOrder[2] == 3u);
+
+    piano_board_init_run_late();
+    CHECK(gHookOrderCount == 4u);
     CHECK(gHookOrder[3] == 4u);
-    CHECK(gHookOrder[4] == 5u);
-    CHECK(gHookOrder[5] == 6u);
-
-    piano_board_init_run_peripherals();
-    CHECK(gHookOrderCount == 19u);
-    for (UINT32 i = 6u; i < 19u; ++i) {
-        CHECK(gHookOrder[i] == (i + 1u));
-    }
-
-    piano_board_init_run_post_peripherals();
-    CHECK(gHookOrderCount == 20u);
-    CHECK(gHookOrder[19] == 20u);
-
-    piano_board_init_run_late_gpu();
-    CHECK(gHookOrderCount == 21u);
-    CHECK(gHookOrder[20] == 21u);
 
     /* Idempotency: re-registering and re-running must not add executions. */
     piano_board_init_run_all();
-    CHECK(gHookOrderCount == 21u);
+    CHECK(gHookOrderCount == 4u);
     piano_board_init_run_early();
-    piano_board_init_run_peripherals();
-    CHECK(gHookOrderCount == 21u);
-    CHECK(piano_board_init_executed_count() == 21u);
+    piano_board_init_run_storage();
+    CHECK(gHookOrderCount == 4u);
+    CHECK(piano_board_init_executed_count() == 4u);
 
-    for (UINT32 i = 0u; i < 21u; ++i) {
+    for (UINT32 i = 0u; i < 4u; ++i) {
         CHECK(gHookOrder[i] == (i + 1u));
     }
     CHECK(piano_init_has_run("hwmon") != FALSE);
-    CHECK(piano_init_has_run("gpu_late_start") != FALSE);
+    CHECK(piano_init_has_run("late_init") != FALSE);
     CHECK(piano_init_has_run("no_such_hook") == FALSE);
 
-    /* Optional NULL: hwmon (Task 3 slot) missing -> skipped, everything else still runs. */
+    /* Optional NULL: hwmon missing -> skipped, everything else still runs. */
     piano_init_reset_for_test();
     gHookOrderCount = 0u;
     PianoBoardInitHooks partial = MakeFullHooks();
     partial.hwmon = nullptr;
     piano_board_init_set_hooks_for_test(&partial);
     piano_board_init_run_all();
-    CHECK(piano_init_entry_count() == 20u);
-    CHECK(gHookOrderCount == 20u);
+    CHECK(piano_init_entry_count() == 3u);
+    CHECK(gHookOrderCount == 3u);
     CHECK(gHookOrder[0] == 2u);
     CHECK(piano_init_has_run("hwmon") == FALSE);
     CHECK(piano_init_has_run("apps_smmu_adopt") != FALSE);
-    CHECK(piano_init_has_run("gpu_late_start") != FALSE);
+    CHECK(piano_init_has_run("late_init") != FALSE);
 
     /* All hooks absent: registration succeeds with zero entries and run is a no-op. */
     piano_init_reset_for_test();
@@ -1024,6 +993,16 @@ void TestBoardInit()
     piano_board_init_run_all();
     CHECK(gHookOrderCount == 0u);
     CHECK(piano_board_init_executed_count() == 0u);
+
+    /* Direct L0 hwmonitor wiring helper populates platform identity. */
+    hw_mon_reset_for_test();
+    piano_board_hwmon_init();
+    const HwMonIdentity *id = hw_mon_get_identity();
+    CHECK(id != nullptr);
+    CHECK(std::strcmp(id->board, "piano") == 0);
+    CHECK(std::strcmp(id->soc, "SM8750") == 0);
+    CHECK(std::strcmp(id->cpuModel, "Oryon 6E+2P") == 0);
+    CHECK(id->cpuCount == 8u);
 }
 
 /* ============================ 8. Board commands =========================================== */

@@ -3,6 +3,7 @@
 #include "debug/DebugConsole.h"
 #include "debug/DebugTrace.h"
 #include "debug/PianoCmdRegistry.h"
+#include "hwmonitor/HwMonitor.h"
 #include <stdarg.h>
 
 #if defined(DEBUGUTIL_HOSTED)
@@ -125,6 +126,16 @@ bool HandleTrace(const CHAR8 *line, DebugUtil::OutFn out, VOID *ctx)
     Emit(out, ctx, "trace: unknown command (on|off|clear|status|dump [N])\n");
     return true;
 }
+struct HwMonEmitCtx {
+    DebugUtil::OutFn out;
+    VOID *ctx;
+};
+
+VOID HwMonEmitBridge(VOID *ctx, const CHAR8 *line)
+{
+    HwMonEmitCtx *b = static_cast<HwMonEmitCtx *>(ctx);
+    Emit(b->out, b->ctx, line);
+}
 
 } /* namespace */
 
@@ -143,6 +154,10 @@ bool DebugConsole::HandleCommand(const CHAR8 *line, DebugUtil::OutFn out, VOID *
     }
     if (Prefix(p, "trace.")) {
         return HandleTrace(p, out, ctx);
+    }
+    if (Prefix(p, "hwmon.")) {
+        HwMonEmitCtx bridge = { out, ctx };
+        return hw_mon_handle_command(p, HwMonEmitBridge, &bridge) != FALSE;
     }
     if (piano_cmd_dispatch(p, reinterpret_cast<PianoCmdEmitFn>(out), ctx) != FALSE) {
         return true;

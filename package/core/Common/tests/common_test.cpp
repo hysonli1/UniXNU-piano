@@ -11,7 +11,10 @@
 #include "init/PianoInitTable.h"
 #include "fs/PianoFatFs.h"
 #include "fs/PianoFirmware.h"
+#include "fs/PianoSha256.h"
 #include "bootlog/BootLog.h"
+#include "hwmonitor/HwMonitor.h"
+#include "hwmonitor/PrevLog.h"
 
 #include <cstdio>
 #include <cstring>
@@ -909,6 +912,219 @@ static void TestBootLog(void)
     CHECK(boot_log_get_checkpoint(&log, 0u, &cp) == FALSE);
     CHECK(boot_log_checkpoint(nullptr, 0u, 0u) == 0u);
 }
+/* ==========================================================================================
+ * SHA-256 & Firmware verification
+ * ========================================================================================== */
+static UINT8 HexNibble(CHAR8 c)
+{
+    if (c >= '0' && c <= '9') {
+        return static_cast<UINT8>(c - '0');
+    }
+    if (c >= 'a' && c <= 'f') {
+        return static_cast<UINT8>(c - 'a' + 10);
+    }
+    return 0u;
+}
+
+static VOID DecodeHex32(const CHAR8 *hex, UINT8 out[PIANO_SHA256_BYTES])
+{
+    for (UINT32 i = 0u; i < PIANO_SHA256_BYTES; ++i) {
+        out[i] = static_cast<UINT8>((HexNibble(hex[i * 2u]) << 4) | HexNibble(hex[i * 2u + 1u]));
+    }
+}
+
+static void TestSha256AndFirmwareVerify(void)
+{
+    struct Vector {
+        const CHAR8 *msg;
+        const CHAR8 *hex;
+    };
+    static const Vector kVectors[] = {
+        { "", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" },
+        { "abc", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" },
+        { "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq",
+          "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1" },
+    };
+
+    for (UINTN i = 0u; i < ARRAY_SIZE(kVectors); ++i) {
+        UINT8 expected[PIANO_SHA256_BYTES] = {};
+        UINT8 actual[PIANO_SHA256_BYTES] = {};
+        DecodeHex32(kVectors[i].hex, expected);
+        const BYTES len = std::strlen(kVectors[i].msg);
+        piano_sha256_buffer(kVectors[i].msg, len, actual);
+        CHECK(piano_sha256_equals(actual, expected) != FALSE);
+
+        /* Streaming in 7-byte chunks must match one-shot digest. */
+        PianoSha256Ctx ctx;
+        UINT8 streamDigest[PIANO_SHA256_BYTES] = {};
+        piano_sha256_init(&ctx);
+        for (BYTES off = 0u; off < len; off += 7u) {
+            const BYTES take = (len - off < 7u) ? (len - off) : 7u;
+            piano_sha256_update(&ctx, kVectors[i].msg + off, take);
+        }
+        piano_sha256_final(&ctx, streamDigest);
+        CHECK(piano_sha256_equals(streamDigest, expected) != FALSE);
+
+        UINT8 flipped[PIANO_SHA256_BYTES];
+        std::memcpy(flipped, expected, sizeof(flipped));
+        flipped[31] ^= 0x01u;
+        CHECK(piano_sha256_equals(actual, flipped) == FALSE);
+    }
+
+    CHECK(piano_sha256_equals(nullptr, nullptr) == FALSE);
+
+    static const CHAR8 kPayload[] = "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
+    const UINT32 payloadLen = static_cast<UINT32>(sizeof(kPayload) - 1u);
+    static const PianoFirmwareMemEntry kBlobs[] = {
+        { "gen80000_zap.mbn", reinterpret_cast<const UINT8 *>(kPayload), payloadLen },
+    };
+    PianoFirmwareMemCtx memCtx = {};
+    PianoFirmwareReader reader = {};
+    pianoFirmwareMemInit(&reader, &memCtx, kBlobs, static_cast<UINT32>(ARRAY_SIZE(kBlobs)));
+    UINT8 good[PIANO_SHA256_BYTES] = {};
+    UINT8 bad[PIANO_SHA256_BYTES] = {};
+    UINT8 chunk[13] = {};
+    DecodeHex32(kVectors[2].hex, good);
+    std::memcpy(bad, good, sizeof(bad));
+    bad[0] ^= 0x80u;
+
+    CHECK(pianoFirmwareVerifySha256(&reader, "gen80000_zap.mbn", good, chunk, sizeof(chunk)) == PIANO_FW_OK);
+    CHECK(pianoFirmwareVerifySha256(&reader, "gen80000_zap.mbn", bad, chunk, sizeof(chunk)) == PIANO_FW_ERR_HASH);
+    CHECK(pianoFirmwareVerifySha256(&reader, "missing.mbn", good, chunk, sizeof(chunk)) == PIANO_FW_ERR_NOT_FOUND);
+    CHECK(pianoFirmwareVerifySha256(nullptr, "gen80000_zap.mbn", good, chunk, sizeof(chunk)) == PIANO_FW_ERR_ARG);
+    CHECK(pianoFirmwareVerifySha256(&reader, "gen80000_zap.mbn", good, nullptr, 13u) == PIANO_FW_ERR_ARG);
+    CHECK(pianoFirmwareVerifySha256(&reader, "gen80000_zap.mbn", good, chunk, 0u) == PIANO_FW_ERR_ARG);
+}
+
+/* ==========================================================================================
+ * Plan C+ HwMonitor
+ * ========================================================================================== */
+static void TestHwMonitor(void)
+{
+    hw_mon_reset_for_test();
+    hw_mon_set_platform_identity("piano", "SM8750", "Oryon 6E+2P", 8u);
+    const HwMonIdentity *id = hw_mon_get_identity();
+    CHECK(id != nullptr);
+    CHECK(std::strcmp(id->board, "piano") == 0);
+    CHECK(std::strcmp(id->soc, "SM8750") == 0);
+    CHECK(std::strcmp(id->cpuModel, "Oryon 6E+2P") == 0);
+    CHECK(id->cpuCount == 8u);
+
+    HwMonSlot slot = {};
+    CHECK(hw_mon_read("temp.gpu_mc", &slot) == FALSE);
+    CHECK(hw_mon_publish("temp.gpu_mc", 45200, HWMON_UNIT_MILLI_C, 12345u) != FALSE);
+    CHECK(hw_mon_read("temp.gpu_mc", &slot) != FALSE);
+    CHECK(slot.valid != FALSE);
+    CHECK(slot.value == 45200);
+    CHECK(slot.unit == HWMON_UNIT_MILLI_C);
+    CHECK(slot.updatedContinuousUs == 12345u);
+
+    CHECK(hw_mon_publish("temp.gpu_mc", -1250, HWMON_UNIT_MILLI_C, 20000u) != FALSE);
+    CHECK(hw_mon_read("temp.gpu_mc", &slot) != FALSE);
+    CHECK(slot.value == -1250);
+    CHECK(slot.updatedContinuousUs == 20000u);
+
+    CHECK(hw_mon_withdraw("temp.gpu_mc") != FALSE);
+    CHECK(hw_mon_read("temp.gpu_mc", &slot) == FALSE);
+    CHECK(hw_mon_publish("temp.gpu_mc", 50000, HWMON_UNIT_MILLI_C, 30000u) != FALSE);
+    CHECK(hw_mon_read("temp.gpu_mc", &slot) != FALSE);
+    CHECK(slot.value == 50000);
+
+    /* Format full output and small-buffer overflow detection. */
+    CHAR8 buf[256];
+    BOOL ovf = FALSE;
+    CHECK(hw_mon_format_kv(buf, sizeof(buf), &ovf) > 0u);
+    CHECK(ovf == FALSE);
+    CHECK(std::strstr(buf, "temp.gpu_mc=50000\n") != nullptr);
+    CHAR8 tiny[8];
+    (VOID)hw_mon_format_kv(tiny, sizeof(tiny), &ovf);
+    CHECK(ovf != FALSE);
+
+    /* Direct hw_mon_handle_command + DebugConsole routing. */
+    Capture cap;
+    CHECK(hw_mon_handle_command("hwmon.help", CaptureOut, &cap) != FALSE);
+    CHECK(cap.text.find("hwmon.status") != std::string::npos);
+    cap.text.clear();
+    CHECK(hw_mon_handle_command("hwmon.status", CaptureOut, &cap) != FALSE);
+    CHECK(cap.text.find("board=piano") != std::string::npos);
+    CHECK(cap.text.find("soc=SM8750") != std::string::npos);
+    CHECK(cap.text.find("active=1") != std::string::npos);
+    cap.text.clear();
+    CHECK(hw_mon_handle_command("hwmon.dump", CaptureOut, &cap) != FALSE);
+    CHECK(cap.text.find("temp.gpu_mc=50000\n") != std::string::npos);
+    CHECK(hw_mon_handle_command("hwmon.unknown", CaptureOut, &cap) == FALSE);
+
+    cap.text.clear();
+    CHECK(DebugConsole::HandleCommand("hwmon.help", CaptureOut, &cap));
+    CHECK(cap.text.find("hwmon.dump") != std::string::npos);
+    cap.text.clear();
+    CHECK(DebugConsole::HandleCommand("hwmon.status", CaptureOut, &cap));
+    CHECK(cap.text.find("active=1") != std::string::npos);
+    cap.text.clear();
+    CHECK(DebugConsole::HandleCommand("hwmon.dump", CaptureOut, &cap));
+    CHECK(cap.text.find("temp.gpu_mc=50000\n") != std::string::npos);
+
+    /* Fill all 32 slots: 33rd unique key fails, updating an existing key succeeds. */
+    hw_mon_reset_for_test();
+    for (UINT32 i = 0u; i < HWMON_MAX_SLOTS; ++i) {
+        CHAR8 key[16];
+        std::snprintf(key, sizeof(key), "k%u", static_cast<unsigned>(i));
+        CHECK(hw_mon_publish(key, static_cast<INT64>(i), HWMON_UNIT_RAW, i) != FALSE);
+    }
+    CHECK(hw_mon_publish("overflow_key", 999, HWMON_UNIT_RAW, 99u) == FALSE);
+    CHECK(hw_mon_publish("k0", 777, HWMON_UNIT_RAW, 100u) != FALSE);
+    CHECK(hw_mon_read("k0", &slot) != FALSE && slot.value == 777);
+}
+
+/* ==========================================================================================
+ * PrevLog (SHPREV01)
+ * ========================================================================================== */
+static void TestPrevLog(void)
+{
+    CHECK(piano_prev_log_crc32("123456789", 9u) == 0xCBF43926u);
+
+    static BootLog log;
+    boot_log_init(&log, 0xCAFEBABE12345678ull);
+    CHECK(boot_log_append_str(&log, "piano-boot-ok\n") == 14u);
+    CHECK(boot_log_checkpoint(&log, 0x10u, 11u) == 1u);
+    CHECK(boot_log_checkpoint(&log, 0x20u, 22u) == 2u);
+
+    static UINT8 packed[BOOTLOG_CAPACITY + 1024u];
+    UINT32 packedLen = 0u;
+    CHECK(piano_prev_log_pack(&log, packed, 16u, &packedLen) == FALSE);
+    CHECK(piano_prev_log_pack(&log, packed, static_cast<UINT32>(sizeof(packed)), &packedLen) != FALSE);
+    CHECK(packedLen > sizeof(PianoPrevLogHeader));
+
+    PianoPrevLogHeader hdr = {};
+    CHECK(piano_prev_log_validate(packed, packedLen, &hdr) != FALSE);
+    CHECK(std::memcmp(hdr.magic, "SHPREV01", PIANO_PREV_LOG_MAGIC_LEN) == 0);
+    CHECK(hdr.version == PIANO_PREV_LOG_VERSION);
+    CHECK(hdr.bootId == 0xCAFEBABE12345678ull);
+    CHECK(hdr.checkpointCount == 2u);
+    CHECK(hdr.logBytes == 14u);
+    CHECK(hdr.dropped == 0u);
+
+    /* Reject truncated length, bad magic, bad version, and CRC mismatch. */
+    CHECK(piano_prev_log_validate(packed, packedLen - 1u, &hdr) == FALSE);
+
+    UINT8 badMagic[sizeof(packed)];
+    std::memcpy(badMagic, packed, packedLen);
+    badMagic[0] = 'X';
+    CHECK(piano_prev_log_validate(badMagic, packedLen, &hdr) == FALSE);
+
+    UINT8 badVer[sizeof(packed)];
+    std::memcpy(badVer, packed, packedLen);
+    PianoPrevLogHeader verHdr;
+    std::memcpy(&verHdr, badVer, sizeof(verHdr));
+    verHdr.version = 99u;
+    std::memcpy(badVer, &verHdr, sizeof(verHdr));
+    CHECK(piano_prev_log_validate(badVer, packedLen, &hdr) == FALSE);
+
+    UINT8 badPayload[sizeof(packed)];
+    std::memcpy(badPayload, packed, packedLen);
+    badPayload[packedLen - 1u] ^= 0x01u;
+    CHECK(piano_prev_log_validate(badPayload, packedLen, &hdr) == FALSE);
+}
 
 int main(void)
 {
@@ -920,6 +1136,9 @@ int main(void)
     TestInitTable();
     TestFatFs();
     TestBootLog();
+    TestSha256AndFirmwareVerify();
+    TestHwMonitor();
+    TestPrevLog();
 
     if (gFailures != 0) {
         std::fprintf(stderr, "common_test: %d of %d checks failed\n", gFailures, gChecks);

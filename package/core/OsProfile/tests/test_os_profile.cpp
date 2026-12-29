@@ -8,6 +8,12 @@
 #include <cstdio>
 #include <cstring>
 
+extern "C" {
+extern volatile INT32 native_owner_root_accepted;
+extern volatile INT32 native_owner_root_mount_device;
+VOID native_exit_trace(INT32 pid, const CHAR8 *name, INT32 status);
+}
+
 static int gChecks = 0;
 static int gFailures = 0;
 
@@ -59,7 +65,7 @@ static void TestIdentity(void)
 
 static void TestAbiOffsets(void)
 {
-    /* Build metadata is known; every closed-source ABI slot is an explicit TODO sentinel. */
+    /* Build metadata + pinned KC SHA-256 + fail-closed KC-generated ABI fixture contract. */
     CHECK(std::strcmp(OS_ABI_PROFILE_ID, "macos-27.3-26C5035r") == 0);
     CHECK(std::strcmp(OS_ABI_OS_NAME, "macOS") == 0);
     CHECK(std::strcmp(OS_ABI_OS_VERSION, "27.3") == 0);
@@ -68,33 +74,24 @@ static void TestAbiOffsets(void)
     CHECK(std::strcmp(OS_ABI_SOC_NAME, "T6050") == 0);
     CHECK(OS_ABI_SOC_CHIP_ID == 0x6050u);
     CHECK(OS_ABI_CPU_PAGE_SIZE == 16384u);
+    CHECK(OS_ABI_DEV_PAGE_SIZE == 4096u);
+    CHECK(std::strlen(OS_ABI_KC_SHA256) == 64u);
 
     CHECK(OS_ABI_OFFSET_UNSET == 0xFFFFFFFFu);
     CHECK(OS_ABI_OFFSETS_VERIFIED == 0);
-    CHECK(OS_ABI_IOSERVICE_NATIVE_VTABLE_SLOTS == OS_ABI_OFFSET_UNSET);
-    CHECK(OS_ABI_IOSERVICE_VTABLE_SLOTS == OS_ABI_OFFSET_UNSET);
-    CHECK(OS_ABI_OSOBJECT_GET_METACLASS_SLOT == OS_ABI_OFFSET_UNSET);
-    CHECK(OS_ABI_OSOBJECT_RELEASE_SLOT == OS_ABI_OFFSET_UNSET);
-    CHECK(OS_ABI_IOBLOCK_STORAGE_VTABLE_SLOTS == OS_ABI_OFFSET_UNSET);
-    CHECK(OS_ABI_IOHID_DEVICE_VTABLE_SLOTS == OS_ABI_OFFSET_UNSET);
-    CHECK(OS_ABI_IOHID_DEVICE_INSTANCE_SIZE == OS_ABI_OFFSET_UNSET);
-    CHECK(OS_ABI_IOHID_EVENT_DRIVER_VTABLE_SLOTS == OS_ABI_OFFSET_UNSET);
-    CHECK(OS_ABI_IOHID_EVENT_DRIVER_DISPATCH_SLOT == OS_ABI_OFFSET_UNSET);
-    CHECK(OS_ABI_IOHID_EVENT_CHILDREN_OFFSET == OS_ABI_OFFSET_UNSET);
-    CHECK(OS_ABI_IOMFB_LEGACY_VTABLE_SLOTS == OS_ABI_OFFSET_UNSET);
-    CHECK(OS_ABI_IOMFB_LEGACY_CLASS_SIZE == OS_ABI_OFFSET_UNSET);
-    CHECK(OS_ABI_IOMFB_LEGACY_META_VA == OS_ABI_OFFSET_UNSET);
-    CHECK(OS_ABI_IOSURFACE_CLASS_SIZE == OS_ABI_OFFSET_UNSET);
-    CHECK(OS_ABI_IOSURFACE_BUFFER_DESC_OFF == OS_ABI_OFFSET_UNSET);
-    CHECK(OS_ABI_IOSURFACE_WIDTH_OFF == OS_ABI_OFFSET_UNSET);
-    CHECK(OS_ABI_IOSURFACE_HEIGHT_OFF == OS_ABI_OFFSET_UNSET);
-    CHECK(OS_ABI_IOSURFACE_STRIDE_OFF == OS_ABI_OFFSET_UNSET);
-    CHECK(OS_ABI_IOSURFACE_FORMAT_OFF == OS_ABI_OFFSET_UNSET);
-    CHECK(OS_ABI_KERNEL_VA_MIN == OS_ABI_OFFSET_UNSET);
-    CHECK(OS_ABI_KERNEL_HEAP_MIN == OS_ABI_OFFSET_UNSET);
-    CHECK(OS_ABI_KERNEL_HEAP_MAX == OS_ABI_OFFSET_UNSET);
-    CHECK(OS_ABI_KERNEL_TEXT_MIN == OS_ABI_OFFSET_UNSET);
-    CHECK(OS_ABI_KERNEL_TEXT_MAX == OS_ABI_OFFSET_UNSET);
+
+    CHECK(pianoOsAbiFixtureReady(nullptr) == (BOOL)0);
+    PianoKcAbiFixture f = { "IOMobileFramebufferLegacy", "com.apple.iokit.IOMobileGraphicsFamily",
+                            OS_ABI_KC_SHA256, OS_ABI_OFFSET_UNSET, 512u, (BOOL)1 };
+    CHECK(pianoOsAbiFixtureReady(&f) == (BOOL)0);
+    f.vtableSlotCount = 120u;
+    f.pacVerified = (BOOL)0;
+    CHECK(pianoOsAbiFixtureReady(&f) == (BOOL)0);
+    f.pacVerified = (BOOL)1;
+    f.instanceSize = 0u;
+    CHECK(pianoOsAbiFixtureReady(&f) == (BOOL)0);
+    f.instanceSize = 512u;
+    CHECK(pianoOsAbiFixtureReady(&f) != (BOOL)0);
 }
 
 static void TestPacCompat(void)
@@ -132,11 +129,19 @@ static void TestPacCompat(void)
     pianoPacPublishBarrier();
 }
 
+static void TestMacGlue(void)
+{
+    CHECK(native_owner_root_accepted == 0);
+    CHECK(native_owner_root_mount_device == -1);
+    native_exit_trace(1, "launchd", 0);
+}
+
 int main(void)
 {
     TestIdentity();
     TestAbiOffsets();
     TestPacCompat();
+    TestMacGlue();
 
     if (gFailures != 0) {
         std::fprintf(stderr, "os_profile_test: %d of %d checks failed\n", gFailures, gChecks);

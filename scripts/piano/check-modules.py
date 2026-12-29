@@ -2,20 +2,22 @@
 """Offline structural gate for the UniXNU-piano package tree.
 
 Checks (no build, no network, no device):
-  1. package/{core,soc,drivers}/<Mod> active modules each carry ARCHITECTURE.md and build.mk;
-  2. the layer DAG encoded in each module's build.mk DEPS:
+  1. package/{core,soc,drivers,services}/<Mod> active modules each carry ARCHITECTURE.md and build.mk;
+  2. the 5-layer DAG encoded in each module's build.mk DEPS:
        Common -> (none)
-       OsProfile -> Common
-       Qcom -> Common
+       OsProfile, Contracts, Qcom -> Common
        Board -> Common, Qcom
-       drivers/* -> a subset of L0..L2 (Common, OsProfile, Qcom, Board); no driver -> driver
-     and no reverse dependency is allowed;
-  3. every .c/.cpp/.h under package/ (except types.h itself, tests included) includes
-     types.h directly and never names a raw fixed-width type (uint8_t ... int64_t);
-  4. the retired board marker (case-insensitive) does not appear in package/ or
-     scripts/piano/ (this script assembles the marker at runtime on purpose);
+       drivers/* -> subset of {Common, OsProfile, Contracts, Qcom, Board}; no driver -> driver/service
+       services/* -> subset of {Common, OsProfile, Contracts, Qcom, Board}; no service -> driver/service
+  3. package/core/ and package/soc/ sources (.c/.cpp/.h except types.h) include types.h directly
+     and never name raw fixed-width types (uint8_t ... int64_t); L3 drivers/ and L4 services/
+     are explicitly allowed to use standard <stdint.h> types;
+  4. the retired board marker (case-insensitive) does not appear in package/ or scripts/piano/;
   5. board.toml, feeds.toml and porting.toml parse with tomllib;
-  6. scripts/piano/piano.mk registers Common, OsProfile, Qcom and Board.
+  6. scripts/piano/piano.mk registers Common, OsProfile, Qcom and Board;
+  7. no static SYSCTL_* macro anywhere under package/ (comments excluded);
+  8. no L3/L4 cross-layer or cross-module #include (drivers/* <-> services/* or sibling modules);
+  9. no private identity or proprietary firmware blobs anywhere in the repository.
 
 Usage:
     python3 scripts/piano/check-modules.py [--device <repo-root>]
@@ -30,11 +32,18 @@ from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 DEVICE_DEFAULT = SCRIPT_DIR.parent.parent
-LAYERS = ("core", "soc", "drivers")
+LAYERS = ("core", "soc", "drivers", "services")
 REGISTERED_MODULES = ("core/Common", "core/OsProfile", "soc/Qcom", "core/Board")
 SOURCE_SUFFIXES = (".c", ".cpp", ".h")
 RAW_TYPE_RE = re.compile(r"\b(?:u?int(?:8|16|32|64)_t)\b")
 TYPES_INCLUDE_RE = re.compile(r'^\s*#\s*include\s*[<"](?:[^>"]*/)?types\.h[>"]', re.M)
+STATIC_SYSCTL_RE = re.compile(
+    r"\bSYSCTL_(?:INT|UINT|LONG|ULONG|QUAD|STRING|STRUCT|PROC|NODE|OPAQUE|OID)\s*\("
+)
+INCLUDE_RE = re.compile(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]', re.M)
+FORBIDDEN_SKIP_DIRS = {".git", "out", "build", ".cache", "__pycache__"}
+FORBIDDEN_EXACT_NAMES = {"machine.env", "mipps-keys.bin", "spk-prot.bin", "spk-re25.bin"}
+FORBIDDEN_SUFFIXES = (".private.bin", ".mbn", ".fw", ".elf")
 # Built at runtime so this file does not itself trip check 4.
 LEGACY_MARKER = "da" + "gu"
 
@@ -102,12 +111,12 @@ def allowed_deps(rel: str) -> set[str]:
     layer, _name = rel.split("/", 1)
     if rel == "core/Common":
         return set()
-    if rel in ("core/OsProfile", "soc/Qcom"):
+    if rel in ("core/OsProfile", "core/Contracts", "soc/Qcom"):
         return {"Common"}
     if rel == "core/Board":
         return {"Common", "Qcom"}
-    if layer == "drivers":
-        return {"Common", "OsProfile", "Qcom", "Board"}
+    if layer in ("drivers", "services"):
+        return {"Common", "OsProfile", "Contracts", "Qcom", "Board"}
     if layer == "soc":
         return {"Common"}
     if layer == "core":
@@ -186,22 +195,33 @@ def check_dag(device: Path, modules: dict[str, Path], res: Results) -> None:
             res.fail("core/OsProfile must not depend on Qcom/Board (reverse dependency)")
         if rel == "soc/Qcom" and any(d in ("OsProfile", "Board") for d in resolved):
             res.fail("soc/Qcom must not depend on OsProfile/Board (reverse dependency)")
-        if rel.startswith("drivers/") and any(d in names and d not in ("Common", "OsProfile", "Qcom", "Board") for d in resolved):
-            res.fail(f"package/{rel}: driver must not depend on another driver")
+        if rel.startswith("drivers/") and any(d in names and d not in ("Common", "OsProfile", "Contracts", "Qcom", "Board") for d in resolved):
+            res.fail(f"package/{rel}: driver must not depend on another driver or service")
+        if rel.startswith("services/") and any(d in names and d not in ("Common", "OsProfile", "Contracts", "Qcom", "Board") for d in resolved):
+            res.fail(f"package/{rel}: service must not depend on another service or driver")
+
+
+def _strip_comments(text: str) -> str:
+    text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+    text = re.sub(r"//[^\n]*", "", text)
+    return text
 
 
 def check_sources(device: Path, res: Results) -> None:
-    section("3. package/ sources: types.h include + no raw fixed-width types")
-    package_dir = device / "package"
+    section("3. package/{core,soc} sources: types.h include + no raw fixed-width types")
     files = []
-    for suffix in SOURCE_SUFFIXES:
-        files.extend(package_dir.rglob(f"*{suffix}"))
+    for layer in ("core", "soc"):
+        layer_dir = device / "package" / layer
+        if not layer_dir.is_dir():
+            continue
+        for suffix in SOURCE_SUFFIXES:
+            files.extend(layer_dir.rglob(f"*{suffix}"))
     files = sorted(
         p for p in files
         if p.is_file() and p.name != "types.h" and ".git" not in p.parts and "__pycache__" not in p.parts
     )
     if not files:
-        res.note("no .c/.cpp/.h files under package/ yet")
+        res.note("no .c/.cpp/.h files under package/{core,soc}/ yet")
         return
     bad_includes = 0
     bad_types = 0
@@ -220,7 +240,7 @@ def check_sources(device: Path, res: Results) -> None:
             sample = ", ".join(f"{name}@{line}" for line, name in matches[:6])
             res.fail(f"{rel}: raw fixed-width type(s) {sample}")
     if bad_includes == 0 and bad_types == 0:
-        res.ok(f"{len(files)} source/header file(s) include types.h directly and use no raw fixed-width types")
+        res.ok(f"{len(files)} core/soc source/header file(s) include types.h directly and use no raw fixed-width types")
 
 
 def check_legacy_marker(device: Path, res: Results) -> None:
@@ -299,6 +319,76 @@ def check_registration(device: Path, res: Results) -> None:
             res.ok(f"piano.mk references {needle}")
         else:
             res.fail(f"piano.mk does not reference {needle}")
+def check_static_sysctls(device: Path, res: Results) -> None:
+    section("7. static SYSCTL_* macro ban (package/)")
+    package_dir = device / "package"
+    files = sorted(
+        p for suffix in SOURCE_SUFFIXES for p in package_dir.rglob(f"*{suffix}")
+        if p.is_file() and ".git" not in p.parts and "__pycache__" not in p.parts
+    )
+    hits = 0
+    for path in files:
+        rel = path.relative_to(device)
+        cleaned = _strip_comments(path.read_text(encoding="utf-8", errors="replace"))
+        for i, line in enumerate(cleaned.splitlines(), 1):
+            match = STATIC_SYSCTL_RE.search(line)
+            if match:
+                hits += 1
+                res.fail(f"{rel}:{i}: forbidden static sysctl macro '{match.group(0).rstrip('(')}'")
+    if hits == 0:
+        res.ok(f"scanned {len(files)} file(s); no static SYSCTL_* macros found")
+
+
+def check_cross_includes(device: Path, res: Results) -> None:
+    section("8. L3/L4 cross-layer and cross-module #include ban")
+    hits = 0
+    scanned = 0
+    for layer in ("drivers", "services"):
+        layer_dir = device / "package" / layer
+        if not layer_dir.is_dir():
+            continue
+        for mod_dir in sorted(layer_dir.iterdir()):
+            if not mod_dir.is_dir() or mod_dir.name.startswith("."):
+                continue
+            mod_name = mod_dir.name
+            for suffix in SOURCE_SUFFIXES:
+                for path in sorted(mod_dir.rglob(f"*{suffix}")):
+                    if not path.is_file():
+                        continue
+                    scanned += 1
+                    rel = path.relative_to(device)
+                    cleaned = _strip_comments(path.read_text(encoding="utf-8", errors="replace"))
+                    for inc in INCLUDE_RE.findall(cleaned):
+                        norm = inc.replace("\\", "/")
+                        parts = [p for p in norm.split("/") if p and p != "."]
+                        for idx, part in enumerate(parts):
+                            if part in ("drivers", "services") and idx + 1 < len(parts):
+                                target_mod = parts[idx + 1]
+                                if part != layer or target_mod != mod_name:
+                                    hits += 1
+                                    res.fail(f"{rel}: forbidden cross-layer include '{inc}'")
+                                    break
+    if hits == 0:
+        res.ok(f"scanned {scanned} L3/L4 file(s); no cross-layer or cross-module includes found")
+
+
+def check_privacy_and_blobs(device: Path, res: Results) -> None:
+    section("9. privacy and proprietary-blob anti-leak scan")
+    hits = 0
+    scanned = 0
+    for path in sorted(device.rglob("*")):
+        rel = path.relative_to(device)
+        if any(part in FORBIDDEN_SKIP_DIRS for part in rel.parts):
+            continue
+        if not path.is_file():
+            continue
+        scanned += 1
+        name_l = path.name.lower()
+        if name_l in FORBIDDEN_EXACT_NAMES or name_l.endswith(FORBIDDEN_SUFFIXES):
+            hits += 1
+            res.fail(f"{rel}: forbidden private or proprietary file in repository tree")
+    if hits == 0:
+        res.ok(f"scanned {scanned} repo file(s); no forbidden private/proprietary blobs found")
 
 
 def run(device: Path) -> int:
@@ -314,6 +404,9 @@ def run(device: Path) -> int:
     check_legacy_marker(device, res)
     check_toml(device, res)
     check_registration(device, res)
+    check_static_sysctls(device, res)
+    check_cross_includes(device, res)
+    check_privacy_and_blobs(device, res)
 
     print("\n== summary")
     print(f"   checks: {res.checks}, failures: {len(res.failures)}")

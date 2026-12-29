@@ -13,16 +13,16 @@
 寄存器事实（见各 IP 头注释）。未核验的值显式标记 `TBD-LIGHTUP` 或 `verified = FALSE`，
 绝不当作已核验常量使用。
 
-构建：`build.mk`（`DEPS := Common`，`PROBE_TYPES := cxx,c`）把 28 个源文件编入
-`libQcom.a`；`EXPORTS` 是链接门禁导出的 C 符号。宿主单测在 `tests/`，用 macOS
-`clang`/`clang++ -std=c++20 -Wall -Wextra -Werror` 编译全部源文件并运行
-`tests/qcom_soc_test.cpp`。
+构建：`build.mk`（`DEPS := Common`，`PROBE_TYPES := cxx,c`）区分 `QCOM_CORE_SRCS`（24 个核心与仲裁文件，默认进入精简内核）与 `BRINGUP_SRCS`（6 个 `TBD-LIGHTUP` 骨架，`--with-bringup-soc` 才进入内核），宿主单测编译全部 30 个源文件并运行 `tests/qcom_soc_test.cpp`。
+
+与 `UniXNU-sm8750-common/kits/Sm8750Platform` 分工：GPU GMU/GPUCC/GPU-SMMU/ZAP/cmd-db 等已实机验证原语由 `Sm8750Platform` 提供；本层 `arbiter/` 拥有全平台唯一共享总线锁（SPMI/SCM/RPMh DRV-2/GCC/SMMU/MM/WCN）与 `PianoIrq` 中断复接，禁止各 L3 驱动各自维护私有锁池或从 GPU 驱动借锁字。
 
 ## 2. 17 个 IP 子目录
 
 | IP | 文件 | 职责与关键符号 |
 |---|---|---|
-| `rpmh/` | `QcomRpmh.{h,cpp}` | AOP `cmd-db` (0x81C60000) 解析；APPS RSC DRV-2 (0x16520000) TCS 布局 v2/v3、`0xD00/0x2A0` 租借位图、命令编码、AMC enable/trigger 与完成轮询送达。`qcomRpmhSendActive` 全忙时只读拒绝、从不写寄存器。 |
+| `arbiter/` | `QcomBusArbiter.{h,cpp}`, `PianoIrq.{h,cpp}` | 全平台共享总线锁（SPMI 20ms/SCM 30s 超时接管、RPMh 单例防毒化 TCS、GCC `0x52008` 投票锁、SMMU UFS SID `0x60` Bank 0/1 辅助、MM 16 槽投票聚合、WCN 引用计数）及 SPI 风暴保护 + TLMM SPI 208 多脚复接。 |
+| `rpmh/` | `QcomRpmh.{h,cpp}` | AOP `cmd-db` (0x81C60000) 解析；APPS RSC DRV-2 (0x16520000) TCS 布局 v2/v3、`0xD00/0x2A0` 租借位图（含超时永久 poison，绝不复用）。 |
 | `spmi/` | `QcomSpmiV7.{h,cpp}` | 双总线 SPMI v7（CORE/CHNLS/OBSRVR 共享，CNFG0/1 与 INTR0/1 各自）；0x2000 APID 映射，PPID→APID（EE0 优先），observer 读/owner-channel 写、PPID→APID、ReadStable（两次一致），写通道 EE0 门禁。 |
 | `clk/` | `QcomClk.{h,cpp}`, `SunClkTable.h` | GCC/DISPCC/GPUCC/VIDEOCC/CAMCC 只置位投票（OR-only + 回读）、branch 使能与 halt/NOC-FSM/HWCG 轮询、GDSC SW_COLLAPSE/PWR_ON 序列；`SunClkTable.h` 列出已核验表项与 `verified=FALSE` 占位项。 |
 | `pinctrl/` | `QcomTlmm.{h,cpp}` | TLMM (0x0F000000, 0x202000, SPI 208) 与 LPI TLMM (0x07760000)：4 KiB/脚 CFG/IO/INTR_CFG/INTR_STATUS；CFG 只改 0x23FF 字段（保留 EGPIO/reserved 位），reserved 位图守卫，IRQ raw 接口，EGPIO claim。 |
