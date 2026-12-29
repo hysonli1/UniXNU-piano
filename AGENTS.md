@@ -37,17 +37,22 @@ partition layout, packaging, and the piano package/scripts (`package/`, `scripts
 | L0 | `package/core/Common/` | `Common` (`libCommon.a`) | none |
 | L0.5 | `package/core/OsProfile/` | `OsProfile` (`libOsProfile.a`) | `Common` |
 | L1 | `package/soc/Qcom/` | `Qcom` (`libQcom.a`) | `Common` |
-| L2 | `package/core/Board/` | `Board` (`libBoard.a`) | `Common`, `Qcom` |
+| L2 | `package/core/Board/` | `Board` (`libBoard.a`) | `Common`, `Contracts`, `Qcom` |
 | L2.5 | `package/core/Contracts/` | `Contracts` (`libContracts.a`) | `Common` |
 | L3 | `package/drivers/<Mod>/` | `drivers/*` | subset of L0..L2.5 only; never another driver/service |
 | L4 | `package/services/<Mod>/` | `services/*` | subset of L0..L2.5 only; never another driver/service |
 | L5 | `userland/<Mod>/` | `piano-top`, etc. | consumes `Contracts/` / sysctl in userland |
 
-`package/core/Common/hwmonitor/` implements the Plan C+ out-of-band diagnostic backbone
-(`HwMonitor.{h,cpp}` + `PrevLog.{h,cpp}`, **NO framebuffer OSD HUD**); end-user telemetry
-lives in L2.5 `Contracts/` and L5 `userland/piano-top/`. Official `UniXNU` kernel archive
-builds run through `scripts/build-piano-core.py` (supporting `STAGE=kernel|late` with
-`llvm-objcopy` ctor stripping for Apple-parent subclasses and auto-generated weak defaults).
+`package/core/Common/bootlog/` holds `BootLog.{h,cpp}` and `PrevLog.{h,cpp}` (**NO framebuffer
+OSD HUD**); `Common/hwmonitor/` is retired. Live telemetry uses the `< 192` B `.bss`
+fixed-struct lock-free SeqLock slot in L2.5 `package/core/Contracts/`
+(`PowerTelemetryContract.h` + `Contracts.c`), consumed by L5 `userland/piano-top/`.
+`package/services/Bootstrap/` wires `PE_boot_args()` + `/chosen/piano-boot-args`, `DebugUtil`,
+`BootLog`, Board early/storage/late hooks, and L3 DT personalities (`gIOCatalogue->addDrivers`),
+matched statically via `patches/xnu/piano-bootstrap-personality.patch` (`gIOKernelConfigTables`).
+Official `UniXNU` kernel archive builds run through `scripts/build-piano-core.py` (supporting
+`STAGE=kernel|late` with `llvm-objcopy` ctor stripping for Apple-parent subclasses and
+auto-generated weak defaults).
 Every active module directory (`package/{core,soc,drivers,services}/<Mod>/`) must carry both
 `ARCHITECTURE.md` and `build.mk`.
 
@@ -58,9 +63,12 @@ Every active module directory (`package/{core,soc,drivers,services}/<Mod>/`) mus
   `OFFSET`, `BIT/BIT64/MASK/MASK64/ARRAY_SIZE`, alignment and unit helpers.
 - Do not introduce another base-types header; include `types.h` (or
   `core/Common/types.h`).
-- L0/L0.5 modules expose `piano*` names (`pianoMmio*`, `pianoTime*`,
+- L0/L0.5 modules expose `piano*` names (`pianoTime*`,
   `piano_init_*`, `piano_cmd_*`, `piano_fat_*`, `boot_log_*`, `piano_os_*`).
-  Debug macros are `LOG_VERBOSE/DEBUG/INFO/WARN/ERROR/ALWAYS` and `TRACE_*`.
+  Use subdirectory-prefixed `#include`s (`"bootlog/BootLog.h"`, `"bootlog/PrevLog.h"`,
+  `"time/ArchTimer.h"`, `"fs/FatFs.h"`, `"fs/Sha256.h"`, `"fs/FirmwareLoader.h"`,
+  `"init/InitTable.h"`, `"debug/CmdRegistry.h"`, `"debug/DebugUtil.h"`).
+  Debug macros are `LOG_VERBOSE/DEBUG/INFO/WARN/ERROR/ALWAYS`.
 
 ## Build and pre-commit gate
 
@@ -121,3 +129,6 @@ display, input and GPU results separately, recording the last confirmed stage an
 
 Working conventions (evidence, one change at a time, write domains, definition of done) are in
 `work-rules.md`.
+
+This repository is 100% self-contained without `_work/`; rules for the gitignored `_work/`
+bring-up debugging workspace live in `work-rules.md` §8.

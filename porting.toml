@@ -4,25 +4,25 @@ schema_version = 1
 name = "piano"
 soc = "SM8750"
 os_profile = "macos-27.3-26C5035r"
-summary = "Xiaomi Pad 8 Pro (piano, 12G+256G, SM8750 / Sun v2, Adreno 830) macOS 27.3 port. Steps 1-3 foundation refactor complete and committed (a2ae6a1). Step 4 offline deliverables complete: pure-stdlib QCOM DXE extraction (104 drivers / 88 raw files) and SM8750/piano patching in gitignored uefi-piano/LocalBinaries/Binaries/piano/, native macOS CLANGPDB SILICIUM_UEFI.fd (3 MiB) and header-v4 Mu-piano-fastboot.img builds (both QCOM_DXE=FALSE and TRUE), and Android+macOS dual-boot safety kit scripts/safety/piano-safety.py. On-device zero-flash fastboot boot test, L3 drivers, and KC ABI fixture population remain next."
+summary = "Xiaomi Pad 8 Pro (piano, 12G+256G, SM8750 / Sun v2, Adreno 830) macOS 27.3 port. Offline R1-R5 foundation complete in working tree: slimmed Common + prefixless filenames, fixed <192 B SeqLock telemetry slot in Contracts, source-verified Qcom calibration (purged iris/CAMCC), flat 1-level drivers/{UfsStorage,Backlight,Touch} with *HwAdapter + xnu/*Xnu.cpp, L4 services/Bootstrap + patches/xnu/piano-bootstrap-personality.patch, scripts/piano/mock_xnu/, calibrated 12 GiB dts/piano.dts, and pure-stdlib uefi-piano CLANGPDB + scripts/safety/piano-safety.py deliverables. On-device zero-flash fastboot boot test, BL unlock, and KC ABI fixture population remain next."
 
 [[area]]
 id = "configuration"
 status = "implemented"
 components = ["SoftwareAES", "AppleKeyStoreState"]
-paths = ["board.toml", "feeds.toml", "porting.toml", "README.md", "AGENTS.md", "work-rules.md", "configs/**", "scripts/piano/**", "package/core/**", ".gitignore", ".gitattributes", ".github/**", "local.toml.example"]
+paths = ["board.toml", "feeds.toml", "porting.toml", "README.md", "AGENTS.md", "work-rules.md", "configs/**", "scripts/piano/**", "package/core/**", "package/services/Bootstrap/**", "patches/xnu/**", ".gitignore", ".gitattributes", ".github/**", "local.toml.example"]
 inputs = ["SM8750 SoC (soc:sm8750 pinned to UniXNU-sm8750-common feaa135df4763e3c19a155402e6b17b124a12e13), macOS 27.3 profile macos-27.3-26C5035r, stock piano firmware piano_images_OS4.0.5.0.XPYCNXM_17.0 (Sun v2 DTB + Piano DTBO, msm-id 0x26a/0x20000, board-id 0x40008/0), piano identity (12G+256G, Adreno 830, T6050/Mac17,11 ADT), security state (SoftwareAES, AppleKeyStoreState) and optional Apple ID compatibility (apple_auth_compat)."]
-configuration = ["board.toml schema_version = 2: [board] piano/SM8750/sm8750 (Android/HyperOS + macOS dual-boot only, no Windows), [arch] page_size = 16384 (16 KiB CPU + 4 KiB GPU SMMU), [kernel] config_fragments arch+soc+os, patch_series arch+os+device (soc:patches/xnu/series excluded due to xnu-10063 sm8750-smp.patch conflict on xnu-12377), archives ending with device:scripts/build-piano-core.py, [payload] 200 MiB PIANO volume with timebase-hz=24000000 and apfs-boot-shim=1, [payload.runtime] boot_shims = true (gpu_addon = false pending piano L3 GPU driver).", "Five-layer + L5 userland DAG architecture enforced by scripts/piano/check-modules.py (9 rules): L0 package/core/Common (types.h + 12 units incl. PianoSha256, HwMonitor, PrevLog), L0.5 package/core/OsProfile (macos-27.3-26C5035r / Mac17,11 / T6050 + PianoMacGlue.c + KC ABI fixture contract), L1 package/soc/Qcom (QcomSocConfig.h + QcomBusArbiter + PianoIrq + SM8750 IP modules), L2 package/core/Board (6 board truth tables + slim 4-slot PianoBoardInit wired to piano_board_hwmon_init + optional board.* commands), L2.5 package/core/Contracts (9 pure cross-driver socket headers), L3 drivers/*, L4 services/*, and L5 userland/piano-top/.", "DTS entry device:dts/piano.dts includes sm8750.dtsi from soc:dts with the verified 12 GiB SKU memory@8c0000000 window, 4 reserved-memory nodes, and Oryon 6E+2P CPUs enabled."]
-procedure = ["Extract Sun v2 DTB and Piano DTBO from piano_images_OS4.0.5.0.XPYCNXM_17.0; align board.toml and defconfigs with official UniXNU mainline via PianoMacGlue.c, build-piano-core.py, and check-toolchain.sh; implement L1 QcomBusArbiter/PianoIrq, L2.5 Contracts, L0 PianoSha256 + Plan C+ hwmonitor/PrevLog, slim 4-slot PianoBoardInit, and L5 userland/piano-top; validate with scripts/check-device.sh, dtc, and ../UniXNU/scripts/porting-record.py check."]
-findings = ["All core/ and soc/ sources include types.h directly with zero raw fixed-width types, zero static constructors, zero heap allocation, and -Wframe-larger-than=2048 production frame bounds; L3 drivers/ and L4 services/ allow standard <stdint.h> while banning cross-layer/cross-module #include and static SYSCTL_* macros.", "UniXNU-sm8750-common/kits/Sm8750Platform already supplies hardware-verified Adreno 830 GMU/GPUCC/GPU-SMMU/ZAP building blocks for a future L3 GPU driver; Adreno740/NativeMetal (SM8550/A740) remain unselected and gpu_addon stays false until wired.", "configs/piano_macos_defconfig and piano_macos_4k_defconfig align on CRYPTO_BOOTSTRAP=\"prelinked\", NATIVE_AES=y, NATIVE_LEGACY_DISPLAY=n, and CONFIG_XNU_EXTRA_LD_ARCHIVES force-loading build/piano/libPianoCore.a."]
+configuration = ["board.toml schema_version = 2: [board] piano/SM8750/sm8750 (Android/HyperOS + macOS dual-boot only, no Windows), [arch] page_size = 16384 (16 KiB CPU + 4 KiB GPU SMMU), [kernel] config_fragments arch+soc+os, patch_series arch+os+device (soc:patches/xnu/series excluded due to xnu-10063 sm8750-smp.patch conflict on xnu-12377; device series applies piano-bootstrap-personality.patch), archives ending with device:scripts/build-piano-core.py, [payload] 200 MiB PIANO volume with timebase-hz=24000000 and apfs-boot-shim=1, [payload.runtime] boot_shims = true (gpu_addon = false pending piano L3 GPU driver).", "Five-layer + L5 userland DAG architecture enforced by scripts/piano/check-modules.py (9 rules): L0 package/core/Common (types.h + slimmed units incl. bootlog/{BootLog,PrevLog}, time/ArchTimer, fs/{FatFs,Sha256,FirmwareLoader}, init/InitTable, debug/{CmdRegistry,DebugConsole,DebugUtil}; retired hwmonitor/mmio/DebugTrace/TraceEvents/BootArgs shim removed), L0.5 package/core/OsProfile (macos-27.3-26C5035r / Mac17,11 / T6050 + MacGlue.c + KC ABI fixture contract), L1 package/soc/Qcom (source-calibrated QcomSocConfig.h + QcomBusArbiter + IrqDemux + SM8750 IP modules, iris/CAMCC purged), L2 package/core/Board (deps [Common, Contracts, Qcom]; BoardIdentity.h, BusMap.h, PinMap.h, SmmuMap.h, PasMap.h, PowerMap.h, slim 4-slot BoardInit wired to pianoTelemetryReset/InitIdentity, optional BoardCmds), L2.5 package/core/Contracts (FeatureSwitches.def, BootArgsContract.h, Contracts.c with 4097 B boot-args store and <192 B lock-free SeqLock telemetry slot in PowerTelemetryContract.h), L3 package/drivers/{UfsStorage,Backlight,Touch}, L4 package/services/Bootstrap (7 string-only DT personalities + xnu/BootstrapXnu.cpp + patches/xnu/piano-bootstrap-personality.patch), and L5 userland/piano-top/.", "DTS entry device:dts/piano.dts includes sm8750.dtsi from soc:dts with the verified 12 GiB SKU memory@8c0000000 window, 4 reserved-memory nodes, Oryon 6E+2P CPUs enabled, chosen unixnu,firmware-esp-dir = \"firmware/piano\", and disabled &ufs/backlight@98c000/touch@a88000 nodes."]
+procedure = ["Extract Sun v2 DTB and Piano DTBO from piano_images_OS4.0.5.0.XPYCNXM_17.0; execute R1-R5 refactor (slim Common, prefixless filenames, Contracts SeqLock telemetry, source-verified Qcom calibration, 2-level modular layout, L4 Bootstrap + static gIOKernelConfigTables patch, mock_xnu host shim, driver *HwAdapter + xnu/*Xnu.cpp wrappers); validate with make -f scripts/piano/piano.mk all, scripts/check-device.sh, dtc, patch+clang syntax check, and ../UniXNU/scripts/porting-record.py check."]
+findings = ["All core/ and soc/ sources include types.h directly with zero raw fixed-width types, zero static constructors, zero heap allocation, and -Wframe-larger-than=2048 production frame bounds; L3 drivers/ and L4 services/ allow standard <stdint.h> while banning cross-layer/cross-module #include and static SYSCTL_* macros.", "UniXNU-sm8750-common/kits/Sm8750Platform already supplies hardware-verified Adreno 830 GMU/GPUCC/GPU-SMMU/ZAP building blocks for a future L3 GPU driver; Adreno740/NativeMetal (SM8550/A740) remain unselected and gpu_addon stays false until wired.", "Static XNU archives built by scripts/build-piano-core.py do not embed Info.plist; PianoBootstrapService matches ArmDTPlatform (IOPlatformExpert) via patches/xnu/piano-bootstrap-personality.patch in iokit/KernelConfigTables.cpp using IOMatchCategory = PianoBootstrapService, then registers all 7 L3 DT personalities through gIOCatalogue->addDrivers from start().", "configs/piano_macos_defconfig and piano_macos_4k_defconfig align on CRYPTO_BOOTSTRAP=\"prelinked\", NATIVE_AES=y, NATIVE_LEGACY_DISPLAY=n, and CONFIG_XNU_EXTRA_LD_ARCHIVES force-loading build/piano/libPianoCore.a."]
 completion = ["All source pins resolve; every selected component and dependency has a record; status shows the intended macOS 27.3 profile, security settings and patch order."]
-limits = ["L3 peripheral drivers, L4 system services, KC-extracted ABI fixtures in OsProfile (OS_ABI_OFFSET_UNSET / pacVerified=0), and on-device bring-up are not completed yet."]
-next_action = ["Proceed to Step 4: extract QCOM DXEs into uefi-piano, build the Android+macOS dual-boot safety kit, and start L3 driver bring-up with real-device calibration."]
+limits = ["KC-extracted ABI fixtures in OsProfile (OS_ABI_OFFSET_UNSET / pacVerified=0), remaining L3/L4 modules (PowerBattery/Thermal, HidSensors/AppleSmc/BootMailbox/Policy, Wi-Fi/BT, Audio, GPU), and on-device bring-up are not completed yet."]
+next_action = ["Review and commit R1-R5 foundation, implement Stage 2 Batch 2 (PowerBattery/Thermal + L4 services), and run on-device zero-flash fastboot boot after bootloader unlock."]
 
 [[area.evidence]]
 kind = "source"
-reference = "package/core/Board/PianoBoardIdentity.h"
-result = "Verified piano 12G+256G SM8750/Sun v2 board truth tables, 4-layer module layout, and 12 GiB DTS compiled by dtc."
+reference = "package/core/Board/BoardIdentity.h"
+result = "Verified piano 12G+256G SM8750/Sun v2 board truth tables, 5-layer prefixless module layout, Board->Contracts telemetry identity hook, and 12 GiB DTS compiled by dtc."
 
 [[area]]
 id = "firmware"
@@ -42,11 +42,11 @@ evidence = []
 id = "cpu"
 status = "planned"
 components = ["ArmDTPlatform", "ArmCpu"]
-paths = ["dts/piano.dts", "package/CpuFreq*", "scripts/*armcpu*"]
-inputs = ["SM8750 Oryon topology (6E cpu0..cpu5 + 2P cpu6..cpu7, affinities 0,0x100,...,0x10100), GICv3 DIST 0x16000000 / REDIST 0x16080000 (stride 0x40000), 19.2 MHz timer, CPUCP SCMI shmem TX 0x17B4E000 / RX 0x17B4E200 (PERF 0x13 / CLK 0x14 / QCOM 0x80), PSCI SMC conduit, and SM8750 SMP patch in soc:patches/xnu/series."]
-configuration = ["dts/piano.dts enables cpu0..cpu5 as cluster-type E and cpu6..cpu7 as cluster-type P; ArmDTPlatform/ArmCpu selected in [components]; L1 package/soc/Qcom/scmi/QcomScmiPerf.{h,cpp} implements SCMI shmem doorbell and PERF/CLK/QCOM codecs."]
-procedure = ["Calibrate CPU cluster nodes in dts/piano.dts from stock Sun v2 DTB; validate syntax with dtc; verify CPUCP SCMI OPP tables and SMP bring-up on device."]
-findings = ["DTS CPU enablement and L1 SCMI codec skeleton are ready and compile cleanly on host; no on-device CPU bring-up or SCMI OPP calibration has been performed yet."]
+paths = ["dts/piano.dts", "package/soc/Qcom/scmi/**", "package/CpuFreq*", "scripts/*armcpu*"]
+inputs = ["SM8750 Oryon topology (6E cpu0..cpu5 + 2P cpu6..cpu7, affinities 0,0x100,...,0x10100), GICv3 DIST 0x16000000 / REDIST 0x16080000 (stride 0x40000), 19.2 MHz timer, CPUCP (sun.dtsi: rx 0x16430000/0x4C08, tx 0x17830000/0x300, GIC_SPI 26, SCMI mbox tx=0/rx=2), PSCI SMC conduit."]
+configuration = ["dts/piano.dts enables cpu0..cpu5 as cluster-type E and cpu6..cpu7 as cluster-type P; ArmDTPlatform/ArmCpu selected in [components]; L1 package/soc/Qcom/QcomSocConfig.h carries calibrated CPUCP/QFPROM/LLCC/RNG/TCSRCC constants and Qcom/scmi/QcomScmiPerf.{h,cpp} implements SCMI shmem doorbell and PERF/CLK/QCOM codecs."]
+procedure = ["Calibrate CPU cluster nodes in dts/piano.dts from stock Sun v2 DTB and CPUCP constants from sun.dtsi; validate syntax with dtc; verify CPUCP SCMI OPP tables and SMP bring-up on device."]
+findings = ["DTS CPU enablement, calibrated CPUCP register constants, and L1 SCMI codec skeleton compile cleanly on host; no on-device CPU bring-up or SCMI OPP calibration has been performed yet."]
 completion = ["Every enabled CPU reaches its entry checkpoint and timer/IPI handling works on each enabled CPU."]
 limits = ["SCMI PERF OPP/domain IDs, CLK IDs, doorbell address semantics, and on-device SMP bring-up remain unverified."]
 next_action = ["Verify secondary core bring-up, timer/IPI delivery, and CPUCP SCMI frequency tables on piano hardware."]
@@ -56,10 +56,10 @@ evidence = []
 id = "memory"
 status = "planned"
 components = []
-paths = ["dts/**", "package/*Smmu*", "package/*Memory*", "scripts/*smmu*", "scripts/*memory*"]
-inputs = ["12 GiB DRAM memory map verified for piano 12g SKU (DDR top 0xB00000000, contiguous XNU window 0x8C0000000 + 0x240000000 = 9 GiB, /pram 0xAFFE00000 + 1 MiB, splash_region 0xFC800000 + 0x2B00000, gunyah_hyp 0x80000000 + 0x1200000, aop_cmd_db_mem 0x81C60000 + 0x20000, smem_mem 0x81D00000 + 0x200000) and Apps/KGSL SMMU (0x15000000 / 0x03DA0000)."]
-configuration = ["[arch] page_size = 16384 and CONFIG_XNU_ARM64_16K_PAGES=y; dts/piano.dts replaces the zero placeholder with memory@8c0000000 and 4 reserved-memory nodes (/pram stays owned by DarwinBoot). L1 package/soc/Qcom/smmu/ provides 4K/16K stage-1 pgtable and SMMU-500 adoption helpers; L2 package/core/Board/PianoSmmuMap.h records stream IDs."]
-procedure = ["Replace dts/piano.dts memory placeholder using verified 12G SKU bounds; compile with dtc -I dts -O dtb -i ../refs/gpu-qcom/UniXNU-sm8750-common/dts; validate SMMU map invariants via Board host tests."]
+paths = ["dts/**", "package/soc/Qcom/smmu/**", "package/core/Board/SmmuMap.h", "package/*Smmu*", "package/*Memory*", "scripts/*smmu*", "scripts/*memory*"]
+inputs = ["12 GiB DRAM memory map verified for piano 12g SKU (DDR top 0xB00000000, contiguous XNU window 0x8C0000000 + 0x240000000 = 9 GiB, /pram 0xAFFE00000 + 1 MiB, splash_region 0xFC800000 + 0x2B00000, gunyah_hyp 0x80000000 + 0x1200000, aop_cmd_db_mem 0x81C60000 + 0x20000, smem_mem 0x81D00000 + 0x200000) and Apps/KGSL SMMU (0x15000000 / 0x03DA0000, KGSL_SMMU_SIZE calibrated to 0x40000 per sm8750.dtsi iommu@3da0000)."]
+configuration = ["[arch] page_size = 16384 and CONFIG_XNU_ARM64_16K_PAGES=y; dts/piano.dts replaces the zero placeholder with memory@8c0000000 and 4 reserved-memory nodes (/pram stays owned by DarwinBoot). L1 package/soc/Qcom/smmu/ provides 4K/16K stage-1 pgtable and SMMU-500 adoption helpers; L2 package/core/Board/SmmuMap.h records stream IDs; L2.5 package/core/Contracts/DmaContract.h enforces 16 KiB CPU vs 4 KiB device/SMMU pages."]
+procedure = ["Replace dts/piano.dts memory placeholder using verified 12G SKU bounds; calibrate QCOM_SOC_KGSL_SMMU_SIZE to 0x40000; compile with dtc -I dts -O dtb -i ../refs/gpu-qcom/UniXNU-sm8750-common/dts; validate SMMU map invariants via Board host tests."]
 findings = ["12 GiB memory layout compiles cleanly with dtc and passes Board truth-table checks (zero overlaps). SMMU-500 IDR counts (numSmr/numCb/tablePages/IAS) and firmware-occupied SMR/CB slots still require on-device readback."]
 completion = ["All handoff regions are accounted for, hybrid translation operates cleanly and each enabled DMA engine accesses its allocated range with the documented cache policy."]
 limits = ["No on-device handoff validation or live SMMU IDR readback has been performed; ArmSmmu4K is not yet enabled in board.toml."]
@@ -70,42 +70,42 @@ evidence = []
 id = "storage"
 status = "planned"
 components = []
-paths = ["package/*Ufs*", "package/*Storage*", "scripts/*ufs*", "scripts/*storage*", "scripts/*userdata*", "scripts/*root*"]
-inputs = ["SM8750 UFSHCI 4.0 host (0x01D84000, size 0x3000) and QMP v4 Sun PHY (0x01D80000, size 0x4000) verified from OS4.0.5.0.XPYCNXM DTB; 256 GiB UFS partition geometry and macOS owner root windows for piano."]
-configuration = ["L1 package/soc/Qcom/ufs/QcomUfsHc.{h,cpp} provides UFSHCI 4.0 and PHY/UIC handshake base code. [userdata] geometry and CONFIG_XNU_NATIVE_UFS remain unset until L3 driver bring-up."]
-procedure = ["Extract UFS MMIO bases from stock DTB into QcomSocConfig.h and QcomUfsHc; add L3 UFS/root driver and userdata window configuration during bring-up."]
-findings = ["UFS host/PHY bases and L1 skeleton are ready and pass host tests; QMP Sun UFS SERDES/PLL tables and on-device partition inventory are still pending."]
+paths = ["package/drivers/UfsStorage/**", "package/soc/Qcom/ufs/**", "scripts/*ufs*", "scripts/*storage*", "scripts/*userdata*", "scripts/*root*"]
+inputs = ["SM8750 UFSHCI 4.0 host (0x01D84000, size 0x3000, GIC_SPI 265) and QMP v4 Sun PHY (0x01D80000, size 0x4000) verified from OS4.0.5.0.XPYCNXM DTB; 256 GiB UFS partition geometry and macOS owner root windows for piano."]
+configuration = ["L3 package/drivers/UfsStorage/ implements the portable UFSHCI 4.0 31+1 async engine, LUN0 GPT dual-boot write guard, unified piano_ufs_storage_init() ABI (stage 0 INERT default), UfsHwAdapter (4 KiB DMA spans, SID 0x60 bank 0/1 check), and xnu/UfsStorageXnu.{h,cpp} (IOService::start, map->getPhysicalAddress() validation, init-failure stop cleanup). dts/piano.dts &ufs sets compatible \"xiaomi,piano-ufs\", \"qcom,sm8750-ufshc\", \"qcom,ufshc\", interrupt-parent = <&gic>, interrupts = <0 265 4>, status = \"disabled\". L4 Bootstrap registers all three UFS compatible matches."]
+procedure = ["Build and run package/drivers/UfsStorage/tests/run-host-tests.sh (portable + adapter + ASan/UBSan XNU wrapper tests against scripts/piano/mock_xnu); compile dts/piano.dts with dtc."]
+findings = ["Host tests pass (1442 portable/adapter checks + XNU wrapper tests covering stage-0 decline, stage-1 survey, stage-3 write guard, wrong physical base, and probe-failure cleanup). UfsStorageXnu currently leaves UfsPlatformOps::read4k NULL, so stage-3 production writes fail closed (windowOk == FALSE) until a DMA GPT reader is bound."]
 completion = ["Host/reads/root/persistence checks pass: controller, capacity, GPT, OS/SystemOS windows within userdata and persistent Data writes."]
-limits = ["No L3 UFS driver, QMP SERDES table, or macOS userdata window geometry is configured yet."]
-next_action = ["Inventory piano 256 GiB UFS GPT partitions, calibrate QMP v4 UFS SERDES sequence, and wire L3 UFS storage."]
+limits = ["DMA GPT reader (read4k), QMP Sun UFS SERDES/PLL tables, on-device partition inventory, and macOS userdata window geometry remain pending."]
+next_action = ["Inventory piano 256 GiB UFS GPT partitions, calibrate QMP v4 UFS SERDES sequence, and bind read4k DMA GPT scan during bring-up."]
 evidence = []
 
 [[area]]
 id = "display"
 status = "planned"
 components = ["GopFramebuffer"]
-paths = ["dts/piano.dts", "package/*Display*", "package/*Framebuffer*", "package/*Backlight*", "package/AppleARMBacklight.cpp", "package/GeniI2c*", "scripts/*display*", "scripts/*gop*", "scripts/*framebuffer*"]
-inputs = ["UEFI GOP framebuffer handoff (splash_region 0xFC800000 + 0x2B00000), MDSS_MDP 0x0AE00000 (SPI 83), Dual-DSI 3200x2136 DSC panels (p81_35_02_0b / p81_42_02_0a; DSI0 0x0AE94000, DSI1 0x0AE96000), KTZ8866 backlights (#0 on hub_i2c3 0x11, #1 on se8_i2c 0x11), panel_reset=98, lcd_id=100, ktz8866_hwen=2."]
-configuration = ["GopFramebuffer selected; CONFIG_XNU_NATIVE_LEGACY_DISPLAY=y in piano_macos_defconfig. L1 package/soc/Qcom/dpu/ provides MDSS/DPU 11.x and Dual-DSI v2.9 / PHY v7.2 scanout handoff base; L2 Board headers record panel/backlight pins and buses."]
-procedure = ["Extract MDSS/DSI/KTZ8866 facts from stock DTB/DTBO into Qcom/Board; add board GopFramebuffer build recipe and L3 display/backlight drivers next."]
-findings = ["Hardware bases and L1 DPU scanout skeleton exist; exact DSI timing/PHY tables, DISPCC verified bits, and GopFramebuffer build recipe remain pending."]
+paths = ["dts/piano.dts", "package/drivers/Backlight/**", "package/soc/Qcom/dpu/**", "package/soc/Qcom/clk/**", "scripts/*display*", "scripts/*gop*", "scripts/*framebuffer*"]
+inputs = ["UEFI GOP framebuffer handoff (splash_region 0xFC800000 + 0x2B00000), MDSS_MDP 0x0AE00000 (SPI 83), Dual-DSI 3200x2136 DSC panels (p81_35_02_0b / p81_42_02_0a; DSI0 0x0AE94000, DSI1 0x0AE96000), KTZ8866 backlights (#0 on hub_i2c3 0x0098C000 addr 0x11, #1 on se8_i2c 0x00880000 addr 0x11), panel_reset=98, lcd_id=100, ktz8866_hwen=2."]
+configuration = ["GopFramebuffer selected; CONFIG_XNU_NATIVE_LEGACY_DISPLAY=y in piano_macos_defconfig. L1 package/soc/Qcom/dpu/ provides MDSS/DPU 11.x and Dual-DSI v2.9 / PHY v7.2 scanout handoff base, and SunClkTable.h calibrates dispcc_mdss_core_gdsc (0x9000) and tcsrcc-sun.c refclks. L3 package/drivers/Backlight/ implements the dual KTZ8866 3-register allowlist ({0x04,0x05,0x08}, BL_EN protection, 11-bit 0..2047), BacklightHwAdapter (dual GENI I2C + read-only TLMM GPIO100), and xnu/BacklightXnu.{h,cpp} (stage-0 zero-map decline, callPlatformFunction). dts/piano.dts backlight@98c000 stays status = \"disabled\" without unixnu,adt-name because 0x00880000/0x0098C000 lie below 16 MiB (unixnu/devicetree.py arm_io_window constraint)."]
+procedure = ["Run package/drivers/Backlight/tests/run-host-tests.sh (portable + BacklightHwAdapter + ASan/UBSan XNU wrapper tests against mock_xnu + fake GENI SE); compile dts/piano.dts with dtc."]
+findings = ["Backlight host suite passes 1169 checks (1043 driver/adapter + 126 XNU wrapper). Software nub publication will be required at bring-up for QUPv3 SE ranges below 16 MiB; exact DSI timing/PHY tables and GopFramebuffer archive recipe remain pending."]
 completion = ["A known frame appears with correct geometry and colors, then userland presentation and backlight controls work."]
-limits = ["Panel/DSI timing tables, KTZ8866 L3 driver, and GopFramebuffer archive build recipe are pending."]
-next_action = ["Add the GopFramebuffer archive build recipe, verify GOP scanout on piano, and calibrate Dual-DSI/KTZ8866 timings."]
+limits = ["Panel/DSI timing tables, GopFramebuffer archive build recipe, and on-device backlight/display verification are pending."]
+next_action = ["Add the GopFramebuffer archive build recipe, verify GOP scanout on piano, and calibrate Dual-DSI/KTZ8866 timings on hardware."]
 evidence = []
 
 [[area]]
 id = "input"
 status = "planned"
 components = []
-paths = ["package/*Hid*", "package/*Touch*", "package/*Button*", "scripts/*touch*", "scripts/*hid*"]
+paths = ["package/drivers/Touch/**", "package/soc/Qcom/geni/**", "package/core/Board/BusMap.h", "package/core/Board/PinMap.h", "scripts/*touch*", "scripts/*hid*"]
 inputs = ["Novatek NT36532E touch/pen controller on se2_spi (0x00A88000, SPI 0x163, cs=0, touch_irq=162), Nanosic 803 keyboard hub on se6_i2c (0x00A98000, SPI 0x16B, addr 0x4C, status=95, irq=97, rst=188), pogo magnetic control on se13_i2c (0x00894000), Hall sensors (table=11, lid=80), and fingerprint IRQ (85)."]
-configuration = ["L1 package/soc/Qcom/geni/ provides GENI SE/I2C/SPI/UART bases; L2 package/core/Board/PianoBusMap.h and PianoPinMap.h record the verified bus and GPIO assignments. No L3 input driver is selected yet."]
-procedure = ["Inventory touch, keyboard, Hall, pogo, and button wiring from stock DTBO into L2 Board maps; implement L3 HID/touch/button/keyboard drivers during bring-up."]
-findings = ["Bus addresses, IRQ GPIOs, and L1 GENI transport code are ready and pass host tests; no L3 input driver or on-device test exists yet."]
+configuration = ["L3 package/drivers/Touch/ implements NT36532E protocol, TOUCH-001 anti-stub firmware gate, TOUCH-002 centroid/adaptive EMA, BOE/CSOT axis flip, VirtIO HID 0x1AF4 descriptor, TouchHwAdapter (GENI SPI keepCs chunking + TLMM GPIO100/162 + external FirmwareLoader), and xnu/TouchXnu.{h,cpp} (stage-0 zero-map decline, 1 MiB .bss staging buffer, DT firmware path overrides). dts/piano.dts touch@a88000 stays status = \"disabled\" without unixnu,adt-name (0x00A88000 < 16 MiB /arm-io constraint); chosen advertises unixnu,firmware-esp-dir = \"firmware/piano\"."]
+procedure = ["Run package/drivers/Touch/tests/run-host-tests.sh (portable + TouchHwAdapter + ASan/UBSan XNU wrapper tests against mock_xnu + fake GENI SPI); compile dts/piano.dts with dtc."]
+findings = ["Touch host suite passes 554 checks (400 original + 154 adapter/XNU/firmware/HID checks) with 0 static ctors. Keyboard/Hall/pogo/button drivers and on-device touch testing remain pending."]
 completion = ["Touches map to the display, simultaneous contacts keep stable IDs, release events arrive and buttons produce expected HID reports."]
-limits = ["L3 touch/keyboard/button drivers and firmware blobs are pending."]
-next_action = ["Bring up GENI SE2 SPI for NT36532E touch and SE6 I2C for Nanosic 803 after core boot/display."]
+limits = ["External NT36532E firmware staging on macos_esp, QUPv3 SE2 source clock calibration (currently 100 MHz placeholder), software nub publication (<16 MiB), and Nanosic 803/Hall/button drivers are pending."]
+next_action = ["Verify SE2 QUPv3 source clock and external firmware loading on hardware; implement Nanosic 803 keyboard and button/Hall drivers."]
 evidence = []
 
 [[area]]
@@ -113,13 +113,13 @@ id = "gpu"
 status = "planned"
 components = []
 paths = ["package/*Gpu*", "package/*Gmu*", "package/*Adreno*", "scripts/*adreno*", "scripts/*gpu*", "scripts/*metal*", "scripts/*air*"]
-inputs = ["Adreno 830 (GPU_GX 0x03D00000 SPI 300, GPU_GMU 0x03D37000 HFI SPI 304 / GMU SPI 305, GPU_RSCC 0x03D50000, GPUCC 0x03D90000, KGSL_SMMU 0x03DA0000) and Iris VPU 3.5 (0x0AA00000, VIDEOCC 0x0AAF0000)."]
-configuration = ["No GPU component selected in board.toml; CONFIG_XNU_NATIVE_ADRENO=n and [payload.runtime] gpu_addon = false. L1 package/soc/Qcom/iris/ scaffolds Iris 3.5 power registers; sm8750.dtsi GPU/GMU/SMMU nodes remain disabled."]
-procedure = ["Catalog Adreno 830/GMU/SMMU/Iris bases from stock DTB; keep GPU disabled until an Adreno 830 driver and NativeMetal backend exist."]
+inputs = ["Adreno 830 (GPU_GX 0x03D00000 SPI 300, GPU_GMU 0x03D37000 HFI SPI 304 / GMU SPI 305, GPU_RSCC 0x03D50000, GPUCC 0x03D90000, KGSL_SMMU 0x03DA0000 size 0x40000, QFPROM gpu_speed_bin@138 9-bit)."]
+configuration = ["No GPU component selected in board.toml; CONFIG_XNU_NATIVE_ADRENO=n and [payload.runtime] gpu_addon = false. Unneeded Iris/CAMCC/CVP_EVASS scaffolding was purged from package/soc/Qcom/; sm8750.dtsi GPU/GMU/SMMU nodes remain disabled."]
+procedure = ["Keep GPU disabled until an Adreno 830 kernel driver and userspace Metal backend exist; calibrate KGSL_SMMU_SIZE (0x40000) and QFPROM speed bin constants in QcomSocConfig.h from sm8750.dtsi/sun.dtsi."]
 findings = ["Catalog Adreno740/NativeMetal are Adreno 740 / SM8550-only; no A830 backend exists in the selected sources yet. No GPU support is claimed for piano."]
 completion = ["GPU submissions complete over 4 KiB SMMU mappings, fence/shared-event handling is correct, a known image renders and NativeMetal presents it cleanly."]
 limits = ["Adreno 830 kernel driver, Gen8 GMU firmware bring-up, and userspace Metal backend do not exist yet."]
-next_action = ["Evaluate/port an Adreno 830 backend and calibrate VIDEOCC/Iris 3.5 registers after base boot is stable."]
+next_action = ["Evaluate/port an Adreno 830 backend over UniXNU-sm8750-common/kits/Sm8750Platform after base boot is stable."]
 evidence = []
 
 [[area]]
@@ -154,14 +154,14 @@ evidence = []
 id = "power"
 status = "planned"
 components = []
-paths = ["package/*Battery*", "package/*Battmgr*", "package/*Power*", "package/*PlatformPower*", "package/QcomQmp*", "package/QcomRpmh*", "package/QcomScm.h", "scripts/*power*", "scripts/*battery*", "scripts/*pmgr*"]
+paths = ["package/soc/Qcom/rpmh/**", "package/soc/Qcom/spmi/**", "package/soc/Qcom/tsens/**", "package/soc/Qcom/adc/**", "package/core/Board/PowerMap.h", "package/core/Contracts/PowerTelemetryContract.h", "scripts/*power*", "scripts/*battery*", "scripts/*pmgr*"]
 inputs = ["Dual-bus SPMI PMIC Arbiter v7 (SPMI0 CNFG 0x0C42D000, SPMI1 CNFG 0x0C432000), APPS_RSC DRV-2 (0x16520000) + CMD_DB (0x81C60000), AOSS_QMP (0x0C300000), TSENS0..3 v2 (TM 0x0C228000..0x0C22B000), PMK8550 ADC5-Gen3, dual BQ27Z561 fuel gauges (se5_i2c & se11_i2c @ 0x55), and SC8541 charger (se5_i2c @ 0x6A)."]
-configuration = ["L1 package/soc/Qcom/ provides rpmh (w/ TCS timeout poisoning), arbiter (QcomBusArbiter SPMI/SCM/RPMh/GCC/SMMU/MM/WCN + PianoIrq storm guard), spmi (v7 dual-bus), tsens, adc (ADC5-Gen3), and scmi; L2 package/core/Board/PianoPowerMap.h records PMIC SIDs, ADC channels, RPMh resources, and reserved memory; L2.5 Contracts/ defines HidSensorContract, SmcBridgeContract, and PowerTelemetryContract consumed by L5 userland/piano-top."]
+configuration = ["L1 package/soc/Qcom/ provides rpmh (w/ TCS timeout poisoning), arbiter (QcomBusArbiter SPMI/SCM/RPMh/GCC/SMMU/MM/WCN + IrqDemux storm guard), spmi (v7 dual-bus), tsens, adc (ADC5-Gen3), and scmi; L2 package/core/Board/PowerMap.h records PMIC SIDs, ADC channels, RPMh resources, and reserved memory; L2.5 package/core/Contracts/ defines HidSensorContract, SmcBridgeContract, and PowerTelemetryContract.h + Contracts.c (<192 B lock-free SeqLock telemetry slot) consumed by L5 userland/piano-top."]
 procedure = ["Extract SPMI/RPMh/TSENS/ADC/charger facts from stock OS4.0.5.0.XPYCNXM DTB/DTBO into Qcom/Board; lock cross-driver bus arbitration and power telemetry contracts; calibrate ADC5 NTC curves and bring up L3 power/thermal/battery and L4 AppleSmc/HidSensors drivers next."]
-findings = ["SoC power/thermal/ADC register bases, QcomBusArbiter concurrency locks, L2.5 HidSensor/SmcBridge/PowerTelemetry contracts, and L5 userland/piano-top truthfulness tests all pass host verification."]
+findings = ["SoC power/thermal/ADC register bases, QcomBusArbiter concurrency locks, L2.5 HidSensor/SmcBridge/PowerTelemetry SeqLock slot (402 checks incl. writer/reader stress test), and L5 userland/piano-top truthfulness tests all pass host verification."]
 completion = ["Declared power controls and battery readings match observations; each claimed sleep/resume transition restores its dependent peripherals."]
 limits = ["No L3 battery, charger, thermal, or L4 AppleSMC/HidSensors driver is implemented yet; board NTC curves remain uncalibrated on hardware."]
-next_action = ["Calibrate ADC5 NTC curves on hardware and implement L3 power/thermal drivers + L4 AppleSmc/HidSensors services over Contracts/."]
+next_action = ["Calibrate ADC5 NTC curves on hardware and implement L3 PowerBattery/Thermal drivers + L4 AppleSmc/HidSensors services over Contracts/."]
 evidence = []
 
 [[area]]
@@ -170,23 +170,23 @@ status = "planned"
 components = ["XnuPrelink"]
 paths = ["scripts/**", "patches/**", "package/**", "board.toml", "configs/**", "local.toml.example"]
 inputs = ["Kernel prelink closure (XnuPrelink), macOS Data seed workflow, payload volume budget (200 MiB PIANO), boot image limits, official mainline archive builder scripts/build-piano-core.py (replaying XNU .cpo.json/.o.json into build/piano/libPianoCore.a), and host smoke archives built by scripts/piano/piano.mk."]
-configuration = ["[package] unixnu = ../UniXNU, [package.defconfig] macos-27.3-26C5035r = piano_macos_defconfig, [payload] volume PIANO / 200 MiB / loader firmware, [payload.runtime] macos27 + 26C5035r + boot_shims = true, [bootimg.image] header v4 + embedded uefi-chunks ramdisk; configs/piano_macos_defconfig force-loads {tree}/build/piano/libPianoCore.a produced by device:scripts/build-piano-core.py (with weak defaults for omitted hooks and STAGE=late ctor stripping)."]
-procedure = ["Run bash scripts/check-toolchain.sh and python3 scripts/build-piano-core.py --device . --check-plan; run make -f scripts/piano/piano.mk all from the repository root for host smoke archives; run scripts/package.sh --dry-run --os macos-27."]
-findings = ["scripts/build-piano-core.py --check-plan (default lean and --with-debug-shell --with-bringup-soc), scripts/piano/test-build-piano-core.py, and scripts/check-toolchain.sh (native CLANGPDB + fastboot/adb) pass on this host; scripts/piano/piano.mk builds all 5 host smoke archives with -Wframe-larger-than=2048 and 0 static constructors; userland/piano-top builds to out/userland/piano-top; uefi-piano produces exact 3 MiB SILICIUM_UEFI.fd and header-v4 Mu-piano-fastboot.img. Full OS image packaging still needs Data seed and IPSW-derived kernelcache."]
+configuration = ["[package] unixnu = ../UniXNU, [package.defconfig] macos-27.3-26C5035r = piano_macos_defconfig, [payload] volume PIANO / 200 MiB / loader firmware, [payload.runtime] macos27 + 26C5035r + boot_shims = true, [bootimg.image] header v4 + embedded uefi-chunks ramdisk; configs/piano_macos_defconfig force-loads {tree}/build/piano/libPianoCore.a produced by device:scripts/build-piano-core.py (with weak defaults for omitted hooks and STAGE=late ctor stripping). patches/xnu/series lists piano-bootstrap-personality.patch."]
+procedure = ["Run bash scripts/check-toolchain.sh and python3 scripts/build-piano-core.py --device . --check-plan; run make -f scripts/piano/piano.mk clean && make -f scripts/piano/piano.mk all from the repository root for host smoke archives; run scripts/package.sh --dry-run --os macos-27."]
+findings = ["scripts/build-piano-core.py --check-plan (9 modules incl. 2-level drivers and L4 Bootstrap), scripts/piano/test-build-piano-core.py, and scripts/check-toolchain.sh pass on this host; scripts/piano/piano.mk builds all 9 host smoke archives with -Wframe-larger-than=2048 and 0 static constructors; userland/piano-top builds to out/userland/piano-top; uefi-piano produces exact 3 MiB SILICIUM_UEFI.fd and header-v4 Mu-piano-fastboot.img. Full OS image packaging still needs Data seed and IPSW-derived kernelcache."]
 completion = ["Kernel and prelink succeed, payload contains all declared inputs and the boot image matches the bootloader format and size limit."]
 limits = ["IPSW-derived kernelcache, Data seed, uefi-piano FD, and boot DTB are not prepared in this repository yet."]
-next_action = ["Run scripts/package.sh --dry-run --os macos-27 and prepare the macOS 27.3 Data seed and uefi-piano build."]
+next_action = ["Prepare the macOS 27.3 Data seed, IPSW kernelcache, and uefi-piano UNIXNU=1 build after bootloader unlock."]
 evidence = []
 
 [[area]]
 id = "diagnostics"
 status = "implemented"
 components = []
-paths = ["scripts/check-*", "scripts/piano/**", "scripts/safety/**", "package/core/Common/debug/**", "package/core/Common/bootlog/**", "package/core/Common/hwmonitor/**", "package/core/Board/PianoBoardCmds.*", "userland/piano-top/**", "package/**/tests/**"]
-inputs = ["Offline structural gate scripts/piano/check-modules.py (9 rules), archive constructor gate scripts/piano/archive-gate.sh, Android+macOS dual-boot safety kit scripts/safety/piano-safety.py, unified pre-commit gate scripts/check-device.sh, L0 DebugUtil/DebugTrace/DebugConsole/PianoCmdRegistry/BootLog/HwMonitor/PrevLog, L2 read-only board.* commands, and L5 userland/piano-top CLI."]
-configuration = ["scripts/check-device.sh runs (1) check-modules.py (9 rules), (2) ../UniXNU zero-modification check, (3) build-piano-core.py --check-plan + test-build-piano-core.py + test-check-modules.py, and (4) every package/**, userland/**, and scripts/**/tests/run-host-tests.sh suite. Plan C+ hwmonitor/ omits any kernel framebuffer OSD HUD."]
+paths = ["scripts/check-*", "scripts/piano/**", "scripts/safety/**", "package/core/Common/debug/**", "package/core/Common/bootlog/**", "package/core/Contracts/PowerTelemetryContract.h", "package/core/Board/BoardCmds.*", "userland/piano-top/**", "package/**/tests/**"]
+inputs = ["Offline structural gate scripts/piano/check-modules.py (9 rules, 40 checks), archive constructor gate scripts/piano/archive-gate.sh, host-only scripts/piano/mock_xnu/ shim, Android+macOS dual-boot safety kit scripts/safety/piano-safety.py, unified pre-commit gate scripts/check-device.sh, L0 DebugUtil/DebugConsole/CmdRegistry/BootLog/PrevLog, L2.5 Contracts SeqLock telemetry slot, L2 read-only board.* commands, and L5 userland/piano-top CLI."]
+configuration = ["scripts/check-device.sh runs (1) check-modules.py (9 rules), (2) ../UniXNU zero-modification check, (3) build-piano-core.py --check-plan + test-build-piano-core.py + test-check-modules.py, and (4) every package/**, userland/**, and scripts/**/tests/run-host-tests.sh suite. Plan C+ permanently retires Common/hwmonitor/ and omits any kernel framebuffer OSD HUD."]
 procedure = ["Run bash scripts/check-device.sh from any working directory; run make -f scripts/piano/piano.mk all from the repository root (relative -f); run make -C userland/piano-top clean all test; run scripts/safety/piano-safety.py verify-stock-firmware / check-gpt / preflight-fastboot-boot."]
-findings = ["Plan C+ diagnostic backbone is wired end-to-end across L0/L2/L2.5/L5 and scripts/safety/piano-safety.py verifies stock OS4.0.5.0 rescue images, LUN 0..5 GPT CRC32/invariants, Android+macOS write-whitelist policy (no B-slot, no Windows, no LUN 1..5 writes), and header-v4 fastboot boot preflight. All 9 check-modules rules, ../UniXNU cleanliness, builder tests, and all 7 host test suites pass."]
+findings = ["Plan C+ diagnostic backbone is wired end-to-end across L0/L2/L2.5/L4/L5, and scripts/safety/piano-safety.py verifies stock OS4.0.5.0 rescue images, LUN 0..5 GPT CRC32/invariants, Android+macOS write-whitelist policy (no B-slot, no Windows, no LUN 1..5 writes), and header-v4 fastboot boot preflight. All 9 check-modules rules (40 checks), ../UniXNU cleanliness, builder tests, and all 11 host test suites pass."]
 completion = ["Each claimed milestone has a reproducible command, a matching source/image revision and an accessible result."]
 limits = ["No on-device log capture or live sysctl machdep.piano.observe publisher exists yet (awaiting on-device bring-up and L4 services)."]
 next_action = ["Wire USB/serial capture scripts and persistent UFS PrevLog storage during on-device bring-up."]
@@ -194,4 +194,4 @@ next_action = ["Wire USB/serial capture scripts and persistent UFS PrevLog stora
 [[area.evidence]]
 kind = "source"
 reference = "scripts/check-device.sh"
-result = "Offline gate check-device.sh verifies 9 structural rules, zero ../UniXNU modifications, build-piano-core plan & unit tests, and all 7 host test suites (Board, Common, Contracts, OsProfile, Qcom, userland/piano-top, scripts/safety)."
+result = "Offline gate check-device.sh verifies 9 structural rules (40 checks), zero ../UniXNU modifications, build-piano-core plan & unit tests, and all 11 host test suites (Board, Common, Contracts, OsProfile, Qcom, Backlight, Touch, UfsStorage, Bootstrap, scripts/safety, userland/piano-top)."

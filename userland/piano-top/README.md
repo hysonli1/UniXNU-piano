@@ -2,9 +2,10 @@
 
 Lightweight Plan C+ userland diagnostic CLI for **Xiaomi Pad 8 Pro (`piano`)**.
 Under Plan C+ there is **no kernel framebuffer OSD HUD** (which would contend with DPU,
-UBWC, and WindowServer scanout). Live telemetry is served from L0 `HwMonitor` / L4
-`ObserveSysctlContract` and formatted truthfully here in userland via L2.5
-`PowerTelemetryContract.h`.
+UBWC, and WindowServer scanout). Live telemetry is served from the L2.5 `Contracts`
+fixed-struct lock-free SeqLock telemetry slot (`PowerTelemetryContract.h` + `Contracts.c`,
+`< 192` B `.bss`, replacing the retired L0 `HwMonitor`) / L4 `ObserveSysctlContract` and
+formatted truthfully here in userland via `PowerTelemetryContract.h`.
 
 ## Build & Test
 

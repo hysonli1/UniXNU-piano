@@ -15,5 +15,7 @@ __pycache__/
 *.pyc
 # Local agent state
 /.dsh-meow/
+# Local debugging workspace (never commit to public repo)
+/_work/
 # OS metadata
 .DS_Store

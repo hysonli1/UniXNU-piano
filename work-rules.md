@@ -29,8 +29,9 @@ proceed, verify, and report. Priority on conflict: **user instruction > `AGENTS.
 - A subagent writes only the absolute paths its parent assigned; everything else (especially
   `../UniXNU/`, `../uefi-piano/`, `../refs/`, `package/soc/Qcom/`, `package/core/Board/`,
   `board.toml`, `feeds.toml`, `porting.toml`, `dts/`) is read-only for it.
-- Never overwrite `package/core/Common/types.h`. Never create
-  `package/core/Common/hwmonitor/` until task 3 decides its fate.
+- Never overwrite `package/core/Common/types.h`. `package/core/Common/hwmonitor/` is
+  permanently retired in favor of the L2.5 `Contracts` fixed-struct SeqLock telemetry slot
+  (`PowerTelemetryContract.h` + `Contracts.c`); do not recreate it.
 - No `git push`, remote changes, force/history rewrites, or commits without explicit review
   instruction. No `git reset --hard` or destructive cleanup of others' work.
 - Flash/erase/partition-table/GPT/NVRAM changes, formatting, and other irreversible device
@@ -69,7 +70,7 @@ proceed, verify, and report. Priority on conflict: **user instruction > `AGENTS.
   `Common <- OsProfile`, `Common <- Qcom`, `Common + Qcom <- Board`,
   drivers -> subset of L0..L2.
 - No retired-board identifiers/comments anywhere in `package/` or `scripts/piano/`.
-- `hwmonitor/` stays absent until task 3 decides.
+- `Common/hwmonitor/` stays absent (replaced by the L2.5 `Contracts` SeqLock telemetry slot).
 
 ## 7. Definition of done
 
@@ -81,3 +82,40 @@ proceed, verify, and report. Priority on conflict: **user instruction > `AGENTS.
    interfaces that integration must confirm, and any unresolved blockers/decisions.
 4. Do not commit or push unless the parent/user explicitly asks. Leave the tree ready for the
    parent's review.
+
+## 8. `_work/` private debugging workspace
+
+`UniXNU-piano` is **100% self-contained**: builds, packaging, and `scripts/check-device.sh`
+never depend on `_work/`. `_work/` is gitignored by the main repo (and may hold its own
+local-only `git` history with no remote) for bring-up evidence and scratch work.
+
+### 8.1 Closed top-level whitelist
+
+Only these entries are allowed directly inside `_work/`:
+
+- `index.md` — one-page live bring-up board (active driver, latest device observation, next try).
+- `runs/` — raw on-device run captures (serial/screen logs, panic dumps, `PrevLog` snapshots,
+  register dumps). Private device identifiers and raw logs stay inside `runs/` and never enter
+  the public repo.
+- `modules/<Mod>/` — per-driver bring-up notes (hardware/reverse-engineering ledgers),
+  reusable module scripts under `modules/<Mod>/scripts/`, and scratch under `modules/<Mod>/tmp/`.
+- `tools/` — cross-module reusable debug scripts (promote into `scripts/` only after review and
+  desensitization).
+- `tmp/` — cross-module scratch fallback (one-off probes, temporary unpacks).
+
+Do **not** create extra top-level folders such as `log/`, `scratch/`, `reports/`, `archive/`,
+`patches-draft/`, or `third-party/`.
+
+### 8.2 Four usage rules
+
+1. **Scratch goes to `tmp/` first; no ad-hoc top-level dirs.** Uncertain artifacts land in
+   `_work/modules/<Mod>/tmp/` or `_work/tmp/`. Promoting anything out of `tmp/` or extending the
+   whitelist requires user confirmation.
+2. **Single source of truth (never duplicate docs).** Production module design lives exclusively
+   in `package/.../<Mod>/ARCHITECTURE.md` and milestone status lives in `porting.toml`; never
+   create a parallel `ARCHITECTURE.md` inside `_work/`. `_work/` records device symptoms, raw
+   evidence, and ruled-out hypotheses.
+3. **No date or version suffixes in filenames.** Update ledgers in place instead of piling up
+   `*-v2.md`, `*-final.md`, or `*-2026-xx-xx.md` copies.
+4. **Clear `tmp/` on milestone closure.** Once a bring-up step lands in the main repo or a bug
+   is closed, clear the corresponding `tmp/` directory before moving on.

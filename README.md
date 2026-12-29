@@ -17,17 +17,39 @@ UniXNU device/driver repository for **Xiaomi Pad 8 Pro** (codename `piano`,
 | `feeds.toml` | Pinned SM8750 SoC source |
 | `configs/piano_macos_defconfig` | Default macOS 27.3 kernel defconfig (16 KiB CPU pages); `piano_macos_4k_defconfig` is the optional 4 KiB variant |
 | `dts/piano.dts` | Board DTS entry; includes `sm8750.dtsi` from `soc:dts` |
-| `package/core`, `package/soc`, `package/drivers` | Board package skeleton (core, SoC, driver services) |
-| `patches/xnu/series` | Board XNU patch order (empty in the initial scaffold) |
+| `package/core`, `package/soc` | L0 `Common`, L0.5 `OsProfile`, L1 `Qcom`, L2 `Board`, L2.5 `Contracts` |
+| `package/drivers/<Mod>` | L3 drivers (`UfsStorage`, `Backlight`, `Touch`) with `*HwAdapter` + `xnu/*Xnu.cpp` |
+| `package/services/<Mod>` | L4 services (`Bootstrap`: boot-args/DebugUtil/BootLog/Board glue + DT personalities) |
+| `userland/piano-top` | L5 Plan C+ userland telemetry CLI (`PowerTelemetryContract` consumer) |
+| `scripts/build-piano-core.py`, `scripts/piano/` | Mainline archive builder, `piano.mk`/`module.mk`, `check-modules.py`, `archive-gate.sh`, host-only `mock_xnu/` shim |
+| `scripts/safety/piano-safety.py` | Android (HyperOS) + macOS dual-boot safety verifier (rescue images, 4K GPT CRC32, boot preflight) |
+| `scripts/check-device.sh` | Offline pre-commit gate (9 structural rules, `../UniXNU` cleanliness, plan tests, all host suites) |
+| `patches/xnu/series` | Board XNU patch order (`piano-bootstrap-personality.patch`) |
 | `porting.toml` | Structured per-area porting record |
 | `scripts/package.sh` | Shared packaging wrapper (from the template; do not edit) |
 | `.github/workflows/` | Template CI workflows (not yet adapted to piano; see below) |
 | `local.toml.example` | Example local source checkout overrides (`local.toml` is ignored) |
 | `proprietary-files.txt` | Firmware input list (pending) |
 
-## Current state (initial scaffold)
+## Current state (offline R1–R5 foundation complete)
 
-This commit only initializes the repository. It is **not buildable or bootable yet**.
+Offline foundation, modular build/gate infrastructure, and host-verified driver/service XNU
+wrappers are complete. The device bootloader is not unlocked yet, so on-device boot, display,
+storage, touch, Wi-Fi, audio, and GPU behavior remain pending hardware verification.
+
+Offline deliverables currently in place:
+
+- 9 kernel modules in the 5-layer DAG (`Common`, `OsProfile`, `Qcom`, `Board`, `Contracts`,
+  `UfsStorage`, `Backlight`, `Touch`, `Bootstrap`), all default `stage=0`
+  (INERT) with zero heap, zero static constructors in `core`/`soc`, and 11 host test suites
+  (including ASan/UBSan XNU wrapper tests against `scripts/piano/mock_xnu/`).
+- Calibrated 12 GiB SKU `dts/piano.dts` (`memory@8c0000000`, 4 `reserved-memory` nodes,
+  Oryon 6E+2P CPUs, `chosen { unixnu,firmware-esp-dir = "firmware/piano"; }`, and disabled
+  `&ufs`, `backlight@98c000`, `touch@a88000` nodes).
+- Static XNU bootstrap matching via `patches/xnu/piano-bootstrap-personality.patch`
+  (`gIOKernelConfigTables` → `IOPlatformExpert`, `IOMatchCategory = PianoBootstrapService`).
+- `../uefi-piano` native macOS CLANGPDB builds (`SILICIUM_UEFI.fd` + header-v4
+  `Mu-piano-fastboot.img`) and `scripts/safety/piano-safety.py` Android+macOS dual-boot guard.
 
 Already configured:
 
@@ -59,10 +81,13 @@ Differences from `UniXNU/examples/device` and why:
 
 ## Placeholders / known gaps
 
-- `dts/piano.dts`: `memory@0` reg is still `<0 0 0 0>`; the 12 GiB RAM base/size, CPU enablement, reserved memory
-  and peripheral nodes must be calibrated from the piano stock FDT/DTB. CPU nodes from `sm8750.dtsi` stay disabled.
-- `board.toml [firmware]`: `piano.dsc`, `Resources/Configs/piano.toml` and any preflight/extraction scripts do not
-  exist yet; they belong in `../uefi-piano` (not created by this repository).
+- On-device zero-flash `fastboot boot Mu-piano-fastboot.img` test and `UNIXNU=1` FVMAIN
+  integration in `../uefi-piano` wait on bootloader unlock.
+- QUPv3 SE physical bases (`0x00880000`..`0x00A88000`) lie below 16 MiB and cannot be exported
+  directly via `unixnu,adt-name` under `/arm-io`; software nub publication is required at bring-up.
+- `UfsStorage` DMA GPT reader (`read4k`) is unbound (`windowOk == FALSE`, fail-closed) in the
+  XNU wrapper until bring-up; `PowerBattery`/`Thermal`, Wi-Fi/BT, Audio, and Adreno 830 drivers
+  remain planned.
 - No board build recipe for the embedded `GopFramebuffer` archive yet; `CONFIG_XNU_NATIVE_LEGACY_DISPLAY=y`
   will need it before linking.
 - `[bootimg] dtb` is commented out (no boot DTB yet).
