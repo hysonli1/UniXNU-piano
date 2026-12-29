@@ -49,6 +49,10 @@
             no-map;
         };
     };
+
+    chosen {
+        unixnu,firmware-esp-dir = "firmware/piano";
+    };
 };
 
 // Six Oryon performance-balanced ("E") cores (cpu0..cpu5) and two prime ("P") cores
@@ -62,4 +66,42 @@
 &cpu6 { unixnu,cluster-type = "P"; status = "okay"; };
 &cpu7 { unixnu,cluster-type = "P"; status = "okay"; };
 
-// UFS, GPU, GMU and the SMMUs stay disabled until their drivers exist.
+// GPU, GMU and the SMMUs stay disabled until their drivers exist.
+// UFS stays disabled in the DT: the stage-gated UFS driver (piano-ufs, INERT by default)
+// owns bring-up, and the DT never enables storage on its own.
+&ufs {
+    compatible = "xiaomi,piano-ufs", "qcom,sm8750-ufshc", "qcom,ufshc";
+    interrupt-parent = <&gic>;
+    interrupts = <0 265 4>;
+    status = "disabled";
+};
+
+// Dual KTZ8866 backlight (hub i2c3 @ 0x98C000 + se8 i2c @ 0x880000), stage-gated by
+// piano-backlight / piano-backlight-boot.  Disabled until the driver probes.
+// Note: sm8750.dtsi's soc node carries no label, so reference it by path.
+// Also note: QUPv3 SE physical bases (0x00880000..0x00A88000) lie below 0x01000000
+// (16 MiB), and UniXNU's unixnu/devicetree.py (arm_io_window) forbids exporting any
+// node below 16 MiB via unixnu,adt-name under /arm-io.  Do NOT add unixnu,adt-name to
+// these QUPv3 nodes when enabling them; publish their IOPlatformDevice / IODeviceMemory
+// nubs in software at bring-up instead.
+&{/soc} {
+    piano_backlight: backlight@98c000 {
+        compatible = "xiaomi,piano-backlight", "kinetic,ktz8866";
+        reg = <0x0 0x98c000 0x0 0x4000>, <0x0 0x880000 0x0 0x4000>;
+        i2c-addr = <0x11>;
+        panel-id-gpio = <100>;
+        status = "disabled";
+    };
+
+    // NT36532E touch on qupv3_se2_spi (0xA88000), IRQ GPIO162, panel ID GPIO100,
+    // stage-gated by piano-touch; firmware images live under firmware/piano/.
+    piano_touch: touch@a88000 {
+        compatible = "xiaomi,piano-touch", "novatek,nt36532e";
+        reg = <0x0 0xa88000 0x0 0x4000>;
+        irq-gpio = <162>;
+        panel-id-gpio = <100>;
+        firmware-boe = "firmware/piano/nt36532_boe.bin";
+        firmware-csot = "firmware/piano/nt36532_csot.bin";
+        status = "disabled";
+    };
+};
