@@ -10,7 +10,8 @@
 #include "types.h"
 #include "BacklightDriver.h"
 #include "Ktz8866.h"
-
+#include "BacklightHwAdapter.h"
+#include "FakeGeniSe.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -205,7 +206,7 @@ static void testHelpers(void)
 {
     using namespace pianobacklight;
 
-    /* Board wiring comes straight from Board/PianoBusMap.h + PianoPinMap.h. */
+    /* Board wiring comes straight from Board/BusMap.h + PinMap.h. */
     CHECK(kAddress == 0x11u);
     CHECK(kAddress == PIANO_BOARD_I2C_ADDR_KTZ8866);
     CHECK(kPrimaryBusBase == 0x0098C000ULL);
@@ -886,6 +887,337 @@ static void testControllerDirect(void)
     CHECK(b.takeoverReady() == FALSE);
 }
 
+/* ---------------------------------------------------------------------------------------- */
+/* Hardware adapter: bounds-checked volatile MMIO, read-only TLMM, GENI I2C responder.      */
+/* ---------------------------------------------------------------------------------------- */
+
+static UINT32 gHwSeMem0[PIANO_BOARD_BUS_QUP_SE_SIZE / 4u];
+static UINT32 gHwSeMem1[PIANO_BOARD_BUS_QUP_SE_SIZE / 4u];
+static UINT32 gHwTlmmWords[(PIANO_BOARD_TLMM_GPIO_COUNT * PIANO_BOARD_TLMM_GPIO_STRIDE) / 4u];
+static FakeKtzChip gHwChip0;
+static FakeKtzChip gHwChip1;
+static FakeGeniSe gHwSe0;
+static FakeGeniSe gHwSe1;
+
+static VOID hwAdapterDelay(VOID *ctx, UINT32 us)
+{
+    UINT32 *calls = (UINT32 *)ctx;
+    (VOID)us;
+    if (calls != 0) {
+        (*calls)++;
+    }
+}
+
+static VOID hwInitSeMemories(void)
+{
+    memset(gHwSeMem0, 0, sizeof gHwSeMem0);
+    memset(gHwSeMem1, 0, sizeof gHwSeMem1);
+    /* qcom_geni_i2c_init checks FW_REVISION bits 15:8 for the I2C protocol id. */
+    gHwSeMem0[SE_GENI_FW_REVISION >> 2] =
+        (UINT32)QCOM_GENI_PROTO_I2C << QCOM_GENI_FW_PROTO_SHIFT;
+    gHwSeMem1[SE_GENI_FW_REVISION >> 2] =
+        (UINT32)QCOM_GENI_PROTO_I2C << QCOM_GENI_FW_PROTO_SHIFT;
+}
+
+static BOOL hwLogOnlyAllowed(const FakeKtzChip *chip)
+{
+    for (UINT32 i = 0u; i < chip->writeLogCount && i < FAKE_KTZ_LOG; ++i) {
+        const UINT8 reg = chip->writeLogReg[i];
+        if (reg != 0x04u && reg != 0x05u && reg != 0x08u) {
+            return FALSE;
+        }
+    }
+    return TRUE;
+}
+
+static void testHwAdapterMmio(void)
+{
+    using namespace pianobacklight;
+    HwAdapter adapter;
+    HwAdapterConfig config = {};
+    const QcomGeniIo *io;
+    UINT32 delayCalls = 0u;
+
+    hwInitSeMemories();
+    config.primaryBase = gHwSeMem0;
+    config.primarySize = (UINT32)sizeof gHwSeMem0;
+    config.secondaryBase = gHwSeMem1;
+    config.secondarySize = (UINT32)sizeof gHwSeMem1;
+    config.delayUs = hwAdapterDelay;
+    config.delayCtx = &delayCalls;
+
+    adapter.reset();
+    CHECK(adapter.bound() == FALSE);
+    CHECK(adapter.bind(config) == TRUE);
+    CHECK(adapter.bound() == TRUE);
+    CHECK(adapter.tlmmReady() == FALSE);
+    CHECK(adapter.busOps()->ctx == &adapter);
+    CHECK(adapter.busOps()->readReg != 0 && adapter.busOps()->writeReg != 0);
+    CHECK(adapter.busOps()->done != 0);
+    CHECK(adapter.busOps()->readGpio100(adapter.busOps()->ctx) == -1);
+    CHECK(adapter.tlmmReadCount() == 0u && adapter.tlmmWriteCount() == 0u);
+    CHECK(adapter.i2c(0) != 0 && adapter.i2c(1) != 0 && adapter.i2c(2) == 0);
+    CHECK(adapter.i2c(0)->address == PIANO_BOARD_I2C_ADDR_KTZ8866);
+    CHECK(adapter.i2c(1)->address == PIANO_BOARD_I2C_ADDR_KTZ8866);
+    /* qcom_geni_i2c_init ran on both SEs and programmed the wanted IRQ set. */
+    CHECK(gHwSeMem0[SE_GENI_M_IRQ_EN >> 2] == QCOM_GENI_I2C_M_IRQ_WANTED);
+    CHECK(gHwSeMem1[SE_GENI_M_IRQ_EN >> 2] == QCOM_GENI_I2C_M_IRQ_WANTED);
+    CHECK((gHwSeMem0[SE_GENI_DMA_MODE_EN >> 2] & QCOM_GENI_DMA_MODE_EN_BIT) == 0u);
+
+    io = adapter.seIo(0);
+    CHECK(io != 0 && adapter.seIo(1) != 0 && adapter.seIo(2) == 0);
+    if (io != 0) {
+        CHECK(io->rd(io->ctx, SE_GENI_FORCE_DEFAULT) == QCOM_GENI_FORCE_DEFAULT_BIT);
+        CHECK(io->rd(io->ctx, SE_GENI_OUTPUT_CTRL) == QCOM_GENI_DEFAULT_IO_OUTPUT);
+        io->wr(io->ctx, 0x20u, 0x12345678u);
+        CHECK(io->rd(io->ctx, 0x20u) == 0x12345678u);
+        /* Last aligned 32-bit word inside the 0x4000 window is accessible. */
+        io->wr(io->ctx, 0x3FFCu, 0xCAFEBABEu);
+        CHECK(io->rd(io->ctx, 0x3FFCu) == 0xCAFEBABEu);
+        CHECK(adapter.outOfRangeReads() == 0u);
+        CHECK(adapter.outOfRangeWrites() == 0u);
+
+        /* Past the end, unaligned and wrapping offsets are refused before MMIO. */
+        CHECK(io->rd(io->ctx, 0x4000u) == 0u);
+        CHECK(io->rd(io->ctx, 0x3FFEu) == 0u);
+        CHECK(io->rd(io->ctx, 0xFFFFFFFCu) == 0u);
+        io->wr(io->ctx, 0x4000u, 0xDEADBEEFu);
+        io->wr(io->ctx, 0x3FFDu, 0xDEADBEEFu);
+        io->wr(io->ctx, 0xFFFFFFFCu, 0xDEADBEEFu);
+        CHECK(adapter.outOfRangeReads() == 3u);
+        CHECK(adapter.outOfRangeWrites() == 3u);
+        CHECK(gHwSeMem0[0] == 0u);
+        CHECK(gHwSeMem0[0x3FFC >> 2] == 0xCAFEBABEu);
+        CHECK(adapter.outOfRangeReads() + adapter.outOfRangeWrites() > 0u);
+    }
+
+    /* A missing or sub-0x4000 SE window is rejected; the adapter is left fully reset. */
+    {
+        HwAdapterConfig bad = config;
+        bad.primarySize = PIANO_BOARD_BUS_QUP_SE_SIZE - 4u;
+        CHECK(adapter.bind(bad) == FALSE);
+        CHECK(adapter.bound() == FALSE);
+        bad = config;
+        bad.secondaryBase = 0;
+        CHECK(adapter.bind(bad) == FALSE);
+        bad = config;
+        bad.secondarySize = 0x1000u;
+        CHECK(adapter.bind(bad) == FALSE);
+        CHECK(adapter.seIo(0)->rd == 0 && adapter.seIo(0)->wr == 0);
+    }
+    CHECK(adapter.bind(config) == TRUE);
+    adapter.reset();
+    CHECK(adapter.bound() == FALSE);
+    CHECK(adapter.busOps()->readReg == 0 && adapter.busOps()->writeReg == 0);
+    CHECK(adapter.busOps()->readGpio100 == 0);
+}
+
+static void testHwAdapterTlmm(void)
+{
+    using namespace pianobacklight;
+    HwAdapter adapter;
+    HwAdapterConfig config = {};
+    const BacklightBusOps *ops;
+    UINT32 reservedCount = 0u;
+    const UINT32 gpio100Io = (PIANO_BOARD_PIN_LCD_ID_GPIO * PIANO_BOARD_TLMM_GPIO_STRIDE + 4u) >> 2;
+    const UINT32 gpio2Cfg = (PIANO_BOARD_PIN_BL_HWEN_GPIO * PIANO_BOARD_TLMM_GPIO_STRIDE) >> 2;
+    const UINT32 gpio2Io = gpio2Cfg + 1u;
+
+    hwInitSeMemories();
+    memset(gHwTlmmWords, 0, sizeof gHwTlmmWords);
+    gHwTlmmWords[gpio100Io] = 1u;             /* LCD_ID strap high -> BOE */
+    gHwTlmmWords[gpio2Cfg] = 0xA5A5A5A5u;     /* BL_HWEN sentinels: must stay untouched */
+    gHwTlmmWords[gpio2Io] = 0x5A5A5A5Au;
+
+    config.primaryBase = gHwSeMem0;
+    config.primarySize = (UINT32)sizeof gHwSeMem0;
+    config.secondaryBase = gHwSeMem1;
+    config.secondarySize = (UINT32)sizeof gHwSeMem1;
+    config.tlmmBase = gHwTlmmWords;
+    config.tlmmSize = (UINT32)sizeof gHwTlmmWords;
+    CHECK(adapter.bind(config) == TRUE);
+    CHECK(adapter.tlmmReady() == TRUE);
+    ops = adapter.busOps();
+
+    for (UINT32 i = 0u; i < PIANO_BOARD_RESERVED_GPIO_COUNT; ++i) {
+        CHECK(qcomTlmmIsReserved(adapter.tlmm(), kPianoReservedGpios[i]) == TRUE);
+        if (qcomTlmmIsReserved(adapter.tlmm(), kPianoReservedGpios[i]) != FALSE) {
+            ++reservedCount;
+        }
+    }
+    CHECK(reservedCount == PIANO_BOARD_RESERVED_GPIO_COUNT);
+    CHECK(qcomTlmmIsReserved(adapter.tlmm(), PIANO_BOARD_PIN_BL_HWEN_GPIO) == FALSE);
+    CHECK(qcomTlmmIsReserved(adapter.tlmm(), PIANO_BOARD_PIN_LCD_ID_GPIO) == FALSE);
+
+    CHECK(adapter.tlmmReadCount() == 0u);
+    CHECK(adapter.tlmmWriteCount() == 0u);
+    CHECK(ops->readGpio100(ops->ctx) == 1);
+    CHECK(adapter.tlmmReadCount() == 1u);
+    CHECK(adapter.lastTlmmReadOffset() == (gpio100Io << 2));
+    CHECK(adapter.tlmmWriteCount() == 0u);
+
+    gHwTlmmWords[gpio100Io] = 0u;             /* strap low -> CSOT */
+    CHECK(ops->readGpio100(ops->ctx) == 0);
+    CHECK(adapter.tlmmReadCount() == 2u);
+    CHECK(adapter.lastTlmmReadOffset() == (gpio100Io << 2));
+    CHECK(adapter.tlmmWriteCount() == 0u);
+
+    /* GPIO 2 (BL_HWEN) registers were never written or read. */
+    CHECK(gHwTlmmWords[gpio2Cfg] == 0xA5A5A5A5u);
+    CHECK(gHwTlmmWords[gpio2Io] == 0x5A5A5A5Au);
+    CHECK(adapter.tlmmReadCount() == 2u); /* exactly the two GPIO 100 reads */
+    CHECK(adapter.tlmmWriteCount() == 0u);
+    CHECK(adapter.outOfRangeWrites() == 0u);
+
+    /* Too-small TLMM window: the adapter binds, but the panel strap is unknown. */
+    {
+        HwAdapterConfig small = config;
+        small.tlmmSize = 0x1000u;
+        CHECK(adapter.bind(small) == TRUE);
+        CHECK(adapter.tlmmReady() == FALSE);
+        CHECK(adapter.busOps()->readGpio100(adapter.busOps()->ctx) == -1);
+        CHECK(adapter.tlmmWriteCount() == 0u);
+        CHECK(gHwTlmmWords[gpio2Cfg] == 0xA5A5A5A5u);
+    }
+}
+
+static void testHwAdapterGeniPath(void)
+{
+    using namespace pianobacklight;
+    HwAdapter adapter;
+    HwAdapterIo io = {};
+    const BacklightBusOps *ops;
+    UINT8 value = 0u;
+    UINT32 delayCalls = 0u;
+
+    fakeKtzInit(&gHwChip0, 0x08u, 0x7Fu, 400u);
+    fakeKtzInit(&gHwChip1, 0x08u, 0x5Fu, 400u);
+    fakeGeniInit(&gHwSe0, &gHwChip0, PIANO_BOARD_I2C_ADDR_KTZ8866);
+    fakeGeniInit(&gHwSe1, &gHwChip1, PIANO_BOARD_I2C_ADDR_KTZ8866);
+
+    io.primary.ctx = &gHwSe0;
+    io.primary.rd = &fakeGeniRead;
+    io.primary.wr = &fakeGeniWrite;
+    io.secondary.ctx = &gHwSe1;
+    io.secondary.rd = &fakeGeniRead;
+    io.secondary.wr = &fakeGeniWrite;
+    io.delayUs = hwAdapterDelay;
+    io.delayCtx = &delayCalls;
+
+    adapter.reset();
+    CHECK(adapter.bindIo(io) == TRUE);
+    CHECK(adapter.bound() == TRUE);
+    CHECK(adapter.tlmmReady() == FALSE);
+    CHECK(gHwSe0.commands == 0u && gHwSe1.commands == 0u); /* init only programs SE regs */
+    CHECK(gHwSe0.regs[SE_GENI_M_IRQ_EN >> 2] == QCOM_GENI_I2C_M_IRQ_WANTED);
+    CHECK(gHwSe1.regs[SE_GENI_M_IRQ_EN >> 2] == QCOM_GENI_I2C_M_IRQ_WANTED);
+    CHECK(adapter.i2c(0) != 0 && adapter.i2c(0)->address == PIANO_BOARD_I2C_ADDR_KTZ8866);
+
+    ops = adapter.busOps();
+    CHECK(ops->readReg(ops->ctx, 0u, 0x01u, &value) == TRUE);
+    CHECK(value == 0x21u);
+    CHECK(gHwChip0.reads == 1u);
+    CHECK(gHwSe0.commands > 0u && gHwSe0.addressErrors == 0u);
+    CHECK(ops->readReg(ops->ctx, 1u, 0x09u, &value) == TRUE);
+    CHECK(value == 0x8Fu);
+    CHECK(gHwChip1.reads == 1u);
+    CHECK(ops->readReg(ops->ctx, 2u, 0x01u, &value) == FALSE);
+    CHECK(ops->readReg(ops->ctx, 0u, 0x01u, 0) == FALSE);
+    CHECK(ops->readReg(0, 0u, 0x01u, &value) == FALSE);
+    CHECK(ops->writeReg(0, 0u, 0x04u, 0x01u) == FALSE);
+    {
+        const UINT32 commands0Before = gHwSe0.commands;
+        const UINT32 commands1Before = gHwSe1.commands;
+
+        /* Defense in depth: the adapter refuses every register outside {0x04, 0x05, 0x08}
+         * before issuing a GENI transaction (LCD bias 0x09..0x0E, config, FLAG, ...). */
+        CHECK(ops->writeReg(ops->ctx, 0u, 0x09u, 0xFFu) == FALSE);
+        CHECK(ops->writeReg(ops->ctx, 0u, 0x0Eu, 0xFFu) == FALSE);
+        CHECK(ops->writeReg(ops->ctx, 1u, 0x02u, 0x00u) == FALSE);
+        CHECK(ops->writeReg(ops->ctx, 1u, 0x0Fu, 0x00u) == FALSE);
+        CHECK(gHwSe0.commands == commands0Before);
+        CHECK(gHwSe1.commands == commands1Before);
+        CHECK(gHwChip0.reg[0x09] == 0x8Fu && gHwChip1.reg[0x09] == 0x8Fu);
+        CHECK(gHwChip0.forbiddenWrites == 0u && gHwChip1.forbiddenWrites == 0u);
+        CHECK(gHwChip0.biasWrites == 0u && gHwChip1.biasWrites == 0u);
+    }
+
+    CHECK(ops->writeReg(ops->ctx, 0u, 0x04u, 0x07u) == TRUE);
+    CHECK(ops->writeReg(ops->ctx, 0u, 0x05u, 0xFFu) == TRUE);
+    CHECK(ops->writeReg(ops->ctx, 1u, 0x04u, 0x07u) == TRUE);
+    CHECK(ops->writeReg(ops->ctx, 1u, 0x05u, 0xFFu) == TRUE);
+    CHECK(gHwChip0.reg[0x04] == 0x07u && gHwChip0.reg[0x05] == 0xFFu);
+    CHECK(gHwChip1.reg[0x04] == 0x07u && gHwChip1.reg[0x05] == 0xFFu);
+    CHECK(gHwChip0.writes == 2u && gHwChip1.writes == 2u);
+    CHECK(gHwChip0.forbiddenWrites == 0u && gHwChip1.forbiddenWrites == 0u);
+    CHECK(gHwChip0.biasWrites == 0u && gHwChip1.biasWrites == 0u);
+    CHECK(gHwChip0.msbWithoutLsb == 0u && gHwChip1.msbWithoutLsb == 0u);
+    CHECK(hwLogOnlyAllowed(&gHwChip0) == TRUE && hwLogOnlyAllowed(&gHwChip1) == TRUE);
+    ops->done(ops->ctx);
+
+    /* Full driver integration through the adapter: stage 1 survey is IC-read-only. */
+    fakeKtzInit(&gHwChip0, 0x08u, 0x7Fu, 400u);
+    fakeKtzInit(&gHwChip1, 0x08u, 0x5Fu, 400u);
+    fakeGeniInit(&gHwSe0, &gHwChip0, PIANO_BOARD_I2C_ADDR_KTZ8866);
+    fakeGeniInit(&gHwSe1, &gHwChip1, PIANO_BOARD_I2C_ADDR_KTZ8866);
+    CHECK(adapter.bindIo(io) == TRUE);
+    CHECK(pianoBootArgsStoreInit("piano-backlight=1", "") == TRUE);
+    piano_backlight_reset();
+    piano_backlight_bind_ops(adapter.busOps());
+    CHECK(piano_backlight_init() == TRUE);
+    CHECK(piano_backlight_stage() == PIANO_DRV_STAGE_SURVEY);
+    CHECK(gHwChip0.reads == 18u);
+    CHECK(gHwChip1.reads == 18u);
+    CHECK(gHwChip0.writes == 0u && gHwChip1.writes == 0u);
+    CHECK(gHwChip0.forbiddenWrites == 0u && gHwChip1.forbiddenWrites == 0u);
+    CHECK(gHwChip0.biasWrites == 0u && gHwChip1.biasWrites == 0u);
+    CHECK(gHwChip0.reg[0x0Fu] == 0x01u && gHwChip1.reg[0x0Fu] == 0x01u);
+    CHECK(gHwSe0.addressErrors == 0u && gHwSe1.addressErrors == 0u);
+    CHECK(piano_backlight_get_code() == 400u);
+    CHECK(piano_backlight_is_lit() == TRUE);
+    CHECK(piano_backlight_panel_variant() == PIANO_PANEL_UNKNOWN);
+
+    /* Stage 3 with boot=50: brightness code writes reach both ICs through GENI. */
+    fakeKtzInit(&gHwChip0, 0x08u, 0x7Fu, 400u);
+    fakeKtzInit(&gHwChip1, 0x08u, 0x5Fu, 400u);
+    fakeGeniInit(&gHwSe0, &gHwChip0, PIANO_BOARD_I2C_ADDR_KTZ8866);
+    fakeGeniInit(&gHwSe1, &gHwChip1, PIANO_BOARD_I2C_ADDR_KTZ8866);
+    CHECK(adapter.bindIo(io) == TRUE);
+    CHECK(pianoBootArgsStoreInit("piano-backlight=3 piano-backlight-boot=50", "") == TRUE);
+    piano_backlight_reset();
+    piano_backlight_bind_ops(adapter.busOps());
+    CHECK(piano_backlight_init() == TRUE);
+    CHECK(piano_backlight_stage() == PIANO_DRV_STAGE_ACTIVE);
+    CHECK(piano_backlight_get_code() == 1024u);
+    CHECK(gHwChip0.writes == 2u && gHwChip1.writes == 2u);
+    CHECK(gHwChip0.reg[0x04] == 0x00u && gHwChip0.reg[0x05] == 0x80u);
+    CHECK(gHwChip1.reg[0x04] == 0x00u && gHwChip1.reg[0x05] == 0x80u);
+    CHECK(gHwChip0.reg[0x08] == 0x7Fu && gHwChip1.reg[0x08] == 0x5Fu);
+
+    CHECK(piano_backlight_set_power(FALSE) == TRUE);
+    CHECK(piano_backlight_is_lit() == FALSE);
+    CHECK(gHwChip0.reg[0x08] == 0x3Fu && gHwChip1.reg[0x08] == 0x1Fu);
+    CHECK(gHwChip0.writes == 3u && gHwChip1.writes == 3u);
+    CHECK(piano_backlight_set_percent(100u) == TRUE);
+    CHECK(piano_backlight_get_code() == 2047u);
+    CHECK(piano_backlight_is_lit() == TRUE);
+    CHECK(gHwChip0.reg[0x08] == 0x7Fu && gHwChip1.reg[0x08] == 0x5Fu);
+    CHECK(gHwChip0.writes == 6u && gHwChip1.writes == 6u);
+    CHECK(gHwChip0.forbiddenWrites == 0u && gHwChip1.forbiddenWrites == 0u);
+    CHECK(gHwChip0.biasWrites == 0u && gHwChip1.biasWrites == 0u);
+    CHECK(gHwChip0.msbWithoutLsb == 0u && gHwChip1.msbWithoutLsb == 0u);
+    CHECK(hwLogOnlyAllowed(&gHwChip0) == TRUE && hwLogOnlyAllowed(&gHwChip1) == TRUE);
+    CHECK(gHwChip0.writeLogCount == gHwChip0.writes);
+    CHECK(gHwChip1.writeLogCount == gHwChip1.writes);
+    CHECK(gHwChip0.reg[0x09] == 0x8Fu && gHwChip1.reg[0x09] == 0x8Fu);
+
+    piano_backlight_reset();
+    piano_backlight_bind_ops(0);
+    adapter.reset();
+    CHECK(adapter.bound() == FALSE);
+}
+
+
 int main(void)
 {
     testHelpers();
@@ -899,6 +1231,9 @@ int main(void)
     testFullRange();
     testFaultIsolation();
     testControllerDirect();
+    testHwAdapterMmio();
+    testHwAdapterTlmm();
+    testHwAdapterGeniPath();
 
     if (gFailures != 0) {
         fprintf(stderr, "backlight_test: %d of %d checks failed\n", gFailures, gChecks);

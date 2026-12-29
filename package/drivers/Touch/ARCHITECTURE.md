@@ -3,7 +3,9 @@
 L3 driver module (`libTouch.a`) for the Xiaomi Pad 8 Pro (`piano`, SM8750) Novatek
 NT36532E TDDI touch controller.  Pure freestanding C++20 / C11: no heap, no libc/STL in
 production code, no floating point, no static constructors, no MMIO/I2C/SPI/GPIO of its
-own — all bus traffic goes through an injected `TouchPlatformOps`.
+own — all bus traffic goes through an injected `TouchPlatformOps`.  `TouchHwAdapter`
+binds those ops to the real Qcom GENI SPI / TLMM / FirmwareLoader blocks, and
+`xnu/TouchXnu.cpp` is the XNU `IOService` wrapper that maps the device windows.
 
 ## Wiring (authoritative Board truth tables)
 
@@ -28,6 +30,48 @@ protocol over `TouchSpiBus`.
 | `TouchTracker.h` | 8-slot multi-touch tracker: velocity-predicted matching, hysteresis, adaptive EMA, palm rejection, monotonic timestamp guard |
 | `TouchScreenHid.h` | HID 1.11 standard Touch Screen descriptor + 49-byte report builder, identity, UUID check |
 | `TouchDriver.h` / `TouchDriver.cpp` | Public C ABI, stage ladder, static `.bss` state, IRQ-first frame path |
+| `TouchHwAdapter.h` / `TouchHwAdapter.cpp` | `TouchPlatformOps` -> `QcomGeniSpi` (keep-CS FIFO chunking), optional `QcomTlmm` GPIO100/GPIO162, external firmware via `Common/fs/FirmwareLoader.h` |
+| `xnu/TouchXnu.h` / `xnu/TouchXnu.cpp` | XNU `IOService` wrapper (`PianoTouchService`): stage-0 probe decline, device-memory maps, DT firmware paths, HID/panel properties, `handleInterruptFrame()` |
+| `tests/touch_test.cpp` | Host tests: chip model, driver/protocol/matrix/tracker/HID, adapter GENI+TLMM+firmware, XNU wrapper against `scripts/piano/mock_xnu` |
+
+## Hardware adapter (`TouchHwAdapter`)
+
+- `touchHwInit()` binds `QcomGeniSpi` to an already-mapped SE2 window through a
+  `QcomGeniIo` callback pair (`0x00A88000`, CS0, mode 0, 19.2 MHz, 100 MHz QUP source,
+  clkSel 0) and optionally binds `QcomTlmm` to a GPIO control window.  The Board
+  `kPianoReservedGpios` are marked reserved with `qcomTlmmReserve()` before any use.
+- `touchHwSpiXfer()` segments arbitrary full-duplex transfers into `txFifoDepth * 4`
+  byte GENI chunks (16 words when the depth reads zero), calling
+  `qcom_geni_spi_transfer(..., keepCs=TRUE)` on every intermediate chunk and
+  `keepCs=FALSE` on the final chunk so CS stays asserted for one logical NT36532E
+  transaction.
+- GPIO100 is the panel strap (1 = BOE, 0 = CSOT; unknown defaults to CSOT, matching the
+  driver's auto-flip default).  GPIO162 helpers read `INTR_STATUS` and write-1-clear it.
+- Firmware is never embedded: `touchHwLoadFirmware()` picks
+  `PIANO_TOUCH_FW_BOE_PATH` / `PIANO_TOUCH_FW_CSOT_PATH` (`firmware/piano/nt36532_boe.bin`
+  / `firmware/piano/nt36532_csot.bin`), streams through a `PianoFirmwareReader` into the
+  caller's buffer (max 1 MiB) and optionally verifies SHA-256 with
+  `pianoFirmwareVerifySha256()`.  No heap allocation happens in the adapter.
+
+## XNU wrapper (`xnu/TouchXnu.cpp`)
+
+- `PianoTouchService : IOService` (`OSDeclareDefaultStructors` /
+  `OSDefineMetaClassAndStructors`).  `probe()` returns `nullptr` immediately when
+  `pianoFeatureGetStage(PIANO_SW_TOUCH) == PIANO_DRV_STAGE_INERT`; no
+  `mapDeviceMemoryWithIndex()` call happens at stage 0.
+- `start()` maps device memory index 0 (SE2, >= 0x4000) and optional index 1 (TLMM;
+  a full 0x0F000000 window is shifted by `0x100000` to the GPIO control block), reads DT
+  properties `firmware-boe` / `firmware-csot` (defaulting to the canonical ESP paths),
+  initializes `TouchHwAdapter`, binds `TouchPlatformOps` (plus injected/loaded firmware
+  at stage >= 2), runs `piano_touch_init()`, publishes `kScreenVendorId`,
+  `kScreenReportBytes`, the HID descriptor and panel-variant properties, then calls
+  `registerService()`.
+- `handleInterruptFrame(thpBlock, blockLen, nowMs)` forwards to
+  `piano_touch_process_frame()` and latches the 49-byte report from
+  `piano_touch_latest_hid_report()`; `latestHidReport()` returns it to the IRQ consumer.
+- `stop()` / `free()` call `piano_touch_reset()` and release both memory maps.  Optional
+  `setRegisterIo()` / `setFirmwareImage()` / `setFirmwareReader()` / `setFirmwareSha256()`
+  seams let host tests drive the wrapper without real MMIO or a FAT volume.
 
 ## TOUCH-001 firmware gate
 
@@ -76,7 +120,7 @@ LE16 X/Y `0..32767`.  Physical extent 2368 x 1581 (0.1 mm).  `screenScale`,
 
 | Stage | Behaviour |
 | --- | --- |
-| 0 INERT | `piano_touch_init()` returns FALSE immediately; zero SPI/GPIO/I2C/MMIO traffic; `process_frame` FALSE |
+| 0 INERT | `piano_touch_init()` returns FALSE immediately; zero SPI/GPIO/I2C/MMIO traffic; `process_frame` FALSE; XNU `probe()` returns `nullptr` with zero device-memory maps |
 | 1 SURVEY | read-only GPIO100 panel variant + Trim-ID identify only; no download, no host commands, no HID |
 | 2 INIT | identify + TOUCH-001 validation + host download + calibration check (`0xA3`) + host commands; no frame processing |
 | 3 ACTIVE | full IRQ-first THP decode -> matrix -> tracker -> 49-byte HID report |
@@ -108,6 +152,13 @@ staging buffers, report, counters) is a single zero-initialised static `.bss` ob
 ## Dependencies
 
 `DEPS := Common Contracts Qcom Board` only.  No other driver/service is included.
-Host tests live in `tests/` (`tests/run-host-tests.sh`) and are compiled only there;
-`build.mk` lists production sources only and defines no `HOST_ONLY_SRCS` /
-`DEBUG_SHELL_SRCS` / `BRINGUP_SRCS`.
+`build.mk` compiles `TouchDriver.cpp` and `TouchHwAdapter.cpp` into `libTouch.a` and
+lists `KERNEL_SRCS := xnu/TouchXnu.cpp` for the XNU build.  No `HOST_ONLY_SRCS` /
+`DEBUG_SHELL_SRCS` / `BRINGUP_SRCS` are defined.
+
+Host tests live in `tests/` (`tests/run-host-tests.sh`) and are compiled only there.
+The script builds both production sources freestanding, runs `archive-gate.sh` on
+`libTouch.a`, and links the ASan/UBSan test binary against `Contracts.c`,
+`QcomGeniSe.c`, `QcomGeniSpi.c`, `QcomTlmm.cpp`, `FatFs.c`, `Sha256.c`, the adapter and
+`xnu/TouchXnu.cpp` compiled with `-DPIANO_KERNEL_BUILD=1` against
+`scripts/piano/mock_xnu`.

@@ -4,7 +4,8 @@ INCS        := . core/Common core/Contracts core/Board soc/Qcom
 IQUOTES     := .
 PROBE_TYPES := cxx,c
 
-SRCS    := TouchDriver.cpp
+SRCS        := TouchDriver.cpp TouchHwAdapter.cpp
+KERNEL_SRCS := xnu/TouchXnu.cpp
 EXPORTS := piano_touch_init \
            piano_touch_reset \
            piano_touch_bind_ops \

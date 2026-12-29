@@ -3,7 +3,7 @@
  * controller (Ktz8866.h).
  *
  * Stage ladder and parameters come from Contracts (BootArgsContract.h /
- * PianoFeatureSwitches.def):
+ * FeatureSwitches.def):
  *   piano-backlight        stage 0..3 (default 0 = INERT)
  *   piano-backlight-min    floor code 1..2047 (default 32)
  *   piano-backlight-boot   initial percentage 0..100 (default 0 = preserve found level)

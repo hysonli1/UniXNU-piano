@@ -4,7 +4,7 @@
  * C11-clean, types.h widths only, zero libc/STL. The bus (QUPv3 GENI I2C + TLMM GPIO100)
  * is injected through BacklightBusOps; there are no weak_import declarations.
  *
- * Stage semantics (PianoFeatureSwitches.def):
+ * Stage semantics (FeatureSwitches.def):
  *   0 INERT  : init does nothing at all (zero I2C reads/writes, zero GPIO reads);
  *   1 SURVEY : read-only survey of both ICs (+ GPIO100 panel strap), zero writes;
  *   2 INIT   : survey + dual-IC takeover check, caches found code/lit, zero writes;
@@ -19,6 +19,21 @@
 #include "types.h"
 #include "BootArgsContract.h"
 #include "CrossDriverContract.h"
+
+/* Runtime XNU service contract (xnu/BacklightXnu.cpp). callPlatformFunction takes
+ * param1 = pointer to a UINT32 value (percent 0..100, 11-bit code, or power 0/1) and
+ * returns kIOReturnSuccess, kIOReturnBadArgument, kIOReturnNotReady (stage != ACTIVE) or
+ * kIOReturnUnsupported (unknown function name). */
+#define PIANO_PFN_BACKLIGHT_SET_PERCENT "piano-backlight-set-percent"
+#define PIANO_PFN_BACKLIGHT_SET_CODE    "piano-backlight-set-code"
+#define PIANO_PFN_BACKLIGHT_SET_POWER   "piano-backlight-set-power"
+
+/* IORegistry property keys published by the XNU service (OSNumber, 32 bits):
+ *   PIANO_PROP_DISPLAY_POWER   1 when both ICs are lit, 0 otherwise;
+ *   PIANO_PROP_BACKLIGHT_CODE  current 11-bit code;
+ *   PIANO_PROP_BACKLIGHT_PANEL PianoPanelVariant value. */
+#define PIANO_PROP_BACKLIGHT_CODE       "piano-backlight-code"
+#define PIANO_PROP_BACKLIGHT_PANEL      "piano-backlight-panel"
 
 #ifdef __cplusplus
 extern "C" {

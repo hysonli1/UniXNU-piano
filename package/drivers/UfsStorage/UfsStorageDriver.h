@@ -61,8 +61,11 @@ typedef struct UfsPlatformOps {
 } UfsPlatformOps;
 
 /* ---------------------------------------------------------------------------------------
- * Exported C ABI (all extern "C", matching PianoBoardInit.cpp's weak hook).
+ * Exported C ABI (all extern "C", matching BoardInit.cpp's weak hook).
  * --------------------------------------------------------------------------------------- */
+/* Unified lifecycle entry: TRUE at stage 0 (INERT, zero MMIO/callbacks); at stages 1..3
+ * runs the stage machine and returns TRUE when the controller probe succeeded. */
+BOOL piano_ufs_storage_init(VOID);
 VOID piano_ufs_storage_start(VOID);
 VOID piano_ufs_storage_reset(VOID);
 VOID piano_ufs_storage_bind_ops(const UfsPlatformOps *ops);

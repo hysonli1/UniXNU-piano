@@ -30,9 +30,9 @@
 #define PIANO_TOUCH_NT36532_PROTOCOL_H
 
 #include "types.h"
-#include "PianoBoardIdentity.h"
-#include "PianoBusMap.h"
-#include "PianoPinMap.h"
+#include "BoardIdentity.h"
+#include "BusMap.h"
+#include "PinMap.h"
 
 namespace piano_touch {
 

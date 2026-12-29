@@ -10,6 +10,9 @@
  *
  * Stage ladder:
  *   0 INERT  : return immediately; zero MMIO, zero platform callbacks.
+ *
+ * piano_ufs_storage_init() is the unified lifecycle entry (TRUE at stage 0 and whenever
+ * the stage >= 1 probe succeeded); piano_ufs_storage_start() is a thin wrapper around it.
  *   1 SURVEY : read-only probe + read-only LUN 0 GPT scan; zero controller writes.
  *   2 INIT   : probe, controller enable, list-base programming, GIC SPI INTID 297
  *              metadata, 31+1 slot pool init.
@@ -80,7 +83,7 @@ PianoStoragePublishMode DecodePublishMode(UINT32 raw)
 } /* namespace piano */
 
 /* ==========================================================================================
- * Exported C ABI (extern "C"; matches PianoBoardInit.cpp's weak hook).
+ * Exported C ABI (extern "C"; matches BoardInit.cpp's weak hook).
  * ========================================================================================== */
 extern "C" {
 
@@ -103,7 +106,7 @@ VOID piano_ufs_storage_reset(VOID)
     piano::ufs::ResetRuntime(s);
 }
 
-VOID piano_ufs_storage_start(VOID)
+BOOL piano_ufs_storage_init(VOID)
 {
     using namespace piano::ufs;
 
@@ -120,7 +123,7 @@ VOID piano_ufs_storage_start(VOID)
         s->gptOk = FALSE;
         s->windowOk = FALSE;
         ufsWriteGuardSetGates(&s->guard, PIANO_DRV_STAGE_INERT, FALSE);
-        return;
+        return (BOOL)1;
     }
 
     /* Fresh runtime state for this start; the ops binding survives. */
@@ -139,7 +142,9 @@ VOID piano_ufs_storage_start(VOID)
 
     /* Stage >= 1: read-only controller probe. */
     ++s->stats.probeAttempts;
-    if (qcomRegIoValid(&ops->hcIo) != (BOOL)0 && qcomUfsProbe(&ops->hcIo, &info) == QCOM_OK) {
+    if (qcomRegIoValid(&ops->hcIo) != (BOOL)0 &&
+        qcomUfsProbe(&ops->hcIo, &info) == QCOM_OK &&
+        info.ver != 0u && info.ver != 0xFFFFFFFFu) {
         probeOk = TRUE;
         s->probeOk = TRUE;
     } else {
@@ -231,6 +236,12 @@ VOID piano_ufs_storage_start(VOID)
     /* Guard gates: ACTIVE stage AND piano-ufs-write=1 are both required. */
     ufsWriteGuardSetGates(&s->guard, s->stage,
                           (s->writeEnabled != (BOOL)0) ? (BOOL)1 : (BOOL)0);
+    return s->probeOk;
+}
+
+VOID piano_ufs_storage_start(VOID)
+{
+    (VOID)piano_ufs_storage_init();
 }
 
 PianoDriverStage piano_ufs_storage_stage(VOID)

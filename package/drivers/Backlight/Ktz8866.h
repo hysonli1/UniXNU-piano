@@ -4,7 +4,7 @@
  * Two Kinetic KTZ8866 ICs at 7-bit address 0x11, driven with the same brightness:
  *   primary   IC #0 on qupv3_hub_i2c3 @ 0x0098C000 (PIANO_BOARD_BUS_HUB_I2C3_BASE)
  *   secondary IC #1 on qupv3_se8_i2c  @ 0x00880000 (PIANO_BOARD_BUS_SE8_I2C_BASE)
- * Board wiring is read straight from Board/PianoBusMap.h + Board/PianoPinMap.h. The
+ * Board wiring is read straight from Board/BusMap.h + Board/PinMap.h. The
  * hardware enable GPIO (PIANO_BOARD_PIN_BL_HWEN_GPIO = 2) is a read-only fact and is
  * never touched here; the panel strap (PIANO_BOARD_PIN_LCD_ID_GPIO = 100) is read-only
  * through the injected ops->readGpio100.
@@ -39,13 +39,13 @@
 
 #include "types.h"
 #include "BacklightDriver.h"
-#include "Board/PianoBusMap.h"
-#include "Board/PianoPinMap.h"
+#include "Board/BusMap.h"
+#include "Board/PinMap.h"
 #include "Contracts/CrossDriverContract.h"
 
 namespace pianobacklight {
 
-/* ---- board wiring (single source of truth: Board/PianoBusMap.h + PianoPinMap.h) ---- */
+/* ---- board wiring (single source of truth: Board/BusMap.h + PinMap.h) ---- */
 constexpr UINT8  kAddress          = PIANO_BOARD_I2C_ADDR_KTZ8866;          /* 0x11 */
 constexpr UINT64 kPrimaryBusBase   = PIANO_BOARD_BUS_HUB_I2C3_BASE;         /* 0x0098C000 */
 constexpr UINT64 kSecondaryBusBase = PIANO_BOARD_BUS_SE8_I2C_BASE;          /* 0x00880000 */

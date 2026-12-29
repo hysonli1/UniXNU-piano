@@ -17,6 +17,8 @@
 #include "CrossDriverContract.h"
 #include "ufs/QcomUfsHc.h"
 #include "QcomSocConfig.h"
+#include "UfsHwAdapter.h"
+#include "arbiter/QcomBusArbiter.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -1217,6 +1219,183 @@ static void testDriverStage3()
     CHECK(platform.read4kCalls == read4kBefore);
 }
 
+/* ---------------------------------------------------------------------------------------
+ * UfsHwAdapter: mapped UFSHCI window MMIO bounds/alignment, SMMU SID/bank allowance and
+ * the 4 KiB device-page DMA span contract (16 KiB CPU pages).
+ * --------------------------------------------------------------------------------------- */
+struct FakeHwWindow {
+    UINT8 bytes[0x3000u];
+};
+static FakeHwWindow gHwWindow;
+
+static void testHwAdapter()
+{
+    UfsHwAdapter adapter;
+    adapter.reset();
+    CHECK(adapter.windowBound == FALSE);
+    CHECK(adapter.dmaBound == FALSE);
+    memset(&gHwWindow, 0, sizeof(gHwWindow));
+
+    UfsPlatformOps ops;
+    memset(&ops, 0xAA, sizeof(ops));
+    CHECK(adapter.fillPlatformOps(&ops) == FALSE); /* unbound window refused */
+
+    /* Window validation: NULL, short, wrong physical base. */
+    CHECK(adapter.bindWindow(0, (UINT32)QCOM_SOC_UFS_MEM_SIZE, QCOM_SOC_UFS_MEM_BASE) == FALSE);
+    CHECK(adapter.bindWindow(gHwWindow.bytes, (UINT32)(QCOM_SOC_UFS_MEM_SIZE - 4u),
+                             QCOM_SOC_UFS_MEM_BASE) == FALSE);
+    CHECK(adapter.bindWindow(gHwWindow.bytes, (UINT32)QCOM_SOC_UFS_MEM_SIZE,
+                             QCOM_SOC_UFS_MEM_BASE + 0x1000u) == FALSE);
+    CHECK(adapter.windowBound == FALSE);
+
+    CHECK(adapter.bindWindow(gHwWindow.bytes, (UINT32)QCOM_SOC_UFS_MEM_SIZE,
+                             QCOM_SOC_UFS_MEM_BASE) == TRUE);
+    CHECK(adapter.windowBound == TRUE);
+    CHECK(adapter.window.physBase == QCOM_SOC_UFS_MEM_BASE);
+    CHECK(adapter.window.mmioBytes == (UINT32)QCOM_SOC_UFS_MEM_SIZE);
+
+    CHECK(adapter.fillPlatformOps(&ops) == TRUE);
+    CHECK(ops.hcIo.rd32 != 0 && ops.hcIo.wr32 != 0);
+    CHECK(ops.hcIo.ctx == (VOID *)&adapter);
+    CHECK(ops.utrBasePa == 0u && ops.utmrBasePa == 0u);
+
+    /* Valid aligned 32-bit accesses. */
+    ops.hcIo.wr32(ops.hcIo.ctx, QCOM_UFS_REG_HCE, 0x12345678u);
+    CHECK(ops.hcIo.rd32(ops.hcIo.ctx, QCOM_UFS_REG_HCE) == 0x12345678u);
+    ops.hcIo.wr32(ops.hcIo.ctx, 0x2FFCu, 0xA5A5A5A5u);
+    CHECK(ops.hcIo.rd32(ops.hcIo.ctx, 0x2FFCu) == 0xA5A5A5A5u);
+
+    /* Misaligned offsets: read returns 0, write is a no-op. */
+    CHECK(ops.hcIo.rd32(ops.hcIo.ctx, QCOM_UFS_REG_HCE + 1u) == 0u);
+    CHECK(ops.hcIo.rd32(ops.hcIo.ctx, QCOM_UFS_REG_HCE + 2u) == 0u);
+    ops.hcIo.wr32(ops.hcIo.ctx, QCOM_UFS_REG_HCE + 1u, 0xFFFFFFFFu);
+    ops.hcIo.wr32(ops.hcIo.ctx, QCOM_UFS_REG_HCE + 2u, 0u);
+    ops.hcIo.wr32(ops.hcIo.ctx, QCOM_UFS_REG_HCE + 3u, 0u);
+    CHECK(ops.hcIo.rd32(ops.hcIo.ctx, QCOM_UFS_REG_HCE) == 0x12345678u);
+
+    /* Out-of-bounds offsets: read returns 0, write is a no-op. */
+    CHECK(ops.hcIo.rd32(ops.hcIo.ctx, (UINT32)QCOM_SOC_UFS_MEM_SIZE) == 0u);
+    CHECK(ops.hcIo.rd32(ops.hcIo.ctx, (UINT32)QCOM_SOC_UFS_MEM_SIZE - 2u) == 0u);
+    CHECK(ops.hcIo.rd32(ops.hcIo.ctx, 0xFFFFFFFFu) == 0u);
+    ops.hcIo.wr32(ops.hcIo.ctx, (UINT32)QCOM_SOC_UFS_MEM_SIZE, 0xDEADBEEFu);
+    ops.hcIo.wr32(ops.hcIo.ctx, 0xFFFFFFFFu, 0xDEADBEEFu);
+    CHECK(ops.hcIo.rd32(ops.hcIo.ctx, 0x2FFCu) == 0xA5A5A5A5u);
+
+    /* Reset unbinds: stale callbacks become safe no-ops. */
+    const UINT32 hceBefore = ops.hcIo.rd32(ops.hcIo.ctx, QCOM_UFS_REG_HCE);
+    adapter.reset();
+    CHECK(adapter.windowBound == FALSE);
+    CHECK(ops.hcIo.rd32(ops.hcIo.ctx, QCOM_UFS_REG_HCE) == 0u);
+    ops.hcIo.wr32(ops.hcIo.ctx, QCOM_UFS_REG_HCE, 0xFFFFFFFFu);
+    UINT32 hceRaw = 0u;
+    memcpy(&hceRaw, gHwWindow.bytes + QCOM_UFS_REG_HCE, sizeof(hceRaw));
+    CHECK(hceRaw == hceBefore);
+
+    /* SMMU SID 0x60 is allowed on banks 0/1 only; every other SID/bank is refused. */
+    CHECK(qcomArbiterUfsBankAllowed(QCOM_ARBITER_PIANO_UFS_SID,
+                                    QCOM_ARBITER_PIANO_UFS_BANK_0) == TRUE);
+    CHECK(qcomArbiterUfsBankAllowed(QCOM_ARBITER_PIANO_UFS_SID,
+                                    QCOM_ARBITER_PIANO_UFS_BANK_1) == TRUE);
+    CHECK(qcomArbiterUfsBankAllowed(QCOM_ARBITER_PIANO_UFS_SID, 2u) == FALSE);
+    CHECK(qcomArbiterUfsBankAllowed(0x61u, QCOM_ARBITER_PIANO_UFS_BANK_0) == FALSE);
+    CHECK(ufsHwSidBankAllowed(QCOM_ARBITER_PIANO_UFS_SID, 0u) == TRUE);
+    CHECK(ufsHwSidBankAllowed(QCOM_ARBITER_PIANO_UFS_SID, 1u) == TRUE);
+    CHECK(ufsHwSidBankAllowed(QCOM_ARBITER_PIANO_UFS_SID, 2u) == FALSE);
+    CHECK(ufsHwSidBankAllowed(0x5Fu, 0u) == FALSE);
+    CHECK(ufsHwSidBankAllowed(QCOM_ARBITER_PIANO_UFS_SID, 0xFFFFFFFFu) == FALSE);
+
+    /* 4 KiB device-page DMA spans: valid even when not 16 KiB CPU-page aligned. */
+    UfsHwDmaSpan utr;
+    utr.physBase = 0x80004000ULL;
+    utr.iovaBase = 0x80004000ULL;
+    utr.bytes = 0x4000ULL;
+    UfsHwDmaSpan utmr;
+    utmr.physBase = 0x8000C000ULL;
+    utmr.iovaBase = 0x8000C000ULL;
+    utmr.bytes = 0x2000ULL;
+    CHECK(ufsHwDmaSpanAllowed(&utr) == TRUE);
+    CHECK(ufsHwDmaSpanAllowed(&utmr) == TRUE);
+    CHECK(ufsHwDmaSpanAllowed(0) == FALSE);
+
+    UfsHwDmaSpan bad = utr;
+    bad.physBase = 0x80004100ULL;
+    CHECK(ufsHwDmaSpanAllowed(&bad) == FALSE);
+    bad = utr;
+    bad.iovaBase = 0x80004080ULL;
+    CHECK(ufsHwDmaSpanAllowed(&bad) == FALSE);
+    bad = utr;
+    bad.bytes = 0x1000ULL + 16u;
+    CHECK(ufsHwDmaSpanAllowed(&bad) == FALSE);
+    bad = utr;
+    bad.bytes = 0u;
+    CHECK(ufsHwDmaSpanAllowed(&bad) == FALSE);
+
+    /* Both UTRL/UTMRL spans must pass; the physical bases feed UfsPlatformOps. */
+    UfsHwAdapter dmaAdapter;
+    dmaAdapter.reset();
+    CHECK(dmaAdapter.bindDma(&utr, &utmr) == TRUE);
+    CHECK(dmaAdapter.dmaBound == TRUE);
+    CHECK(dmaAdapter.bindWindow(gHwWindow.bytes, (UINT32)QCOM_SOC_UFS_MEM_SIZE,
+                                QCOM_SOC_UFS_MEM_BASE) == TRUE);
+    UfsPlatformOps dops;
+    memset(&dops, 0xAA, sizeof(dops));
+    CHECK(dmaAdapter.fillPlatformOps(&dops) == TRUE);
+    CHECK(dops.utrBasePa == utr.physBase);
+    CHECK(dops.utmrBasePa == utmr.physBase);
+
+    UfsHwDmaSpan badUtmr = utmr;
+    badUtmr.physBase = 0x8000C100ULL;
+    CHECK(dmaAdapter.bindDma(&utr, &badUtmr) == FALSE);
+    CHECK(dmaAdapter.dmaBound == FALSE);
+    CHECK(dmaAdapter.utr.physBase == 0u && dmaAdapter.utmr.physBase == 0u);
+    CHECK(dmaAdapter.fillPlatformOps(&dops) == TRUE);
+    CHECK(dops.utrBasePa == 0u && dops.utmrBasePa == 0u);
+}
+
+
+/* Unified lifecycle ABI: piano_ufs_storage_init() return semantics. */
+static void testInitAbi()
+{
+    FakePlatform platform;
+    UfsPlatformOps ops;
+
+    /* Stage 0: TRUE with zero MMIO / platform callbacks. */
+    platformInit(&platform, kParts, 6u);
+    platformOpsInit(&platform, &ops, TRUE, TRUE, TRUE);
+    setArgs("");
+    piano_ufs_storage_reset();
+    piano_ufs_storage_bind_ops(&ops);
+    CHECK(piano_ufs_storage_init() == TRUE);
+    CHECK(piano_ufs_storage_stage() == PIANO_DRV_STAGE_INERT);
+    CHECK(platform.regs.reads == 0u && platform.regs.writes == 0u);
+    CHECK(platform.read4kCalls == 0u && platform.setListBaseCalls == 0u &&
+          platform.enableIrqCalls == 0u);
+
+    /* Stage 1 with a valid register window: TRUE when probeOk. */
+    setArgs("piano-ufs=1");
+    piano_ufs_storage_bind_ops(&ops);
+    CHECK(piano_ufs_storage_init() == TRUE);
+    CHECK(piano_ufs_storage_stage() == PIANO_DRV_STAGE_SURVEY);
+    CHECK(ufsStorageStateForTest()->probeOk == TRUE);
+    CHECK(platform.regs.reads > 0u && platform.regs.writes == 0u);
+
+    /* Stage 1 without bound ops: probe fails, init returns FALSE. */
+    piano_ufs_storage_bind_ops(0);
+    CHECK(piano_ufs_storage_init() == FALSE);
+    CHECK(piano_ufs_storage_stage() == PIANO_DRV_STAGE_SURVEY);
+    CHECK(ufsStorageStateForTest()->probeOk == FALSE);
+
+    /* Stage 3 with a valid window: TRUE (probeOk) and the write guard is armed. */
+    platformInit(&platform, kParts, 6u);
+    platformOpsInit(&platform, &ops, TRUE, TRUE, TRUE);
+    setArgs("piano-ufs=3 piano-ufs-write=1");
+    piano_ufs_storage_bind_ops(&ops);
+    CHECK(piano_ufs_storage_init() == TRUE);
+    CHECK(piano_ufs_storage_stage() == PIANO_DRV_STAGE_ACTIVE);
+    CHECK(ufsStorageStateForTest()->probeOk == TRUE);
+    CHECK(piano_ufs_storage_check_write(0u, 300u, 1u) == TRUE);
+}
+
 int main()
 {
     testGeometryAndPolicy();
@@ -1225,6 +1404,8 @@ int main()
     testStorage002Multi();
     testGptParser();
     testWriteGuard();
+    testHwAdapter();
+    testInitAbi();
     testDriverStage0();
     testDriverStage1();
     testDriverStage2();
