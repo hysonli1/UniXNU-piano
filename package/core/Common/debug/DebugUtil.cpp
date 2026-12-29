@@ -9,15 +9,14 @@
  */
 #include "types.h"
 #include "debug/DebugUtil.h"
-#include "PianoCoreBootArgs.h"
 
 #if defined(DEBUGUTIL_HOSTED)
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #else
-extern "C" int vsnprintf(char *str, size_t size, const char *fmt, va_list ap);
-extern "C" int snprintf(char *str, size_t size, const char *fmt, ...);
+extern "C" int vsnprintf(char *str, UINTN size, const char *fmt, va_list ap);
+extern "C" int snprintf(char *str, UINTN size, const char *fmt, ...);
 #endif
 
 /* Weak platform seams; only referenced on a kernel build (the host uses callbacks). */

@@ -12,9 +12,11 @@
 #include "PowerTelemetryContract.h"
 #include "debug/DebugUtil.h"
 
+#include <atomic>
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <thread>
 
 extern "C" UINT32 piano_contracts_abi_version(VOID);
 
@@ -87,7 +89,7 @@ struct ExpectedStageSwitch {
 static const ExpectedStageSwitch kExpectedStageSwitches[] = {
 #define PIANO_STAGE_SWITCH(enum_id, bootarg_key, module_name, default_stage) \
     { enum_id, bootarg_key, module_name, default_stage },
-#include "PianoFeatureSwitches.def"
+#include "FeatureSwitches.def"
 #undef PIANO_STAGE_SWITCH
 };
 
@@ -102,7 +104,7 @@ struct ExpectedParamSwitch {
 static const ExpectedParamSwitch kExpectedParamSwitches[] = {
 #define PIANO_PARAM_SWITCH(enum_id, bootarg_key, default_u32, min_u32, max_u32) \
     { enum_id, bootarg_key, default_u32, min_u32, max_u32 },
-#include "PianoFeatureSwitches.def"
+#include "FeatureSwitches.def"
 #undef PIANO_PARAM_SWITCH
 };
 
@@ -257,8 +259,8 @@ static void TestPlanASwitchFoundation(void)
             adt += tok;
         }
         const std::string merged = legacy + " " + adt;
-        const size_t touchPos = merged.find("piano-log-touch-i=");
-        const size_t ufsPos = merged.find("piano-log-ufs-d=");
+        const UINTN touchPos = merged.find("piano-log-touch-i=");
+        const UINTN ufsPos = merged.find("piano-log-ufs-d=");
 
         CHECK(merged.size() > 1200u);
         CHECK(touchPos != std::string::npos && touchPos > 1024u);
@@ -457,6 +459,337 @@ static void TestPowerTelemetry(void)
     CHECK(pianoPowerSnapshotConsistent(5u, 5u, (BOOL)1, 90u, 250u, 100u, 500u) == 0);
 }
 
+/* ==========================================================================================
+ * Lightweight fixed-struct SeqLock telemetry slot (replaces the retired L0 HwMonitor)
+ * ========================================================================================== */
+struct TelemetryRace {
+    std::atomic<BOOL>   stop;
+    std::atomic<BOOL>   started;         /* reader completed at least one read */
+    std::atomic<BOOL>   writerActive;    /* main is inside the publish loop */
+    std::atomic<UINT32> torn;
+    std::atomic<UINT32> reads;
+    std::atomic<UINT32> readsDuringWrites;
+    std::atomic<UINT32> failedReads;
+};
+
+static VOID TelemetryReaderThread(TelemetryRace *race)
+{
+    for (;;) {
+        PianoTelemetrySnapshot snap;
+        if (pianoTelemetryReadSnapshot(&snap) == FALSE) {
+            race->failedReads.fetch_add(1u, std::memory_order_relaxed);
+        } else {
+            race->reads.fetch_add(1u, std::memory_order_relaxed);
+            race->started.store(TRUE, std::memory_order_release);
+            if (race->writerActive.load(std::memory_order_acquire) != FALSE) {
+                race->readsDuringWrites.fetch_add(1u, std::memory_order_relaxed);
+            }
+            /* The writer publishes eacc/pacc as an equal pair; an accepted snapshot must
+             * never contain a torn pair or an odd (write-in-progress) sequence. */
+            if ((snap.seq & 1u) != 0u ||
+                snap.hasEaccTemp == FALSE || snap.hasPaccTemp == FALSE ||
+                snap.tempEaccMc != snap.tempPaccMc) {
+                race->torn.fetch_add(1u, std::memory_order_relaxed);
+            }
+        }
+        /* Never exit before at least one read, even if stop races with thread startup. */
+        if (race->stop.load(std::memory_order_acquire) != FALSE &&
+            race->reads.load(std::memory_order_relaxed) > 0u) {
+            break;
+        }
+    }
+}
+
+static void TestTelemetrySlot(void)
+{
+    PianoTelemetrySnapshot snap;
+    PianoPowerSample ps;
+    CHAR8 buf[1024];
+    BOOL ovf = FALSE;
+
+    /* Layout budget: the whole slot plus the 1-byte TAS lock stays under 192 bytes .bss. */
+    CHECK(sizeof(PianoTelemetrySnapshot) + sizeof(UINT8) <= 192u);
+    CHECK(PIANO_TELEMETRY_ID_MAX == 16u);
+
+    /* Reset: everything unknown, sequence even. */
+    pianoTelemetryReset();
+    CHECK(pianoTelemetryReadSnapshot(&snap) != FALSE);
+    CHECK((snap.seq & 1u) == 0u);
+    CHECK(snap.identityValid == FALSE);
+    CHECK(snap.board[0] == '\0' && snap.soc[0] == '\0');
+    CHECK(snap.cpuCount == 0u);
+    CHECK(snap.hasEaccTemp == FALSE && snap.hasPaccTemp == FALSE &&
+          snap.hasGpuTemp == FALSE && snap.hasBattTemp == FALSE);
+    CHECK(snap.tempEaccMc == 0 && snap.tempPaccMc == 0 &&
+          snap.tempGpuMc == 0 && snap.tempBattMc == 0);
+    CHECK(snap.hasGpuFreq == FALSE && snap.freqGpuKhz == 0u);
+    CHECK(snap.darkIdleMask == 0u);
+    CHECK(snap.power.sourceKnown == FALSE && snap.power.online == FALSE &&
+          snap.power.pack0Valid == FALSE && snap.power.pack1Valid == FALSE &&
+          snap.power.inputMeasured == FALSE);
+    CHECK(snap.power.pack0Mv == 0 && snap.power.pack0Ma == 0 &&
+          snap.power.inputMv == 0u && snap.power.inputMa == 0u &&
+          snap.power.contractMv == 0u && snap.power.contractMa == 0u);
+    CHECK(snap.updatedContinuousUs == 0u);
+    CHECK(pianoTelemetryReadSnapshot(nullptr) == FALSE);
+
+    /* Identity: bounded copy, truncation, NUL termination, fail-closed validity. */
+    pianoTelemetryInitIdentity("piano", "SM8750", 8u);
+    CHECK(pianoTelemetryReadSnapshot(&snap) != FALSE);
+    CHECK(snap.identityValid != FALSE);
+    CHECK(std::strcmp(snap.board, "piano") == 0);
+    CHECK(std::strcmp(snap.soc, "SM8750") == 0);
+    CHECK(snap.cpuCount == 8u);
+    pianoTelemetryInitIdentity("0123456789abcdefghij", "SOC-0123456789abcdef", 12u);
+    CHECK(pianoTelemetryReadSnapshot(&snap) != FALSE);
+    CHECK(std::strlen(snap.board) == PIANO_TELEMETRY_ID_MAX - 1u);
+    CHECK(std::strlen(snap.soc) == PIANO_TELEMETRY_ID_MAX - 1u);
+    CHECK(std::strcmp(snap.board, "0123456789abcde") == 0);
+    CHECK(std::strcmp(snap.soc, "SOC-0123456789a") == 0);
+    CHECK(snap.cpuCount == 12u);
+    pianoTelemetryInitIdentity(nullptr, "SM8750", 8u);
+    CHECK(pianoTelemetryReadSnapshot(&snap) != FALSE);
+    CHECK(snap.identityValid == FALSE && snap.board[0] == '\0');
+    pianoTelemetryInitIdentity("piano", "", 8u);
+    CHECK(pianoTelemetryReadSnapshot(&snap) != FALSE);
+    CHECK(snap.identityValid == FALSE && snap.soc[0] == '\0');
+    pianoTelemetryInitIdentity("piano", "SM8750", 8u);
+    CHECK(pianoTelemetryReadSnapshot(&snap) != FALSE);
+    CHECK(snap.identityValid != FALSE);
+
+    /* Every writer bumps the sequence by exactly 2 (odd publish, then even stable). */
+    {
+        UINT32 seqBefore = snap.seq;
+        pianoTelemetryPublishThermal(41000, TRUE, 44500, TRUE, 39000, TRUE, 31200, TRUE, 12345u);
+        CHECK(pianoTelemetryReadSnapshot(&snap) != FALSE);
+        CHECK(snap.seq == seqBefore + 2u);
+        CHECK((snap.seq & 1u) == 0u);
+        CHECK(snap.hasEaccTemp && snap.tempEaccMc == 41000);
+        CHECK(snap.hasPaccTemp && snap.tempPaccMc == 44500);
+        CHECK(snap.hasGpuTemp && snap.tempGpuMc == 39000);
+        CHECK(snap.hasBattTemp && snap.tempBattMc == 31200);
+        CHECK(snap.updatedContinuousUs == 12345u);
+
+        /* Invalid channels clear both the has flag and the stale value. */
+        seqBefore = snap.seq;
+        pianoTelemetryPublishThermal(999, FALSE, 44500, TRUE, 999, FALSE, 999, FALSE, 22222u);
+        CHECK(pianoTelemetryReadSnapshot(&snap) != FALSE);
+        CHECK(snap.seq == seqBefore + 2u);
+        CHECK(snap.hasEaccTemp == FALSE && snap.tempEaccMc == 0);
+        CHECK(snap.hasPaccTemp != FALSE && snap.tempPaccMc == 44500);
+        CHECK(snap.hasGpuTemp == FALSE && snap.tempGpuMc == 0);
+        CHECK(snap.hasBattTemp == FALSE && snap.tempBattMc == 0);
+        CHECK(snap.updatedContinuousUs == 22222u);
+
+        /* GPU frequency: valid publish then explicit invalidation clears the value. */
+        pianoTelemetryPublishGpuFreq(600000u, TRUE, 33333u);
+        CHECK(pianoTelemetryReadSnapshot(&snap) != FALSE);
+        CHECK(snap.hasGpuFreq && snap.freqGpuKhz == 600000u);
+        CHECK(snap.updatedContinuousUs == 33333u);
+        pianoTelemetryPublishGpuFreq(600000u, FALSE, 44444u);
+        CHECK(pianoTelemetryReadSnapshot(&snap) != FALSE);
+        CHECK(snap.hasGpuFreq == FALSE && snap.freqGpuKhz == 0u);
+        CHECK(snap.updatedContinuousUs == 44444u);
+
+        pianoTelemetryPublishDarkIdle(0x5u, 55555u);
+        CHECK(pianoTelemetryReadSnapshot(&snap) != FALSE);
+        CHECK(snap.darkIdleMask == 0x5u && snap.updatedContinuousUs == 55555u);
+    }
+
+    /* Power sample publish and NULL clear. */
+    ps = {};
+    ps.sourceKnown = TRUE;
+    ps.online = TRUE;
+    ps.pack0Valid = TRUE; ps.pack0Mv = 4000; ps.pack0Ma = 1000;
+    ps.pack1Valid = TRUE; ps.pack1Mv = 4000; ps.pack1Ma = 1000;
+    ps.inputMeasured = TRUE; ps.inputMv = 9000u; ps.inputMa = 2000u;
+    ps.contractMv = 9000u; ps.contractMa = 3000u;
+    pianoTelemetryPublishPower(&ps, 66666u);
+    CHECK(pianoTelemetryReadSnapshot(&snap) != FALSE);
+    CHECK(snap.power.sourceKnown && snap.power.online);
+    CHECK(snap.power.pack0Valid && snap.power.pack0Mv == 4000 && snap.power.pack0Ma == 1000);
+    CHECK(snap.power.pack1Valid && snap.power.pack1Mv == 4000 && snap.power.pack1Ma == 1000);
+    CHECK(snap.power.inputMeasured && snap.power.inputMv == 9000u && snap.power.inputMa == 2000u);
+    CHECK(snap.power.contractMv == 9000u && snap.power.contractMa == 3000u);
+    CHECK(snap.updatedContinuousUs == 66666u);
+    pianoTelemetryPublishPower(nullptr, 77777u);
+    CHECK(pianoTelemetryReadSnapshot(&snap) != FALSE);
+    CHECK(snap.power.sourceKnown == FALSE && snap.power.online == FALSE);
+    CHECK(snap.power.pack0Valid == FALSE && snap.power.pack1Valid == FALSE);
+    CHECK(snap.power.pack0Mv == 0 && snap.power.pack0Ma == 0);
+    CHECK(snap.power.inputMeasured == FALSE && snap.power.inputMv == 0u && snap.power.inputMa == 0u);
+    CHECK(snap.power.contractMv == 0u && snap.power.contractMa == 0u);
+    CHECK(snap.updatedContinuousUs == 77777u);
+
+    /* Full snapshot: exact piano-top key=value schema, byte for byte. */
+    pianoTelemetryReset();
+    pianoTelemetryInitIdentity("piano", "SM8750", 8u);
+    pianoTelemetryPublishThermal(41000, TRUE, 44500, TRUE, 39000, TRUE, 31200, TRUE, 12345u);
+    pianoTelemetryPublishGpuFreq(600000u, TRUE, 23456u);
+    pianoTelemetryPublishDarkIdle(0x5u, 34567u);
+    pianoTelemetryPublishPower(&ps, 45678u);
+    static const CHAR8 kFullExpected[] =
+        "board=piano\n"
+        "soc=SM8750\n"
+        "temp.eacc_mc=41000\n"
+        "temp.pacc_mc=44500\n"
+        "temp.gpu_mc=39000\n"
+        "temp.batt_mc=31200\n"
+        "freq.gpu_khz=600000\n"
+        "dark_idle.mask=5\n"
+        "batt.source_known=1\n"
+        "batt.online=1\n"
+        "batt.pack0_mv=4000\n"
+        "batt.pack0_ma=1000\n"
+        "batt.pack1_mv=4000\n"
+        "batt.pack1_ma=1000\n"
+        "power.input_measured=1\n"
+        "power.input_mv=9000\n"
+        "power.input_ma=2000\n"
+        "power.contract_mv=9000\n"
+        "power.contract_ma=3000\n";
+    ovf = TRUE;
+    UINT32 n = pianoTelemetryFormatObserveKv(buf, (UINT32)sizeof(buf), &ovf);
+    CHECK(n == (UINT32)std::strlen(kFullExpected));
+    CHECK(ovf == FALSE);
+    CHECK(std::strcmp(buf, kFullExpected) == 0);
+
+    /* Negative temperatures are emitted as signed decimal. */
+    pianoTelemetryPublishThermal(-5000, TRUE, -1, TRUE, 0, TRUE, 12345, TRUE, 1u);
+    n = pianoTelemetryFormatObserveKv(buf, (UINT32)sizeof(buf), &ovf);
+    CHECK(ovf == FALSE && n > 0u);
+    CHECK(std::strstr(buf, "temp.eacc_mc=-5000\n") != nullptr);
+    CHECK(std::strstr(buf, "temp.pacc_mc=-1\n") != nullptr);
+    CHECK(std::strstr(buf, "temp.gpu_mc=0\n") != nullptr);
+    CHECK(std::strstr(buf, "temp.batt_mc=12345\n") != nullptr);
+
+    /* Truthfulness: unknown channels are omitted, never fabricated as 0. */
+    pianoTelemetryReset();
+    pianoTelemetryInitIdentity("piano", "SM8750", 8u);
+    pianoTelemetryPublishThermal(0, FALSE, 0, FALSE, 0, FALSE, 0, FALSE, 100u);
+    pianoTelemetryPublishGpuFreq(600000u, FALSE, 200u);
+    ps = {};
+    ps.sourceKnown = TRUE;
+    ps.online = FALSE;
+    ps.pack0Valid = TRUE; ps.pack0Mv = 4000; ps.pack0Ma = -1500;
+    ps.pack1Valid = FALSE; ps.pack1Mv = 4100; ps.pack1Ma = -500; /* stale values must not leak */
+    ps.inputMeasured = FALSE; ps.inputMv = 9000u; ps.inputMa = 2000u;
+    ps.contractMv = 0u; ps.contractMa = 0u;
+    pianoTelemetryPublishPower(&ps, 300u);
+    ovf = TRUE;
+    n = pianoTelemetryFormatObserveKv(buf, (UINT32)sizeof(buf), &ovf);
+    static const CHAR8 kOmittedExpected[] =
+        "board=piano\n"
+        "soc=SM8750\n"
+        "dark_idle.mask=0\n"
+        "batt.source_known=1\n"
+        "batt.online=0\n"
+        "batt.pack0_mv=4000\n"
+        "batt.pack0_ma=-1500\n"
+        "power.input_measured=0\n"
+        "power.contract_mv=0\n"
+        "power.contract_ma=0\n";
+    CHECK(ovf == FALSE);
+    CHECK(n == (UINT32)std::strlen(kOmittedExpected));
+    CHECK(std::strcmp(buf, kOmittedExpected) == 0);
+    CHECK(std::strstr(buf, "temp.") == nullptr);
+    CHECK(std::strstr(buf, "freq.gpu_khz") == nullptr);
+    CHECK(std::strstr(buf, "batt.pack1_") == nullptr);
+    CHECK(std::strstr(buf, "power.input_mv") == nullptr);
+    CHECK(std::strstr(buf, "power.input_ma") == nullptr);
+
+    /* Unknown snapshot: no identity, no pack/input keys, only truthful zero defaults. */
+    pianoTelemetryReset();
+    n = pianoTelemetryFormatObserveKv(buf, (UINT32)sizeof(buf), &ovf);
+    static const CHAR8 kUnknownExpected[] =
+        "dark_idle.mask=0\n"
+        "batt.source_known=0\n"
+        "batt.online=0\n"
+        "power.input_measured=0\n"
+        "power.contract_mv=0\n"
+        "power.contract_ma=0\n";
+    CHECK(ovf == FALSE);
+    CHECK(n == (UINT32)std::strlen(kUnknownExpected));
+    CHECK(std::strcmp(buf, kUnknownExpected) == 0);
+    CHECK(std::strstr(buf, "board=") == nullptr);
+    CHECK(std::strstr(buf, "soc=") == nullptr);
+
+    /* Exact-capacity boundary and overflow reporting. */
+    pianoTelemetryInitIdentity("piano", "SM8750", 8u);
+    pianoTelemetryPublishThermal(41000, TRUE, 44500, TRUE, 39000, TRUE, 31200, TRUE, 1u);
+    pianoTelemetryPublishGpuFreq(600000u, TRUE, 2u);
+    pianoTelemetryPublishDarkIdle(0x5u, 3u);
+    pianoTelemetryPublishPower(&ps, 4u);
+    n = pianoTelemetryFormatObserveKv(buf, (UINT32)sizeof(buf), nullptr); /* NULL outOverflow ok */
+    const UINT32 need = n + 1u;
+    CHECK(need < (UINT32)sizeof(buf));
+    {
+        CHAR8 exact[1024];
+        ovf = TRUE;
+        CHECK(pianoTelemetryFormatObserveKv(exact, need, &ovf) == n);
+        CHECK(ovf == FALSE);
+        CHECK(std::strcmp(exact, buf) == 0);
+        CHAR8 shortBuf[1024];
+        ovf = FALSE;
+        CHECK(pianoTelemetryFormatObserveKv(shortBuf, need - 1u, &ovf) == n - 1u);
+        CHECK(ovf != FALSE);
+        CHECK(shortBuf[n - 1u] == '\0');
+        CHECK(shortBuf[need - 2u] == '\0');
+    }
+    {
+        CHAR8 tiny[8];
+        ovf = FALSE;
+        UINT32 tn = pianoTelemetryFormatObserveKv(tiny, (UINT32)sizeof(tiny), &ovf);
+        CHECK(ovf != FALSE);
+        CHECK(tn == (UINT32)std::strlen(tiny));
+        CHECK(tn == sizeof(tiny) - 1u);
+        CHECK(tiny[sizeof(tiny) - 1u] == '\0');
+        ovf = FALSE;
+        CHECK(pianoTelemetryFormatObserveKv(buf, 0u, &ovf) == 0u);
+        CHECK(ovf != FALSE);
+        ovf = FALSE;
+        CHECK(pianoTelemetryFormatObserveKv(nullptr, (UINT32)sizeof(buf), &ovf) == 0u);
+        CHECK(ovf != FALSE);
+    }
+
+    /* Concurrent writer/reader stress: accepted snapshots never tear. */
+    {
+        TelemetryRace race;
+        race.stop.store(FALSE, std::memory_order_relaxed);
+        race.started.store(FALSE, std::memory_order_relaxed);
+        race.writerActive.store(FALSE, std::memory_order_relaxed);
+        race.torn.store(0u, std::memory_order_relaxed);
+        race.reads.store(0u, std::memory_order_relaxed);
+        race.readsDuringWrites.store(0u, std::memory_order_relaxed);
+        race.failedReads.store(0u, std::memory_order_relaxed);
+        pianoTelemetryReset();
+        pianoTelemetryPublishThermal(0, TRUE, 0, TRUE, 0, TRUE, 0, TRUE, 0u);
+        std::thread reader(TelemetryReaderThread, &race);
+        /* Deterministic startup handshake: do not start the writer (and never set stop)
+         * until the reader has actually completed its first snapshot read. */
+        while (race.started.load(std::memory_order_acquire) == FALSE) {
+            std::this_thread::yield();
+        }
+        race.writerActive.store(TRUE, std::memory_order_release);
+        for (UINT32 i = 1u; i <= 20000u; ++i) {
+            const INT32 v = (INT32)(i * 37u);
+            pianoTelemetryPublishThermal(v, TRUE, v, TRUE, -v, TRUE, v, TRUE, (UINT64)i);
+        }
+        /* Require at least one accepted read while the writer phase is active, so the
+         * reader is genuinely overlapping the 20,000 writes, not just starting after them. */
+        while (race.readsDuringWrites.load(std::memory_order_relaxed) == 0u) {
+            std::this_thread::yield();
+        }
+        race.writerActive.store(FALSE, std::memory_order_release);
+        race.stop.store(TRUE, std::memory_order_release);
+        reader.join();
+        CHECK(race.torn.load(std::memory_order_relaxed) == 0u);
+        CHECK(race.reads.load(std::memory_order_relaxed) > 0u);
+        CHECK(race.readsDuringWrites.load(std::memory_order_relaxed) > 0u);
+    }
+}
+
+
 int main(void)
 {
     TestDma();
@@ -467,6 +800,7 @@ int main(void)
     TestObserve();
     TestHidAndSmc();
     TestPowerTelemetry();
+    TestTelemetrySlot();
 
     if (gFailures != 0) {
         std::fprintf(stderr, "contracts_test: %d of %d checks failed\n", gFailures, gChecks);

@@ -6,7 +6,7 @@
  * and is always released before calling any handler or emit callback.
  */
 #include "types.h"
-#include "PianoCmdRegistry.h"
+#include "debug/CmdRegistry.h"
 
 namespace {
 

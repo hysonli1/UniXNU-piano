@@ -1,7 +1,7 @@
 /* BootLog.cpp — byte ring buffer and checkpoint records (L0, no I/O, no heap). */
 #include "types.h"
 #include "bootlog/BootLog.h"
-#include "time/PianoTime.h"
+#include "time/ArchTimer.h"
 
 namespace {
 

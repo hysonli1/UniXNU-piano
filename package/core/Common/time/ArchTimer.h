@@ -1,9 +1,9 @@
-/* PianoTime.h — 19.2 MHz architectural counter helpers (L0).
+/* ArchTimer.h — 19.2 MHz architectural counter helpers (L0).
  *
  * On the target the generic timer counter is read directly:
  *   CNTVCT_EL0 (monotonic tick count) and CNTFRQ_EL0 (frequency; SM8750 = 19 200 000 Hz).
  * Both are EL0-readable.  On a host build the counter is a zero-initialised mock
- * (g_pianoTimeHostTicks / g_pianoTimeHostFreq in PianoTime.cpp) so unit tests are fully
+ * (g_pianoTimeHostTicks / g_pianoTimeHostFreq in ArchTimer.cpp) so unit tests are fully
  * deterministic; the default mock tick is 0 at 19.2 MHz and pianoTimeHostAdvance() moves it.
  *
  * All conversions split quotient and remainder before multiplying, so a 19.2 MHz counter does
@@ -12,8 +12,8 @@
  *
  * Zero heap, zero static constructors, C11 and C++20 compatible.
  */
-#ifndef PIANO_TIME_H
-#define PIANO_TIME_H
+#ifndef PIANO_ARCH_TIMER_H
+#define PIANO_ARCH_TIMER_H
 
 #include "types.h"
 
@@ -98,7 +98,7 @@ static inline UINT32 pianoTimeNowMs32(VOID)
 }
 
 #if defined(PIANO_TIME_HOST)
-/* Host mock controls (implemented in PianoTime.cpp).  Default: ticks = 0, 19.2 MHz. */
+/* Host mock controls (implemented in ArchTimer.cpp).  Default: ticks = 0, 19.2 MHz. */
 VOID pianoTimeHostSetTicks(UINT64 ticks);
 VOID pianoTimeHostSetFreq(UINT64 freqHz);
 VOID pianoTimeHostAdvance(UINT64 deltaTicks);
@@ -110,4 +110,4 @@ UINT64 pianoTimeHostGetFreq(VOID);
 } /* extern "C" */
 #endif
 
-#endif /* PIANO_TIME_H */
+#endif /* PIANO_ARCH_TIMER_H */

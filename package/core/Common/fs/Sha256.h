@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: BSD-2-Clause-Patent */
-/* PianoSha256.h — freestanding FIPS 180-4 SHA-256 for firmware verification (L0).
+/* Sha256.h — freestanding FIPS 180-4 SHA-256 for firmware verification (L0).
  * Zero heap allocation, zero static constructors, small stack frame (< 512 B). */
 #ifndef PIANO_SHA256_H
 #define PIANO_SHA256_H

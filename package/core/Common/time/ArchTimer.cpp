@@ -1,10 +1,10 @@
-/* PianoTime.cpp — counter source and host mock storage.
+/* ArchTimer.cpp — counter source and host mock storage.
  *
  * Kernel build: read CNTVCT_EL0 / CNTFRQ_EL0 directly.
  * Host build:   return the zero-initialised mock in .bss (no dynamic initialisation).
  */
 #include "types.h"
-#include "PianoTime.h"
+#include "time/ArchTimer.h"
 
 #if defined(PIANO_TIME_ARCH_COUNTER)
 

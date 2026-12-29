@@ -3,8 +3,8 @@
  *
  * Replaces the hard-coded weak-import dispatch chain in package/drivers/Usb/PianoUsbCdc.cpp with a
  * fixed-capacity Layer 0 registry. Each subsystem registers its own command family
- * (`sensor.`, `audio.`, `cpu.`, `chg.`, `bt.`, `wifi.`, `video.`, `rtc.`, `mon.`, `hud.`,
- * `log.`, `trace.`, etc.) without UsbPiano needing to know about it.
+ * (`sensor.`, `audio.`, `cpu.`, `chg.`, `bt.`, `wifi.`, `video.`, `rtc.`, `mon.`,
+ * `log.`, etc.) without UsbPiano needing to know about it.
  *
  * Prefix matching rules:
  *   - Leading ASCII spaces/tabs in `cmd` are skipped during prefix matching, while the original
@@ -12,7 +12,7 @@
  *   - `prefix` may be:
  *       1) NULL or "" : fallback/wildcard matcher tried in registration order after every
  *          prefix-matched family has declined the command.
- *       2) One or more comma-separated tokens (e.g. "sensor.", "log.,trace.", "log,replay"):
+ *       2) One or more comma-separated tokens (e.g. "sensor.", "log.,mon.", "log,replay"):
  *          - A token ending with '.' matches any trimmed command starting with that token.
  *          - A token not ending with '.' matches an exact token (the command equals the token
  *            or is followed by ASCII whitespace ' ' / '\t' / '\r' / '\n').

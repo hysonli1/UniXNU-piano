@@ -14,7 +14,7 @@ SoC **T6050** (SM8750, chip id `0x6050`), CPU page size 16 KiB.  The profile own
 - the ABI fixture dispatcher and per-profile KC-generated fixture contract
   (`PianoKcAbiFixture`, pinned `OS_ABI_KC_SHA256`, `OS_ABI_CPU_PAGE_SIZE = 16384`,
   `OS_ABI_DEV_PAGE_SIZE = 4096`, fail-closed `pianoOsAbiFixtureReady()`);
-- mandatory macOS 27.3 kernel patch glue (`PianoMacGlue.c`).
+- mandatory macOS 27.3 kernel patch glue (`MacGlue.c`).
 
 ## 2. Directory and compilation units
 
@@ -29,7 +29,7 @@ a silent fallback.  `PROBE_TYPES := cxx,c` runs the shared `types.h` probe first
 | `OsAbiOffsets.h` | Active-profile dispatcher; includes `profiles/macos-27.3-26C5035r/OsAbiOffsets.h` by default. | header-only |
 | `profiles/macos-27.3-26C5035r/OsAbiOffsets.h` | `26C5035r` metadata, pinned `OS_ABI_KC_SHA256`, `PianoKcAbiFixture` contract & `pianoOsAbiFixtureReady()`. | header-only |
 | `profiles/macos-27.3-26C5035r/OsProfileImpl.cpp` | Constant-initialised identity record and its C ABI functions (the only linked profile). | `.o` in `libOsProfile.a` |
-| `PianoMacGlue.c` | Mandatory macOS 27.3 patch symbols (`native_owner_root_accepted`, `native_owner_root_mount_device`, `native_exit_trace`). | `.o` in `libOsProfile.a` |
+| `MacGlue.c` | Mandatory macOS 27.3 patch symbols (`native_owner_root_accepted`, `native_owner_root_mount_device`, `native_exit_trace`). | `.o` in `libOsProfile.a` |
 | `tests/test_os_profile.cpp`, `tests/run-host-tests.sh` | Host identity/PAC/ABI-dispatcher tests. | host-only |
 
 `build.mk` export gate: `piano_os_identity`, `piano_os_identity_matches`,

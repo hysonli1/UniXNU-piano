@@ -16,7 +16,7 @@
  * Two adapters are provided, both zero-allocation and header-only:
  *   PianoFirmwareFatCtx  looks names up in a mounted PianoFatVolume under a directory prefix
  *                       ("image" -> "image/app.mdt"), so a firmware partition reader is one
- *                       line of wiring on top of PianoFatFs.
+ *                       line of wiring on top of FatFs.
  *   PianoFirmwareMemCtx  serves names from a static {name, data, size} table (built-in
  *                       images, and the host tests).
  *
@@ -27,12 +27,12 @@
  * Pure C: no allocation, no I/O of its own, no globals, no logging; every entry point is
  * `static inline`, so including this from a `.c` unit and from the kernel C++ adds no
  * symbol and no static constructor. */
-#ifndef PIANO_FIRMWARE_H
-#define PIANO_FIRMWARE_H
+#ifndef PIANO_FIRMWARE_LOADER_H
+#define PIANO_FIRMWARE_LOADER_H
 
 #include "types.h"
-#include "PianoFatFs.h"
-#include "PianoSha256.h"
+#include "fs/FatFs.h"
+#include "fs/Sha256.h"
 
 /* Status codes: 0 on success, negative otherwise. */
 #define PIANO_FW_OK             0
@@ -51,6 +51,8 @@ typedef enum PianoFirmwareSourceKind {
 
 #define PIANO_FW_MAX_NAME   PIANO_FAT_MAX_NAME
 #define PIANO_FW_MAX_PATH   PIANO_FAT_MAX_PATH
+/* Canonical firmware directory on the macos_esp FAT32 volume. */
+#define PIANO_FW_ESP_DIR    "firmware/piano"
 
 /* Reads up to maxLen bytes of name at offset into out; *outLen receives the byte count
  * actually available there (0..maxLen). */
@@ -485,4 +487,4 @@ static inline BOOL pianoFirmwareUfsMountAndFind(PianoFatVolume *volume, PianoUfs
 }
 #endif /* KERNEL && !PIANO_FW_HOST_TEST */
 
-#endif /* PIANO_FIRMWARE_H */
+#endif /* PIANO_FIRMWARE_LOADER_H */

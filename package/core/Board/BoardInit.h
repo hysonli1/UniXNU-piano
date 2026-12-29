@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: BSD-2-Clause-Patent */
 /* piano Layer 2 slim early-boot initialization manifest.
  *
- * Keeps only the 4 true early-boot / late-bridge slots in Layer 0's PianoInitTable:
+ * Keeps only the 4 true early-boot / late-bridge slots in Layer 0's InitTable:
  *
  *   L0_CORE:
- *     prio 10   "hwmon"           -> piano_board_hwmon_init  (hw_mon_init + identity)
+ *     prio 10   "hwmon"           -> piano_board_hwmon_init  (telemetry reset + identity)
  *   L1_SOC:
  *     prio 10   "apps_smmu_adopt" -> piano_apps_smmu_adopt   optional/weak
  *   L2_STORAGE:
@@ -27,7 +27,7 @@
 #define PIANO_BOARD_INIT_H
 
 #include "types.h"
-#include "init/PianoInitTable.h"
+#include "init/InitTable.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -35,10 +35,10 @@ extern "C" {
 
 #define PIANO_BOARD_INIT_HOOK_COUNT ((UINT32)4u)
 
-/* Idempotently register the 4 early/late piano board hooks into PianoInitTable. */
+/* Idempotently register the 4 early/late piano board hooks into InitTable. */
 VOID piano_board_init_register_all(VOID);
 
-/* Initialize L0 hwmonitor and record piano platform identity (L0_CORE hook). */
+/* Reset the L0 telemetry slot and record piano platform identity (L0_CORE hook). */
 VOID piano_board_hwmon_init(VOID);
 
 /* Register and run L0_CORE..L1_SOC (hwmon slot + Apps SMMU adopt). Idempotent. */

@@ -24,20 +24,20 @@ typedef enum PianoDriverStage {
 
 /* ---------------------------------------------------------------------------------------
  * Plan A feature switches: stage switches and bounded parameter switches.
- * PianoFeatureSwitches.def is the single source of truth for enum ids, boot-arg keys,
+ * FeatureSwitches.def is the single source of truth for enum ids, boot-arg keys,
  * module names and defaults/ranges. All stage switches default to 0
  * (PIANO_DRV_STAGE_INERT); U32 switch/param values are parsed as pure decimal only.
  * --------------------------------------------------------------------------------------- */
 typedef enum PianoFeatureSwitchId {
 #define PIANO_STAGE_SWITCH(enum_id, bootarg_key, module_name, default_stage) enum_id,
-#include "PianoFeatureSwitches.def"
+#include "FeatureSwitches.def"
 #undef PIANO_STAGE_SWITCH
     PIANO_SW_COUNT
 } PianoFeatureSwitchId;
 
 typedef enum PianoFeatureParamId {
 #define PIANO_PARAM_SWITCH(enum_id, bootarg_key, default_u32, min_u32, max_u32) enum_id,
-#include "PianoFeatureSwitches.def"
+#include "FeatureSwitches.def"
 #undef PIANO_PARAM_SWITCH
     PIANO_PARAM_COUNT
 } PianoFeatureParamId;
@@ -242,7 +242,7 @@ static inline PianoDriverStage pianoDriverDefaultStage(const CHAR8 *driverName)
 
 /* ---------------------------------------------------------------------------------------
  * Plan A unified merged 4 KiB boot-args store (legacy ESP args + ADT tail).
- * Implemented in PianoContracts.c. Zero heap: the store is a static .bss buffer.
+ * Implemented in Contracts.c. Zero heap: the store is a static .bss buffer.
  * --------------------------------------------------------------------------------------- */
 
 /* Merge legacyArgs + " " + adtTail into the store. Returns TRUE on success. On failure

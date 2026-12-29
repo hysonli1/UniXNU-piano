@@ -1,16 +1,16 @@
 /* SPDX-License-Identifier: BSD-2-Clause-Patent */
 /* piano Layer 2 slim early-boot initialization manifest implementation.
  *
- * Registers only 4 early/late hooks into Layer 0's PianoInitTable:
- *   L0 hwmon, L1 apps_smmu_adopt, L2 ufs_storage, L5 late_init.
+ * Registers only 4 early/late hooks into Layer 0's InitTable:
+ *   L0 hwmon (telemetry identity), L1 apps_smmu_adopt, L2 ufs_storage, L5 late_init.
  * L3 drivers/<Mod> and L4 services/<Mod> self-register through native IOKit matching (STAGE=kernel)
  * or auto-generated PianoLateInitTable (STAGE=late); do not hardcode peripheral lists here.
  *
  * Zero IOKit headers, zero heap allocation, zero static constructors. */
 #include "types.h"
-#include "PianoBoardInit.h"
-#include "PianoBoardIdentity.h"
-#include "hwmonitor/HwMonitor.h"
+#include "BoardInit.h"
+#include "BoardIdentity.h"
+#include "PowerTelemetryContract.h"
 
 #if !defined(PIANO_BOARD_INIT_HOST_TEST)
 /* Optional driver hooks. Linking stays valid when an archive is omitted from the link:
@@ -35,7 +35,7 @@ PianoBoardInitHooks gHostHooks;
 VOID RegisterManifest(const PianoBoardInitHooks *hooks)
 {
     const PianoInitEntry entries[PIANO_BOARD_INIT_HOOK_COUNT] = {
-        /* L0_CORE: initialize Plan C+ hwmonitor and populate board identity. */
+        /* L0_CORE: reset the Plan C+ telemetry slot and populate board identity. */
         { "hwmon",           PIANO_INIT_L0_CORE,        10u, hooks->hwmon,
           PIANO_INIT_FLAG_OPTIONAL },
 
@@ -73,11 +73,8 @@ extern "C" VOID piano_board_init_set_hooks_for_test(const PianoBoardInitHooks *h
 
 extern "C" VOID piano_board_hwmon_init(VOID)
 {
-    hw_mon_init();
-    hw_mon_set_platform_identity(PIANO_BOARD_NAME,
-                                 PIANO_BOARD_SOC_NAME,
-                                 PIANO_BOARD_CPU_MODEL " " PIANO_BOARD_CPU_CLUSTER_LAYOUT,
-                                 PIANO_BOARD_CPU_COUNT);
+    pianoTelemetryReset();
+    pianoTelemetryInitIdentity(PIANO_BOARD_NAME, PIANO_BOARD_SOC_NAME, PIANO_BOARD_CPU_COUNT);
 }
 
 extern "C" VOID piano_board_init_register_all(VOID)

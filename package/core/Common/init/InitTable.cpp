@@ -6,7 +6,7 @@
  * and is always released before invoking any registered callback.
  */
 #include "types.h"
-#include "PianoInitTable.h"
+#include "init/InitTable.h"
 
 namespace {
 

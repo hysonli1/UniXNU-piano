@@ -12,7 +12,7 @@ ifeq ($(wildcard $(DEVICE)/package/core/OsProfile/$(_OS_PROFILE_SRC)),)
 $(error OsProfile: missing $(_OS_PROFILE_SRC) for OS_PROFILE='$(OS_PROFILE)')
 endif
 
-SRCS    := $(_OS_PROFILE_SRC) PianoMacGlue.c
+SRCS    := $(_OS_PROFILE_SRC) MacGlue.c
 EXPORTS := piano_os_identity piano_os_identity_matches piano_os_profile_id \
            piano_os_build piano_os_hw_model \
            native_owner_root_accepted native_owner_root_mount_device native_exit_trace

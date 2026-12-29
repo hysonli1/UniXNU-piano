@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: BSD-2-Clause-Patent */
 /* piano Layer 2 board console command manifest.
  *
- * Registers the read-only `board.*` command family into Layer 0's PianoCmdRegistry:
+ * Registers the read-only `board.*` command family into Layer 0's CmdRegistry:
  *
  *   board.info   - board identity / SoC / CPU layout / GPU / display / firmware baseline
  *   board.pins   - TLMM pins, reserved GPIOs and the TLMM geometry
@@ -18,7 +18,7 @@
 #define PIANO_BOARD_CMDS_H
 
 #include "types.h"
-#include "debug/PianoCmdRegistry.h"
+#include "debug/CmdRegistry.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -27,7 +27,7 @@ extern "C" {
 #define PIANO_BOARD_CMD_FAMILY "board"
 #define PIANO_BOARD_CMD_PREFIX "board."
 
-/* Register the `board.` family into PianoCmdRegistry. Idempotent. */
+/* Register the `board.` family into CmdRegistry. Idempotent. */
 VOID piano_board_cmds_register_all(VOID);
 
 /* Read-only handler for board.info / board.pins / board.buses / board.pas / board.power /

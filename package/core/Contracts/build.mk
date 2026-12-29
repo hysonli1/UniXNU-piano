@@ -4,6 +4,11 @@ PROBE_TYPES := cxx,c
 INCS        := . core/Common
 IQUOTES     := .
 
-SRCS    := PianoContracts.c
-EXPORTS := piano_contracts_abi_version pianoBootArgsStoreInit pianoBootArgsLookupU64 pianoFeatureGetStage pianoFeatureGetParam
+SRCS    := Contracts.c
+EXPORTS := piano_contracts_abi_version pianoBootArgsStoreInit pianoBootArgsLookupU64 \
+           pianoFeatureGetStage pianoFeatureGetParam \
+           pianoTelemetryReset pianoTelemetryInitIdentity pianoTelemetryPublishThermal \
+           pianoTelemetryPublishGpuFreq pianoTelemetryPublishDarkIdle \
+           pianoTelemetryPublishPower pianoTelemetryReadSnapshot \
+           pianoTelemetryFormatObserveKv
 include $(BUILD_MODULE)

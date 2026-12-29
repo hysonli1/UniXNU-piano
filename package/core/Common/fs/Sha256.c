@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: BSD-2-Clause-Patent */
-/* PianoSha256.c — freestanding FIPS 180-4 SHA-256 implementation (L0). */
+/* Sha256.c — freestanding FIPS 180-4 SHA-256 implementation (L0). */
 #include "types.h"
-#include "PianoSha256.h"
+#include "fs/Sha256.h"
 
 static const UINT32 kSha256K[64] = {
     0x428a2f98u, 0x71374491u, 0xb5c0fbcfu, 0xe9b5dba5u, 0x3956c25bu, 0x59f111f1u, 0x923f82a4u, 0xab1c5ed5u,

@@ -15,12 +15,12 @@
  *      matches a populated SPMI SID, 6 RPMh resources, complete low-4G reserved table
  *      (top-level rows disjoint, children contained in their named parent), 12G DRAM and
  *      9 GiB XNU window boundary checks, /pram inside the XNU window.
- *   7. PianoBoardInit: 4-hook early/late manifest order, idempotency, optional-NULL skipping through
- *      Layer 0 PianoInitTable (compiled with PIANO_BOARD_INIT_HOST_TEST).
- *   8. PianoBoardCmds: registration + read-only board.info/pins/buses/pas/power rendering.
+ *   7. BoardInit: 4-hook early/late manifest order, idempotency, optional-NULL skipping through
+ *      Layer 0 InitTable (compiled with PIANO_BOARD_INIT_HOST_TEST).
+ *   8. BoardCmds: registration + read-only board.info/pins/buses/pas/power rendering.
  *
  * Compiled with -std=c++20 -Wall -Wextra -Werror -fno-exceptions -fno-rtti and linked with
- * Common's PianoInitTable.cpp and PianoCmdRegistry.cpp.
+ * Common's InitTable.cpp and CmdRegistry.cpp plus Contracts.c.
  */
 #include "types.h"
 
@@ -28,15 +28,15 @@
 #include <cstring>
 #include <string>
 
-#include "core/Board/PianoBoardIdentity.h"
-#include "core/Board/PianoPinMap.h"
-#include "core/Board/PianoBusMap.h"
-#include "core/Board/PianoSmmuMap.h"
-#include "core/Board/PianoPasMap.h"
-#include "core/Board/PianoPowerMap.h"
-#include "core/Board/PianoBoardInit.h"
-#include "core/Board/PianoBoardCmds.h"
-#include "hwmonitor/HwMonitor.h"
+#include "core/Board/BoardIdentity.h"
+#include "core/Board/PinMap.h"
+#include "core/Board/BusMap.h"
+#include "core/Board/SmmuMap.h"
+#include "core/Board/PasMap.h"
+#include "core/Board/PowerMap.h"
+#include "core/Board/BoardInit.h"
+#include "core/Board/BoardCmds.h"
+#include "PowerTelemetryContract.h"
 
 namespace {
 
@@ -994,15 +994,19 @@ void TestBoardInit()
     CHECK(gHookOrderCount == 0u);
     CHECK(piano_board_init_executed_count() == 0u);
 
-    /* Direct L0 hwmonitor wiring helper populates platform identity. */
-    hw_mon_reset_for_test();
+    /* Direct L0 telemetry wiring helper resets the slot and populates platform identity. */
+    pianoTelemetryPublishThermal(1000, TRUE, 2000, TRUE, 3000, TRUE, 4000, TRUE, 1u);
     piano_board_hwmon_init();
-    const HwMonIdentity *id = hw_mon_get_identity();
-    CHECK(id != nullptr);
-    CHECK(std::strcmp(id->board, "piano") == 0);
-    CHECK(std::strcmp(id->soc, "SM8750") == 0);
-    CHECK(std::strcmp(id->cpuModel, "Oryon 6E+2P") == 0);
-    CHECK(id->cpuCount == 8u);
+    PianoTelemetrySnapshot snapshot;
+    CHECK(pianoTelemetryReadSnapshot(&snapshot) != FALSE);
+    CHECK(snapshot.identityValid == TRUE);
+    CHECK(std::strcmp(snapshot.board, "piano") == 0);
+    CHECK(std::strcmp(snapshot.soc, "SM8750") == 0);
+    CHECK(snapshot.cpuCount == 8u);
+    CHECK(snapshot.hasEaccTemp == FALSE);
+    CHECK(snapshot.hasPaccTemp == FALSE);
+    CHECK(snapshot.hasGpuTemp == FALSE);
+    CHECK(snapshot.hasBattTemp == FALSE);
 }
 
 /* ============================ 8. Board commands =========================================== */

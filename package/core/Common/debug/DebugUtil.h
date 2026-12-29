@@ -42,6 +42,27 @@
 #define DEBUGUTIL_STR_(x)           #x
 #define DEBUGUTIL_STR(x)            DEBUGUTIL_STR_(x)
 
+/* ============================================================================
+ * 0. Boot-arg format constants (formerly PianoCoreBootArgs.h)
+ *
+ * macOS 27's legacy `kern.bootargs` sysctl exposes the command line through a
+ * fixed 1024-byte buffer (1023 usable bytes + NUL).  Keep the total requested
+ * command line within PIANO_BOOTARG_LEGACY_TEXT_MAX bytes and leave headroom
+ * for XNU's own appended arguments.
+ * ============================================================================ */
+#define PIANO_BOOTARG_LEGACY_TEXT_MAX    1023u /* usable characters before truncation */
+#define PIANO_BOOTARG_LEGACY_BUFFER_MAX  1024u /* including the terminating NUL */
+#define PIANO_BOOTARG_KEY_MAX            40u   /* longest key we construct, including NUL */
+
+/* `piano-log-<module>-<v|d|i|w|e>=<hex64>`: per-module, per-level submodule bitmask.
+ * `<module>` is the third column of debug/DebugTags.def (the short argName). */
+#define PIANO_BOOTARG_LOG_PREFIX         "piano-log-"
+#define PIANO_BOOTARG_LOG_LEVEL_V        'v'
+#define PIANO_BOOTARG_LOG_LEVEL_D        'd'
+#define PIANO_BOOTARG_LOG_LEVEL_I        'i'
+#define PIANO_BOOTARG_LOG_LEVEL_W        'w'
+#define PIANO_BOOTARG_LOG_LEVEL_E        'e'
+
 /* Submodule bit number -> single-bit 64-bit mask, for module default masks. */
 #define DEBUGUTIL_SUB_BIT(sub)      (1ULL << static_cast<UINT32>(sub))
 

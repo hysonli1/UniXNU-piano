@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: BSD-2-Clause-Patent */
 /* PrevLog.cpp — cross-boot SHPREV01 snapshot encoder/validator (zero heap, zero ctors). */
 #include "types.h"
-#include "PrevLog.h"
+#include "bootlog/PrevLog.h"
 
 namespace {
 

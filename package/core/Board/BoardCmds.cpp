@@ -1,19 +1,19 @@
 /* SPDX-License-Identifier: BSD-2-Clause-Patent */
 /* piano Layer 2 board console command manifest implementation.
  *
- * Registers the read-only `board.*` family into Layer 0 PianoCmdRegistry
- * (package/core/Common/debug/PianoCmdRegistry.h) and renders the board truth tables without
+ * Registers the read-only `board.*` family into Layer 0 CmdRegistry
+ * (package/core/Common/debug/CmdRegistry.h) and renders the board truth tables without
  * MMIO, libc formatting, heap allocation or static constructors.
  */
 #include "types.h"
-#include "PianoBoardCmds.h"
+#include "BoardCmds.h"
 
-#include "PianoBoardIdentity.h"
-#include "PianoPinMap.h"
-#include "PianoBusMap.h"
-#include "PianoSmmuMap.h"
-#include "PianoPasMap.h"
-#include "PianoPowerMap.h"
+#include "BoardIdentity.h"
+#include "PinMap.h"
+#include "BusMap.h"
+#include "SmmuMap.h"
+#include "PasMap.h"
+#include "PowerMap.h"
 
 namespace {
 

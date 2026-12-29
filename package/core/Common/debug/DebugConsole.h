@@ -2,8 +2,7 @@
  *
  * Routes one line, in order:
  *   1. log.*     -> DebugUtil::HandleCommand (log.level/status/list/enable/screen/help)
- *   2. trace.*   -> DebugTrace (trace.on/off/clear/status/dump [N])
- *   3. anything else -> the decoupled command-family registry (piano_cmd_dispatch)
+ *   2. anything else -> the decoupled command-family registry (piano_cmd_dispatch)
  *
  * The transport (USB CDC, msgbuf mirror, host test) owns the line buffering and supplies the
  * output callback; this unit does no I/O itself.  Zero heap, zero static constructors.

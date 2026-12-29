@@ -130,6 +130,64 @@ static inline BOOL pianoPowerSnapshotConsistent(UINT64 genBefore, UINT64 genAfte
     return pianoTimeIsFresh(sampleContinuousUs, nowContinuousUs, maxAgeUs);
 }
 
+/* ==========================================================================================
+ * Lightweight fixed-struct SeqLock telemetry slot (replaces the retired L0 string-table bus)
+ *
+ * One statically allocated slot in .bss: fixed fields only, zero heap, zero string-table
+ * matching.  Writers serialise through a 1-byte TAS spinlock and publish an odd/even
+ * sequence number with RELEASE stores; readers retry a bounded number of times and accept
+ * a snapshot only when the sequence is unchanged across the copy.  A torn read returns
+ * FALSE rather than a half-updated snapshot.
+ *
+ * Truthfulness: pianoTelemetryFormatObserveKv() omits every optional key whose has* flag
+ * is FALSE (temp.*, freq.gpu_khz), omits batt.pack0_* / batt.pack1_* when the pack is
+ * invalid, and omits power.input_{mv,ma} when the input is not measured.
+ * ========================================================================================== */
+#define PIANO_TELEMETRY_ID_MAX ((UINT32)16u)
+
+typedef struct PianoTelemetrySnapshot {
+    UINT32           seq;                 /* even = stable, odd = write in progress */
+    CHAR8            board[PIANO_TELEMETRY_ID_MAX];
+    CHAR8            soc[PIANO_TELEMETRY_ID_MAX];
+    UINT32           cpuCount;
+    BOOL             identityValid;
+    BOOL             hasEaccTemp;
+    INT32            tempEaccMc;
+    BOOL             hasPaccTemp;
+    INT32            tempPaccMc;
+    BOOL             hasGpuTemp;
+    INT32            tempGpuMc;
+    BOOL             hasBattTemp;
+    INT32            tempBattMc;
+    BOOL             hasGpuFreq;
+    UINT32           freqGpuKhz;
+    UINT32           darkIdleMask;
+    PianoPowerSample power;
+    UINT64           updatedContinuousUs;
+} PianoTelemetrySnapshot;
+
+/* Clear the slot (identity, thermal, GPU frequency, dark-idle mask and power sample). */
+VOID pianoTelemetryReset(VOID);
+/* Set board/soc identity strings (bounded to PIANO_TELEMETRY_ID_MAX - 1 chars) and CPU count.
+ * identityValid is TRUE only when both strings are non-NULL and non-empty. */
+VOID pianoTelemetryInitIdentity(const CHAR8 *board, const CHAR8 *soc, UINT32 cpuCount);
+/* Publish all four thermal channels at once; has* FALSE clears the channel and its value. */
+VOID pianoTelemetryPublishThermal(INT32 eaccMc, BOOL hasEacc, INT32 paccMc, BOOL hasPacc,
+                                  INT32 gpuMc, BOOL hasGpu, INT32 battMc, BOOL hasBatt,
+                                  UINT64 nowContinuousUs);
+VOID pianoTelemetryPublishGpuFreq(UINT32 freqGpuKhz, BOOL valid, UINT64 nowContinuousUs);
+VOID pianoTelemetryPublishDarkIdle(UINT32 darkIdleMask, UINT64 nowContinuousUs);
+/* Copy the power sample (NULL clears it to all-zero / unknown). */
+VOID pianoTelemetryPublishPower(const PianoPowerSample *sample, UINT64 nowContinuousUs);
+/* Bounded-retry lock-free read.  Returns FALSE for out == NULL or if no stable snapshot
+ * could be read; on FALSE *out (when non-NULL) is zeroed. */
+BOOL pianoTelemetryReadSnapshot(PianoTelemetrySnapshot *out);
+/* Format the snapshot as `key=value\n` lines in the exact schema parsed by
+ * userland/piano-top/piano-top.c.  Writes a NUL-terminated string and returns the number
+ * of bytes written (excluding the NUL).  *outOverflow is set TRUE when cap is too small
+ * (or outBuf == NULL / cap == 0); the output is always NUL-terminated when cap > 0. */
+UINT32 pianoTelemetryFormatObserveKv(CHAR8 *outBuf, UINT32 cap, BOOL *outOverflow);
+
 #ifdef __cplusplus
 }
 #endif

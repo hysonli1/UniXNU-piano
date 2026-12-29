@@ -3,11 +3,12 @@
 #
 # Gates (all -Wall -Wextra -Werror):
 #   1. tests/board_map_test.cpp (C++20, ASan+UBSan when the host compiler supports it) linked
-#      with PianoBoardInit.cpp / PianoBoardCmds.cpp (-DPI..._HOST_TEST=1) and Common's
-#      PianoInitTable.cpp + PianoCmdRegistry.cpp: exhaustive map invariants + the 4-slot
-#      early/late boot manifest order/idempotency + board.* command rendering.
+#      with BoardInit.cpp / BoardCmds.cpp (-DPIANO_BOARD_INIT_HOST_TEST=1), Common's
+#      InitTable.cpp + CmdRegistry.cpp and Contracts.c: exhaustive map invariants + the 4-slot
+#      early/late boot manifest order/idempotency + board.* command rendering + the
+#      fixed-struct telemetry identity populated by piano_board_hwmon_init().
 #   2. Strict C11 probe (-std=c11 -Wall -Wextra -Werror) including all six truth-table headers
-#      + PianoBoardInit.h + PianoBoardCmds.h.
+#      + BoardInit.h + BoardCmds.h.
 #   3. Production C++ TU compile (without the host-test define) and the repository archive
 #      gate: zero static constructors (__GLOBAL__sub_I_ / __mod_init_func) and all EXPORTS.
 set -eu
@@ -17,6 +18,7 @@ BOARD=$(cd "$HERE/.." && pwd -P)
 PKG=$(cd "$BOARD/../.." && pwd -P)
 DEVICE=$(cd "$PKG/.." && pwd -P)
 COMMON="$PKG/core/Common"
+CONTRACTS="$PKG/core/Contracts"
 OUT=${TMPDIR:-/tmp}/piano-board-host-tests.$$
 rm -rf "$OUT"
 mkdir -p "$OUT"
@@ -41,16 +43,20 @@ PROD_STACK_FLAG="-Wframe-larger-than=2048"
 SAN_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
 echo "== board/piano: map invariants + board init + board commands (C++20 + ASan/UBSan)"
 # shellcheck disable=SC2086
+$CC $SYSROOT_FLAG -std=c11 -O1 -Wall -Wextra -Werror \
+    -I"$PKG" -I"$COMMON" -I"$CONTRACTS" \
+    -c "$CONTRACTS/Contracts.c" -o "$OUT/Contracts.o"
+# shellcheck disable=SC2086
 $CXX $SYSROOT_FLAG $COMMON_FLAGS -std=c++20 -Wall -Wextra -Werror $CODESIGN_FLAG \
-    -I"$PKG" -I"$COMMON" \
+    -I"$PKG" -I"$COMMON" -I"$CONTRACTS" \
     -DPIANO_BOARD_INIT_HOST_TEST=1 \
     $SAN_FLAGS \
     "$HERE/board_map_test.cpp" \
-    "$BOARD/PianoBoardInit.cpp" \
-    "$BOARD/PianoBoardCmds.cpp" \
-    "$COMMON/init/PianoInitTable.cpp" \
-    "$COMMON/debug/PianoCmdRegistry.cpp" \
-    "$COMMON/hwmonitor/HwMonitor.cpp" \
+    "$BOARD/BoardInit.cpp" \
+    "$BOARD/BoardCmds.cpp" \
+    "$COMMON/init/InitTable.cpp" \
+    "$COMMON/debug/CmdRegistry.cpp" \
+    "$OUT/Contracts.o" \
     -o "$OUT/board-host-tests"
 
 if ! "$OUT/board-host-tests" > "$OUT/suite.log" 2>&1; then
@@ -68,14 +74,14 @@ fi
 echo "== board/piano: all truth tables + init/cmds headers compile as strict C11"
 cat > "$OUT/c_probe.c" <<'PROBE'
 #include "types.h"
-#include "core/Board/PianoBoardIdentity.h"
-#include "core/Board/PianoPinMap.h"
-#include "core/Board/PianoBusMap.h"
-#include "core/Board/PianoSmmuMap.h"
-#include "core/Board/PianoPasMap.h"
-#include "core/Board/PianoPowerMap.h"
-#include "core/Board/PianoBoardInit.h"
-#include "core/Board/PianoBoardCmds.h"
+#include "core/Board/BoardIdentity.h"
+#include "core/Board/PinMap.h"
+#include "core/Board/BusMap.h"
+#include "core/Board/SmmuMap.h"
+#include "core/Board/PasMap.h"
+#include "core/Board/PowerMap.h"
+#include "core/Board/BoardInit.h"
+#include "core/Board/BoardCmds.h"
 
 int main(void)
 {
@@ -121,19 +127,19 @@ int main(void)
 PROBE
 # shellcheck disable=SC2086
 $CC $SYSROOT_FLAG -std=c11 -Wall -Wextra -Werror -O1 $CODESIGN_FLAG \
-    -I"$PKG" -I"$COMMON" \
+    -I"$PKG" -I"$COMMON" -I"$CONTRACTS" \
     "$OUT/c_probe.c" -o "$OUT/c-probe"
 "$OUT/c-probe"
 echo "   C11 probe: PASS"
 
 echo "== board/piano: production TU compile + archive gate (0 ctors, exported symbols)"
 $CXX $SYSROOT_FLAG $COMMON_FLAGS $PROD_STACK_FLAG -std=c++20 -Wall -Wextra -Werror \
-    -I"$PKG" -I"$COMMON" \
-    -c "$BOARD/PianoBoardInit.cpp" -o "$OUT/PianoBoardInit.o"
+    -I"$PKG" -I"$COMMON" -I"$CONTRACTS" \
+    -c "$BOARD/BoardInit.cpp" -o "$OUT/BoardInit.o"
 $CXX $SYSROOT_FLAG $COMMON_FLAGS $PROD_STACK_FLAG -std=c++20 -Wall -Wextra -Werror \
-    -I"$PKG" -I"$COMMON" \
-    -c "$BOARD/PianoBoardCmds.cpp" -o "$OUT/PianoBoardCmds.o"
-"$AR" rcs "$OUT/libBoard.a" "$OUT/PianoBoardInit.o" "$OUT/PianoBoardCmds.o"
+    -I"$PKG" -I"$COMMON" -I"$CONTRACTS" \
+    -c "$BOARD/BoardCmds.cpp" -o "$OUT/BoardCmds.o"
+"$AR" rcs "$OUT/libBoard.a" "$OUT/BoardInit.o" "$OUT/BoardCmds.o"
 
 GATE="$DEVICE/scripts/piano/archive-gate.sh"
 if [ -x "$GATE" ]; then

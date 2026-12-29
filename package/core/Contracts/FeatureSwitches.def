@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: BSD-2-Clause-Patent */
-/* PianoFeatureSwitches.def — single source of truth for L3/L4 stage and param switches.
+/* FeatureSwitches.def — single source of truth for L3/L4 stage and param switches.
  * All stage switches default to 0 (PIANO_DRV_STAGE_INERT) and parse pure decimal only.
  */
 

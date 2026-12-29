@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: BSD-2-Clause-Patent */
 #include "types.h"
-#include "PianoFatFs.h"
+#include "fs/FatFs.h"
 
 #include <string.h>
 

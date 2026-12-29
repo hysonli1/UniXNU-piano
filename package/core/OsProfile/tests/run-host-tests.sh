@@ -57,10 +57,10 @@ echo "== compiling active profile $PROFILE"
 "$CXX" "${CXXFLAGS[@]}" "${SAN_ARRAY[@]}" \
     -c "$OS_DIR/profiles/$PROFILE/OsProfileImpl.cpp" -o "$WORK/OsProfileImpl.o"
 "$CC" "${CFLAGS[@]}" "${SAN_ARRAY[@]}" \
-    -c "$OS_DIR/PianoMacGlue.c" -o "$WORK/PianoMacGlue.o"
+    -c "$OS_DIR/MacGlue.c" -o "$WORK/MacGlue.o"
 "$CXX" "${CXXFLAGS[@]}" "${SAN_ARRAY[@]}" \
     -c "$HERE/test_os_profile.cpp" -o "$WORK/test_os_profile.o"
 "$CXX" "${CXXFLAGS[@]}" "${SAN_ARRAY[@]}" \
-    "$WORK/test_os_profile.o" "$WORK/OsProfileImpl.o" "$WORK/PianoMacGlue.o" -o "$WORK/os_profile_test"
+    "$WORK/test_os_profile.o" "$WORK/OsProfileImpl.o" "$WORK/MacGlue.o" -o "$WORK/os_profile_test"
 echo "== running os_profile_test"
 "$WORK/os_profile_test"

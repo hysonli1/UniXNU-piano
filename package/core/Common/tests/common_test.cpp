@@ -1,20 +1,16 @@
 // common_test.cpp — host unit tests for package/core/Common (L0).
 // Build with -std=c++20 -Wall -Wextra -Werror -DDEBUGUTIL_HOSTED.
 #include "types.h"
-#include "PianoCoreBootArgs.h"
-#include "mmio/PianoMmio.h"
-#include "time/PianoTime.h"
+#include "time/ArchTimer.h"
 #include "debug/DebugUtil.h"
-#include "debug/DebugTrace.h"
 #include "debug/DebugConsole.h"
-#include "debug/PianoCmdRegistry.h"
-#include "init/PianoInitTable.h"
-#include "fs/PianoFatFs.h"
-#include "fs/PianoFirmware.h"
-#include "fs/PianoSha256.h"
+#include "debug/CmdRegistry.h"
+#include "init/InitTable.h"
+#include "fs/FatFs.h"
+#include "fs/FirmwareLoader.h"
+#include "fs/Sha256.h"
 #include "bootlog/BootLog.h"
-#include "hwmonitor/HwMonitor.h"
-#include "hwmonitor/PrevLog.h"
+#include "bootlog/PrevLog.h"
 
 #include <cstdio>
 #include <cstring>
@@ -46,125 +42,7 @@ static VOID CaptureOut(VOID *ctx, const CHAR8 *str)
 }
 
 /* ==========================================================================================
- * PianoMmio
- * ========================================================================================== */
-alignas(8) static UINT8 gFakeRegs[64];
-static int gUnmapCalls = 0;
-
-extern "C" BOOL TestMapper(PianoMmioWindow *win, UINT64 phys, UINT32 bytes, UINT32 cacheMode)
-{
-    (VOID)phys;
-    (VOID)cacheMode;
-    if (bytes > sizeof(gFakeRegs)) {
-        return FALSE;
-    }
-    win->va = gFakeRegs;
-    win->desc = reinterpret_cast<VOID *>(static_cast<UINTPTR>(0x1u));
-    win->map = reinterpret_cast<VOID *>(static_cast<UINTPTR>(0x2u));
-    return TRUE;
-}
-
-extern "C" VOID TestUnmapper(VOID *desc, VOID *map)
-{
-    (VOID)desc;
-    (VOID)map;
-    ++gUnmapCalls;
-}
-
-static int gDelayCalls = 0;
-static PianoMmioWindow *gPollWindow = nullptr;
-static VOID TestUdelaySetReady(UINT32 us)
-{
-    (VOID)us;
-    ++gDelayCalls;
-    if (gPollWindow != nullptr) {
-        pianoMmioWr32Raw(gPollWindow, 8u, 0x1Au);
-    }
-}
-
-static void TestMmio(void)
-{
-    alignas(8) UINT8 regs[32] = {};
-    PianoMmioWindow win = PIANO_MMIO_WINDOW_INIT;
-
-    CHECK(pianoMmioAccessOk(&win, 0u, 4u) == FALSE); /* unmapped */
-    CHECK(pianoMmioBindHostWindow(&win, 0x1000u, regs, static_cast<UINT32>(sizeof(regs))) != FALSE);
-    CHECK(pianoMmioIsReady(&win) != FALSE);
-    CHECK(pianoMmioBindHostWindow(&win, 0x1000u, regs, static_cast<UINT32>(sizeof(regs))) == FALSE);
-    CHECK(pianoMmioAccessOk(&win, 0u, 4u) != FALSE);
-    CHECK(pianoMmioAccessOk(&win, 1u, 4u) == FALSE);        /* misaligned */
-    CHECK(pianoMmioAccessOk(&win, 30u, 4u) == FALSE);       /* past end */
-    CHECK(pianoMmioAccessOk(&win, 24u, 8u) != FALSE);
-    CHECK(pianoMmioRd32(&win, 0u) == 0u);
-
-    pianoMmioWr32(&win, 0u, 0x11223344u);
-    CHECK(pianoMmioRd32(&win, 0u) == 0x11223344u);
-    CHECK(pianoMmioRd32(&win, 0xFFFFFFFFu) == 0u); /* rejected */
-    pianoMmioWr32(&win, 0xFFFFFFFFu, 0xDEADBEEFu); /* dropped, must not fault */
-
-    pianoMmioWr64(&win, 8u, 0x0102030405060708ull);
-    CHECK(pianoMmioRd64(&win, 8u) == 0x0102030405060708ull);
-    CHECK(pianoMmioRd64(&win, 12u) == 0u); /* misaligned */
-
-    pianoMmioWr32(&win, 0u, 0x0000000Fu);
-    CHECK(pianoMmioSetBits32(&win, 0u, 0x000000F0u, nullptr) == 0x000000FFu);
-    CHECK(pianoMmioClearBits32(&win, 0u, 0x0000000Fu, nullptr) == 0x000000F0u);
-    CHECK(pianoMmioUpdateField32(&win, 0u, 0x0000FF00u, 0x0000AB00u, nullptr) == 0x0000ABF0u);
-    CHECK(pianoMmioRd32(&win, 0u) == 0x0000ABF0u);
-
-    PianoMmioLock lock = PIANO_MMIO_LOCK_INIT;
-    CHECK(pianoMmioLockTryAcquire(&lock) != FALSE);
-    CHECK(pianoMmioLockHeld(&lock) != FALSE);
-    CHECK(pianoMmioLockTryAcquire(&lock) == FALSE);
-    CHECK(pianoMmioSetBits32(&win, 0u, 0x80000000u, nullptr) == 0x8000ABF0u);
-    pianoMmioLockRelease(&lock);
-    CHECK(pianoMmioLockHeld(&lock) == FALSE);
-    CHECK(pianoMmioUpdateField32(&win, 0u, 0xFF000000u, 0x12000000u, &lock) == 0x1200ABF0u);
-    CHECK(pianoMmioLockHeld(&lock) == FALSE);
-
-    /* Polling: (read & 0x1F) == 0x1A, succeeds after the delay makes it ready. */
-    pianoMmioWr32Raw(&win, 8u, 0u);
-    UINT32 last = 0u;
-    gDelayCalls = 0;
-    gPollWindow = &win;
-    CHECK(pianoMmioPoll32(&win, 8u, 0x1Fu, 0x1Au, 3u, 5u, TestUdelaySetReady, &last) != FALSE);
-    CHECK(last == 0x1Au);
-    CHECK(gDelayCalls == 1);
-    gPollWindow = nullptr;
-
-    CHECK(pianoMmioPoll32(&win, 8u, 0x1Fu, 0x05u, 2u, 0u, nullptr, &last) == FALSE);
-    CHECK(last == 0x1Au);
-    CHECK(pianoMmioPoll32(&win, 8u, 0x1Fu, 0x1Au, 0u, 0u, nullptr, &last) == FALSE);
-    CHECK(last == 0u);
-    CHECK(pianoMmioPoll32(&win, 0x100u, 0xFu, 0xFu, 3u, 0u, nullptr, nullptr) == FALSE);
-
-    pianoMmioUnmap(&win);
-    CHECK(pianoMmioIsReady(&win) == FALSE);
-    CHECK(pianoMmioAccessOk(&win, 0u, 4u) == FALSE);
-    pianoMmioUnmap(&win); /* idempotent */
-
-    /* Callback mapper + unmapper state machine. */
-    gUnmapCalls = 0;
-    pianoMmioSetMapper(&TestMapper);
-    pianoMmioSetUnmapper(&TestUnmapper);
-    PianoMmioWindow mapped = PIANO_MMIO_WINDOW_INIT;
-    CHECK(pianoMmioMapOnce(&mapped, 0x2000u, 16u, PIANO_MMIO_CACHE_WC) != FALSE);
-    CHECK(pianoMmioIsReady(&mapped) != FALSE);
-    CHECK(mapped.flags == PIANO_MMIO_CACHE_WC);
-    CHECK(pianoMmioMapOnce(&mapped, 0x2000u, 16u, PIANO_MMIO_CACHE_WC) != FALSE); /* idempotent */
-    CHECK(pianoMmioMapOnce(&mapped, 0x3000u, 16u, PIANO_MMIO_CACHE_WC) == FALSE);  /* other range */
-    pianoMmioUnmap(&mapped);
-    CHECK(gUnmapCalls == 1);
-    CHECK(pianoMmioMapOnce(&mapped, 0x3000u, 16u, PIANO_MMIO_CACHE_INHIBIT) != FALSE); /* retry */
-    pianoMmioUnmap(&mapped);
-    CHECK(pianoMmioMapOnce(&mapped, 0x4000u, 128u, PIANO_MMIO_CACHE_INHIBIT) == FALSE); /* rejected by mapper */
-    CHECK(mapped.state == PIANO_MMIO_STATE_UNMAPPED);
-    pianoMmioSetMapper(nullptr);
-    pianoMmioSetUnmapper(nullptr);
-}
-
-/* ==========================================================================================
- * PianoTime
+ * ArchTimer
  * ========================================================================================== */
 static void TestTime(void)
 {
@@ -217,6 +95,17 @@ static BOOL FakeBootArgLookup(const CHAR8 *key, UINT64 *out)
 static void TestDebugUtil(void)
 {
     Capture cap;
+
+    /* Boot-arg format constants moved here from the retired PianoCoreBootArgs.h. */
+    CHECK(PIANO_BOOTARG_LEGACY_TEXT_MAX == 1023u);
+    CHECK(PIANO_BOOTARG_LEGACY_BUFFER_MAX == 1024u);
+    CHECK(PIANO_BOOTARG_KEY_MAX == 40u);
+    CHECK(std::strcmp(PIANO_BOOTARG_LOG_PREFIX, "piano-log-") == 0);
+    CHECK(PIANO_BOOTARG_LOG_LEVEL_V == 'v');
+    CHECK(PIANO_BOOTARG_LOG_LEVEL_D == 'd');
+    CHECK(PIANO_BOOTARG_LOG_LEVEL_I == 'i');
+    CHECK(PIANO_BOOTARG_LOG_LEVEL_W == 'w');
+    CHECK(PIANO_BOOTARG_LOG_LEVEL_E == 'e');
 
     DebugUtil::Init();
     DebugUtil::Enable(true);
@@ -426,105 +315,7 @@ static void TestSwitchFoundationTags(void)
 }
 
 /* ==========================================================================================
- * DebugTrace
- * ========================================================================================== */
-static void TestDebugTrace(void)
-{
-    Capture cap;
-
-    CHECK(kTraceCapacity == 4096u);
-    CHECK(sizeof(TraceEvent) == 40u);
-    DebugTrace::Enable(false);
-    DebugTrace::Clear();
-    pianoTimeHostSetFreq(PIANO_TIME_CNTFRQ_HZ);
-    pianoTimeHostSetTicks(1000u);
-
-    TraceRecord rec = {};
-    rec.mod = TAG_CORE;
-    rec.sub = static_cast<UINT8>(CORE_INIT);
-    rec.eventId = TraceEv_CORE_INIT_BootStart;
-    rec.arg0 = 0x11u;
-    rec.phase = kTracePhaseInstant;
-    DebugTrace::Record(rec);
-    CHECK(DebugTrace::GetTotalCount() == 0u);
-
-    DebugTrace::Enable(true);
-    DebugTrace::Record(rec);
-    CHECK(pianoTimeNowTicks() == 1000u);
-    pianoTimeHostAdvance(19200u);
-    TRACE_MARK(TAG_CORE, CORE_INIT, TraceEv_CORE_INIT_BootDone, 0x99u);
-    DebugTrace::Record(TAG_CORE, CORE_LOG, TraceEv_CORE_INIT_BootDone, 7u, 8u);
-    TRACE_COUNTER(TAG_CORE, CORE_BOOTLOG, TraceEv_CORE_BOOTLOG_Overflow, 5u);
-
-    TraceEvent events[8] = {};
-    UINT32 n = DebugTrace::Snapshot(events, 8u);
-    CHECK(n == 4u);
-    CHECK(events[0].seq == 1u);
-    CHECK(events[0].arg0 == 0x11u);
-    CHECK(events[0].ticks == 1000u);
-    CHECK(events[0].phase == kTracePhaseInstant);
-    CHECK(events[0].mod == static_cast<UINT8>(TAG_CORE));
-    CHECK(events[0].sub == static_cast<UINT8>(CORE_INIT));
-    CHECK((events[0].flags & kTraceFlagPublished) != 0u);
-    CHECK(events[1].arg0 == 0x99u);
-    CHECK(events[1].seq == 2u);
-    CHECK(events[1].ticks == 20200u);
-    CHECK(events[2].durUs == 7u);
-    CHECK(events[2].arg0 == 8u);
-    CHECK(events[3].phase == kTracePhaseCounter);
-    CHECK(events[3].arg0 == 5u);
-    CHECK(DebugTrace::GetTotalCount() == 4u);
-    CHECK(DebugTrace::GetTotalRecorded() == 4u);
-    CHECK(DebugTrace::GetLostCount() == 0u);
-    CHECK(DebugTrace::GetDroppedCount() == 0u);
-
-    cap.text.clear();
-    DebugTrace::Dump(2u, CaptureOut, &cap);
-    CHECK(cap.text.find("#3") != std::string::npos);
-    CHECK(cap.text.find("#4") != std::string::npos);
-    CHECK(cap.text.find("#1") == std::string::npos);
-
-    DebugTrace::Clear();
-    pianoTimeHostSetTicks(100u);
-    TRACE_SPAN_BEGIN(t0);
-    pianoTimeHostAdvance(19200u);
-    TRACE_SPAN_END(t0, TAG_CORE, CORE_MMIO, TraceEv_CORE_MMIO_MapDone, 123u);
-    n = DebugTrace::Snapshot(events, 8u);
-    CHECK(n == 1u);
-    CHECK(events[0].phase == kTracePhaseSpan);
-    CHECK(events[0].ticks == 100u);
-    CHECK(events[0].durUs == 1000u);
-    CHECK(events[0].arg0 == 123u);
-    CHECK(events[0].seq == 1u);
-
-    /* Overflow: the ring retains the newest kTraceCapacity records. */
-    DebugTrace::Clear();
-    for (UINT32 i = 0u; i < kTraceCapacity + 5u; ++i) {
-        DebugTrace::Record(TAG_CORE, CORE_INIT, TraceEv_CORE_INIT_BootStart, 0u,
-                           static_cast<UINT64>(i));
-    }
-    CHECK(DebugTrace::GetTotalCount() == kTraceCapacity);
-    CHECK(DebugTrace::GetTotalRecorded() == kTraceCapacity + 5u);
-    CHECK(DebugTrace::GetLostCount() == 5u);
-    n = DebugTrace::Snapshot(events, 2u);
-    CHECK(n == 2u);
-    CHECK(events[0].seq == 6u);
-    CHECK(events[0].arg0 == 5u);
-    CHECK(events[1].seq == 7u);
-    CHECK(events[1].arg0 == 6u);
-    CHECK(DebugTrace::Snapshot(nullptr, 2u) == 0u);
-    CHECK(DebugTrace::Snapshot(events, 0u) == 0u);
-
-    DebugTrace::Enable(false);
-    DebugTrace::Clear();
-    CHECK(DebugTrace::GetTotalCount() == 0u);
-    CHECK(DebugTrace::GetTotalRecorded() == 0u);
-    CHECK(DebugTrace::GetLostCount() == 0u);
-    pianoTimeHostSetTicks(0u);
-}
-
-/* ==========================================================================================
- * PianoCmdRegistry / DebugConsole
+ * CmdRegistry / DebugConsole
  * ========================================================================================== */
 static std::string gSeenCmd;
 
@@ -602,7 +393,8 @@ static void TestCmdRegistry(void)
     CHECK(piano_cmd_count() == 0u);
     CHECK(piano_cmd_dispatch("alpha.x", CaptureOut, &cap) == FALSE);
 
-    /* DebugConsole routing: log.* -> DebugUtil, trace.* -> DebugTrace, else registry. */
+    /* DebugConsole routing: log.* -> DebugUtil, everything else -> command registry.
+     * The retired trace.* and hwmon.* families are no longer handled in L0. */
     CHECK(piano_cmd_register("con", "con.", nullptr, nullptr, HandlerAlpha) != FALSE);
     cap.text.clear();
     CHECK(piano_console_handle_command("con.run", CaptureOut, &cap) != FALSE);
@@ -610,21 +402,14 @@ static void TestCmdRegistry(void)
     cap.text.clear();
     CHECK(piano_console_handle_command("log.status", CaptureOut, &cap) != FALSE);
     CHECK(cap.text.find("log.enable") != std::string::npos);
-    cap.text.clear();
-    CHECK(piano_console_handle_command("trace.status", CaptureOut, &cap) != FALSE);
-    CHECK(cap.text.find("trace.enabled") != std::string::npos);
     CHECK(piano_console_handle_command("unknown.cmd", CaptureOut, &cap) == FALSE);
-    cap.text.clear();
-    CHECK(piano_console_handle_command("trace.on", CaptureOut, &cap) != FALSE);
-    CHECK(DebugTrace::IsEnabled() == true);
-    CHECK(piano_console_handle_command("trace.off", CaptureOut, &cap) != FALSE);
-    CHECK(DebugTrace::IsEnabled() == false);
-    CHECK(piano_console_handle_command("trace.clear", CaptureOut, &cap) != FALSE);
+    CHECK(piano_console_handle_command("trace.status", CaptureOut, &cap) == FALSE);
+    CHECK(piano_console_handle_command("hwmon.status", CaptureOut, &cap) == FALSE);
     piano_cmd_reset_for_test();
 }
 
 /* ==========================================================================================
- * PianoInitTable
+ * InitTable
  * ========================================================================================== */
 static char gOrder[32];
 static int gOrderCount = 0;
@@ -724,7 +509,7 @@ static void TestInitTable(void)
 }
 
 /* ==========================================================================================
- * PianoFatFs / PianoFirmware
+ * FatFs / FirmwareLoader
  * ========================================================================================== */
 static std::vector<UINT8> gFatImage;
 static UINT32 gFatReadCalls = 0;
@@ -830,16 +615,27 @@ static std::vector<UINT8> BuildFat32Image(void)
     Put32(image, 512u + 3u * 4u, 0x0FFFFFFFu);
     Put32(image, 512u + 4u * 4u, 0x0FFFFFFFu);
     Put32(image, 512u + 5u * 4u, 0x0FFFFFFFu);
+    Put32(image, 512u + 6u * 4u, 0x0FFFFFFFu);
+    Put32(image, 512u + 7u * 4u, 0x0FFFFFFFu);
+    Put32(image, 512u + 8u * 4u, 0x0FFFFFFFu);
     /* Data starts at sector 2 (offset 1024); cluster c is at 1024 + (c - 2) * 512. */
     const BYTES root = 1024u;
     PutDirEntry(image, root, "HELLO", "TXT", 0x20u, 3u, 10u);
     PutDirEntry(image, root + 32u, "SUB", "", 0x10u, 4u, 0u);
+    PutDirEntry(image, root + 64u, "FIRMWARE", "", 0x10u, 6u, 0u);
     const BYTES hello = 1536u;
     memcpy(image.data() + hello, "0123456789", 10u);
     const BYTES sub = 2048u;
     PutDirEntry(image, sub, "DATA", "BIN", 0x20u, 5u, 4u);
     const BYTES data = 2560u;
     memcpy(image.data() + data, "ABCD", 4u);
+    /* firmware/piano/app.mdt: the canonical macos_esp external firmware directory. */
+    const BYTES firmwareDir = 3072u; /* cluster 6 */
+    PutDirEntry(image, firmwareDir, "PIANO", "", 0x10u, 7u, 0u);
+    const BYTES pianoDir = 3584u; /* cluster 7 */
+    PutDirEntry(image, pianoDir, "APP", "MDT", 0x20u, 8u, 4u);
+    const BYTES fwData = 4096u; /* cluster 8 */
+    memcpy(image.data() + fwData, "FW42", 4u);
     return image;
 }
 
@@ -891,9 +687,10 @@ static void TestFatFs(void)
 
     gListNames.clear();
     CHECK(piano_fat_list_dir(&vol, "/", ListVisitor, nullptr) == PianoFatOk);
-    CHECK(gListNames.size() == 2u);
+    CHECK(gListNames.size() == 3u);
     CHECK(std::find(gListNames.begin(), gListNames.end(), "HELLO.TXT") != gListNames.end());
     CHECK(std::find(gListNames.begin(), gListNames.end(), "SUB") != gListNames.end());
+    CHECK(std::find(gListNames.begin(), gListNames.end(), "FIRMWARE") != gListNames.end());
     gListNames.clear();
     CHECK(piano_fat_list_dir(&vol, "sub", ListVisitor, nullptr) == PianoFatOk);
     CHECK(gListNames.size() == 1u);
@@ -918,6 +715,19 @@ static void TestFatFs(void)
     CHECK(pianoFirmwareRead(&reader, "hello.txt", 11u, fw, 4u, &outLen) == PIANO_FW_ERR_RANGE);
     CHECK(pianoFirmwareSize(&reader, "sub", &size) == PIANO_FW_ERR_ARG);
     CHECK(pianoFirmwareSize(&reader, "missing", &size) == PIANO_FW_ERR_NOT_FOUND);
+
+    /* Canonical macos_esp firmware directory: PIANO_FW_ESP_DIR == "firmware/piano". */
+    CHECK(std::strcmp(PIANO_FW_ESP_DIR, "firmware/piano") == 0);
+    PianoFirmwareFatCtx espCtx = {};
+    PianoFirmwareReader espReader = {};
+    pianoFirmwareFatInit(&espReader, &espCtx, &vol, PIANO_FW_ESP_DIR);
+    CHECK(std::strcmp(espCtx.dirPrefix, "firmware/piano") == 0);
+    CHECK(pianoFirmwareSize(&espReader, "app.mdt", &size) == PIANO_FW_OK);
+    CHECK(size == 4u);
+    CHAR8 espBuf[4] = {};
+    CHECK(pianoFirmwareRead(&espReader, "app.mdt", 0u, espBuf, 4u, &outLen) == PIANO_FW_OK);
+    CHECK(outLen == 4u && memcmp(espBuf, "FW42", 4u) == 0);
+    CHECK(pianoFirmwareSize(&espReader, "missing.mdt", &size) == PIANO_FW_ERR_NOT_FOUND);
 
     static const UINT8 blobA[8] = {1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u};
     static const UINT8 blobB[4] = {9u, 8u, 7u, 6u};
@@ -1124,86 +934,6 @@ static void TestSha256AndFirmwareVerify(void)
 }
 
 /* ==========================================================================================
- * Plan C+ HwMonitor
- * ========================================================================================== */
-static void TestHwMonitor(void)
-{
-    hw_mon_reset_for_test();
-    hw_mon_set_platform_identity("piano", "SM8750", "Oryon 6E+2P", 8u);
-    const HwMonIdentity *id = hw_mon_get_identity();
-    CHECK(id != nullptr);
-    CHECK(std::strcmp(id->board, "piano") == 0);
-    CHECK(std::strcmp(id->soc, "SM8750") == 0);
-    CHECK(std::strcmp(id->cpuModel, "Oryon 6E+2P") == 0);
-    CHECK(id->cpuCount == 8u);
-
-    HwMonSlot slot = {};
-    CHECK(hw_mon_read("temp.gpu_mc", &slot) == FALSE);
-    CHECK(hw_mon_publish("temp.gpu_mc", 45200, HWMON_UNIT_MILLI_C, 12345u) != FALSE);
-    CHECK(hw_mon_read("temp.gpu_mc", &slot) != FALSE);
-    CHECK(slot.valid != FALSE);
-    CHECK(slot.value == 45200);
-    CHECK(slot.unit == HWMON_UNIT_MILLI_C);
-    CHECK(slot.updatedContinuousUs == 12345u);
-
-    CHECK(hw_mon_publish("temp.gpu_mc", -1250, HWMON_UNIT_MILLI_C, 20000u) != FALSE);
-    CHECK(hw_mon_read("temp.gpu_mc", &slot) != FALSE);
-    CHECK(slot.value == -1250);
-    CHECK(slot.updatedContinuousUs == 20000u);
-
-    CHECK(hw_mon_withdraw("temp.gpu_mc") != FALSE);
-    CHECK(hw_mon_read("temp.gpu_mc", &slot) == FALSE);
-    CHECK(hw_mon_publish("temp.gpu_mc", 50000, HWMON_UNIT_MILLI_C, 30000u) != FALSE);
-    CHECK(hw_mon_read("temp.gpu_mc", &slot) != FALSE);
-    CHECK(slot.value == 50000);
-
-    /* Format full output and small-buffer overflow detection. */
-    CHAR8 buf[256];
-    BOOL ovf = FALSE;
-    CHECK(hw_mon_format_kv(buf, sizeof(buf), &ovf) > 0u);
-    CHECK(ovf == FALSE);
-    CHECK(std::strstr(buf, "temp.gpu_mc=50000\n") != nullptr);
-    CHAR8 tiny[8];
-    (VOID)hw_mon_format_kv(tiny, sizeof(tiny), &ovf);
-    CHECK(ovf != FALSE);
-
-    /* Direct hw_mon_handle_command + DebugConsole routing. */
-    Capture cap;
-    CHECK(hw_mon_handle_command("hwmon.help", CaptureOut, &cap) != FALSE);
-    CHECK(cap.text.find("hwmon.status") != std::string::npos);
-    cap.text.clear();
-    CHECK(hw_mon_handle_command("hwmon.status", CaptureOut, &cap) != FALSE);
-    CHECK(cap.text.find("board=piano") != std::string::npos);
-    CHECK(cap.text.find("soc=SM8750") != std::string::npos);
-    CHECK(cap.text.find("active=1") != std::string::npos);
-    cap.text.clear();
-    CHECK(hw_mon_handle_command("hwmon.dump", CaptureOut, &cap) != FALSE);
-    CHECK(cap.text.find("temp.gpu_mc=50000\n") != std::string::npos);
-    CHECK(hw_mon_handle_command("hwmon.unknown", CaptureOut, &cap) == FALSE);
-
-    cap.text.clear();
-    CHECK(DebugConsole::HandleCommand("hwmon.help", CaptureOut, &cap));
-    CHECK(cap.text.find("hwmon.dump") != std::string::npos);
-    cap.text.clear();
-    CHECK(DebugConsole::HandleCommand("hwmon.status", CaptureOut, &cap));
-    CHECK(cap.text.find("active=1") != std::string::npos);
-    cap.text.clear();
-    CHECK(DebugConsole::HandleCommand("hwmon.dump", CaptureOut, &cap));
-    CHECK(cap.text.find("temp.gpu_mc=50000\n") != std::string::npos);
-
-    /* Fill all 32 slots: 33rd unique key fails, updating an existing key succeeds. */
-    hw_mon_reset_for_test();
-    for (UINT32 i = 0u; i < HWMON_MAX_SLOTS; ++i) {
-        CHAR8 key[16];
-        std::snprintf(key, sizeof(key), "k%u", static_cast<unsigned>(i));
-        CHECK(hw_mon_publish(key, static_cast<INT64>(i), HWMON_UNIT_RAW, i) != FALSE);
-    }
-    CHECK(hw_mon_publish("overflow_key", 999, HWMON_UNIT_RAW, 99u) == FALSE);
-    CHECK(hw_mon_publish("k0", 777, HWMON_UNIT_RAW, 100u) != FALSE);
-    CHECK(hw_mon_read("k0", &slot) != FALSE && slot.value == 777);
-}
-
-/* ==========================================================================================
  * PrevLog (SHPREV01)
  * ========================================================================================== */
 static void TestPrevLog(void)
@@ -1255,17 +985,14 @@ static void TestPrevLog(void)
 
 int main(void)
 {
-    TestMmio();
     TestTime();
     TestDebugUtil();
     TestSwitchFoundationTags();
-    TestDebugTrace();
     TestCmdRegistry();
     TestInitTable();
     TestFatFs();
     TestBootLog();
     TestSha256AndFirmwareVerify();
-    TestHwMonitor();
     TestPrevLog();
 
     if (gFailures != 0) {
