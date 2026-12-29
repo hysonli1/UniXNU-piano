@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # check-device.sh — UniXNU-piano offline pre-commit gate.
 #
-# Runs three stages from any working directory (double-quoted throughout because the
-# workspace root ends with a space):
+# Runs three stages from any working directory (double-quoted throughout for path safety):
 #   1. python3 scripts/piano/check-modules.py --device <repo>
 #      module layout, layer DAG, types.h discipline, retired-marker scan, TOML syntax,
 #      piano.mk registration;

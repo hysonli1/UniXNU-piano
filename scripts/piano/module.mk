@@ -5,7 +5,7 @@
 # FLAGS, DEFINES, PROBE_TYPES, EXPORTS, ...), with a direct clang/ar driver instead of a
 # Python compiler wrapper.  Compatible with macOS GNU Make 3.81 (no undefine / != / .ONESHELL).
 #
-# IMPORTANT: GNU make cannot reliably handle the workspace path's trailing space.  Invoke
+# IMPORTANT: GNU make cannot reliably handle spaces in path variables.  Invoke
 # make from the repository root with a RELATIVE -f path:
 #     make -f scripts/piano/piano.mk Common
 # (piano.mk derives DEVICE relative to the current directory and rejects an absolute -f.)

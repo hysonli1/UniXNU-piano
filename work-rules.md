@@ -52,8 +52,8 @@ proceed, verify, and report. Priority on conflict: **user instruction > `AGENTS.
 
 ## 5. Paths, quoting, and make
 
-- The workspace root path ends with a space. In every bash command, quote every variable and
-  path expansion under it: `WS="/.../unixnu-piano "; "$WS/UniXNU-piano/..."`.
+- Quote every variable and path expansion in bash commands for path safety:
+  `WS="/.../unixnu-piano"; "$WS/UniXNU-piano/..."`.
 - Prefer the `read`/`write`/`edit`/`glob`/`grep` tools for source inspection/editing over
   shell redirection; shell use for file content is fine for mechanically generated files.
 - GNU make does not reliably accept spaces in path variables: run from the repository root

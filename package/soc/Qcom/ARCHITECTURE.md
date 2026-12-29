@@ -87,7 +87,7 @@ SPSS。完整常量与 GIC SPI/INTID 均在 `QcomSocConfig.h`。
 ## 6. 验证
 
 ```
-cd "…/unixnu-piano " / UniXNU-piano
+cd ".../unixnu-piano/UniXNU-piano"
 bash package/soc/Qcom/tests/run-host-tests.sh
 python3 scripts/piano/check-modules.py
 ```

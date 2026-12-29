@@ -22,10 +22,10 @@ partition layout, packaging, and the piano package/scripts (`package/`, `scripts
    constructors** and **zero heap allocation**, are pure C11/C++20, and compile on the macOS
    host with `-Wall -Wextra -Werror`. No retired-board identifiers or comments; use `piano` /
    `UniXNU-piano`.
-4. **Quote every path; use relative make paths.** The workspace root is
-   `unixnu-piano ` (trailing space). Every bash expansion under it must be double-quoted
-   (`"$WS/..."`). GNU make cannot reliably carry that space: run `make -f
-   scripts/piano/piano.mk <Module>` from the repository root (never pass an absolute `-f`).
+4. **Quote every path; use relative make paths.** The workspace root is `unixnu-piano` (no trailing
+   space). Keep bash expansions double-quoted (`"$WS/..."`) for path safety, and invoke GNU make
+   from the repository root with a relative `-f` (`make -f scripts/piano/piano.mk <Module>`, never
+   an absolute `-f`) so paths with spaces never break make variables.
 
 ## Architecture (four layers)
 
@@ -83,7 +83,8 @@ make a change pass; fix the cause or report the blocking condition.
   `kernel.patch_series`, `payload.kernel_args`) replace inherited values: keep the full lists.
 - Hardware values (12 GiB RAM map, CPU enablement, reserved memory, UFS, panel, touch, PMIC,
   firmware hashes) must come from the piano stock FDT/DTB and on-device evidence;
-  `dts/piano.dts` `memory@0` is a zero placeholder until then.
+  `dts/piano.dts` uses the verified 12 GiB SKU map (`memory@8c0000000`, 9 GiB window) from stock
+  `OS4.0.5.0.XPYCNXM` firmware; on-device verification is still required.
 - Reusable drivers/kits belong in their component repositories; shared SM8750 resources belong
   in the pinned `soc:sm8750` repository (`feeds.toml`). Do not duplicate them here.
 - Keep `board.toml`, `feeds.toml` and `porting.toml` valid TOML. After an implementation

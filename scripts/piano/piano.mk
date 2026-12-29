@@ -9,9 +9,9 @@
 #   make -f scripts/piano/piano.mk clean-Common       # clean one module
 #   make -f scripts/piano/piano.mk clean              # clean all outputs
 #
-# The workspace root ends with a space and GNU make cannot reliably carry a space in
-# path-valued variables, so piano.mk derives DEVICE relative to the current directory
-# (`scripts/piano/../..`) and refuses an absolute -f path.  Run it with `make -C "<repo>"`
+# GNU make cannot reliably carry spaces in path-valued variables, so piano.mk derives
+# DEVICE relative to the current directory (`scripts/piano/../..`) and refuses an absolute
+# -f path.  Run it with `make -C "<repo>"`
 # plus a relative -f, or from the repository root.  All shell use of the path must be
 # double-quoted (module.mk does this).
 #
