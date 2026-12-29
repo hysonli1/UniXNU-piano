@@ -21,12 +21,12 @@
 #include <libkern/c++/OSContainers.h>
 
 /* Strong platform seams referenced by Common/debug/DebugUtil.cpp (weak_import there). */
-extern "C" BOOL piano_bootarg_u64(const CHAR8 *key, UINT64 *outValue)
+extern "C" BOOL debug_bootarg_u64(const CHAR8 *key, UINT64 *outValue)
 {
-    return pianoBootArgsLookupU64(key, outValue);
+    return bootArgsLookupU64(key, outValue);
 }
 
-extern "C" VOID piano_console_log_write(const CHAR8 *str)
+extern "C" VOID debug_console_log_write(const CHAR8 *str)
 {
     if (str != nullptr) {
         kprintf("%s", str);
@@ -36,7 +36,7 @@ extern "C" VOID piano_console_log_write(const CHAR8 *str)
 namespace {
 
 /* Zero-initialised .bss: no stack frame carries these. */
-CHAR8 gAdtBootArgsScratch[PIANO_EXTENDED_BOOTARGS_MAX + 1u];
+CHAR8 gAdtBootArgsScratch[BOOTARGS_EXTENDED_MAX + 1u];
 BootLog gBootLog;
 bool gCataloguePersonalitiesRegistered = false;
 
@@ -56,8 +56,8 @@ VOID CopyAdtBootArgs(const OSObject *value)
         if (bytes == nullptr) {
             return;
         }
-        if (length > PIANO_EXTENDED_BOOTARGS_MAX) {
-            length = PIANO_EXTENDED_BOOTARGS_MAX;
+        if (length > BOOTARGS_EXTENDED_MAX) {
+            length = BOOTARGS_EXTENDED_MAX;
         }
         while ((i < length) && (bytes[i] != 0u)) {
             gAdtBootArgsScratch[i] = (CHAR8)bytes[i];
@@ -73,7 +73,7 @@ VOID CopyAdtBootArgs(const OSObject *value)
         if (cString == nullptr) {
             return;
         }
-        while ((i < PIANO_EXTENDED_BOOTARGS_MAX) && (cString[i] != '\0')) {
+        while ((i < BOOTARGS_EXTENDED_MAX) && (cString[i] != '\0')) {
             gAdtBootArgsScratch[i] = cString[i];
             ++i;
         }
@@ -180,7 +180,7 @@ bool PianoBootstrapService::start(IOService *provider)
     gAdtBootArgsScratch[0] = '\0';
     chosen = IORegistryEntry::fromPath("/chosen", gIODTPlane);
     if (chosen != nullptr) {
-        CopyAdtBootArgs(chosen->getProperty(PIANO_ADT_BOOTARGS_PROP));
+        CopyAdtBootArgs(chosen->getProperty(BOOTARGS_ADT_PROP));
         chosen->release();
     }
 

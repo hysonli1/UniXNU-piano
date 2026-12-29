@@ -15,8 +15,8 @@
  * zero MMIO, zero IOKit.
  */
 #pragma once
-#ifndef PIANO_BOARD_PIN_MAP_H
-#define PIANO_BOARD_PIN_MAP_H
+#ifndef BOARD_PIN_MAP_H
+#define BOARD_PIN_MAP_H
 
 #include "types.h"
 
@@ -28,13 +28,13 @@
 #endif
 
 #if defined(__cplusplus) && (__cplusplus >= 201703L)
-#define PIANO_BOARD_PIN_CONSTEXPR inline constexpr
+#define BOARD_PIN_CONSTEXPR inline constexpr
 #elif defined(__cplusplus)
-#define PIANO_BOARD_PIN_CONSTEXPR static constexpr
+#define BOARD_PIN_CONSTEXPR static constexpr
 #elif defined(__GNUC__) || defined(__clang__)
-#define PIANO_BOARD_PIN_CONSTEXPR static const __attribute__((unused))
+#define BOARD_PIN_CONSTEXPR static const __attribute__((unused))
 #else
-#define PIANO_BOARD_PIN_CONSTEXPR static const
+#define BOARD_PIN_CONSTEXPR static const
 #endif
 
 #ifdef __cplusplus
@@ -45,84 +45,84 @@ extern "C" {
  * 1. TLMM Geometry (SM8750 "sun")
  * ============================================================================================ */
 
-#define PIANO_BOARD_TLMM_BASE                 0x0F000000ULL /* pinctrl@f000000 */
-#define PIANO_BOARD_TLMM_SIZE                 ((UINT32)0x01000000u)
-#define PIANO_BOARD_TLMM_GPIO_BASE            0x0F100000ULL /* CTRL register of GPIO 0 */
-#define PIANO_BOARD_TLMM_GPIO_STRIDE          ((UINT32)0x00001000u)
-#define PIANO_BOARD_TLMM_GPIO_COUNT           ((UINT32)216u) /* GPIO 0..215 */
-#define PIANO_BOARD_TLMM_GPIO_CTL_OFFSET      ((UINT32)0x0u)
-#define PIANO_BOARD_TLMM_GPIO_IO_OFFSET       ((UINT32)0x4u)
-#define PIANO_BOARD_TLMM_GPIO_INTR_CFG_OFFSET ((UINT32)0x8u)
-#define PIANO_BOARD_TLMM_GPIO_INTR_STATUS_OFFSET ((UINT32)0xCu)
+#define BOARD_TLMM_BASE                 0x0F000000ULL /* pinctrl@f000000 */
+#define BOARD_TLMM_SIZE                 ((UINT32)0x01000000u)
+#define BOARD_TLMM_GPIO_BASE            0x0F100000ULL /* CTRL register of GPIO 0 */
+#define BOARD_TLMM_GPIO_STRIDE          ((UINT32)0x00001000u)
+#define BOARD_TLMM_GPIO_COUNT           ((UINT32)216u) /* GPIO 0..215 */
+#define BOARD_TLMM_GPIO_CTL_OFFSET      ((UINT32)0x0u)
+#define BOARD_TLMM_GPIO_IO_OFFSET       ((UINT32)0x4u)
+#define BOARD_TLMM_GPIO_INTR_CFG_OFFSET ((UINT32)0x8u)
+#define BOARD_TLMM_GPIO_INTR_STATUS_OFFSET ((UINT32)0xCu)
 
 /* ============================================================================================
  * 2. Named Board Pin Constants (Main TLMM)
  * ============================================================================================ */
 
 /* Display: panel reset + BOE panel id strap. */
-#define PIANO_BOARD_PIN_PANEL_RESET_GPIO      ((UINT32)98u)
-#define PIANO_BOARD_PIN_LCD_ID_GPIO           ((UINT32)100u)
-#define PIANO_BOARD_LCD_VENDOR_BOE            ((UINT32)1u)
+#define BOARD_PIN_PANEL_RESET_GPIO      ((UINT32)98u)
+#define BOARD_PIN_LCD_ID_GPIO           ((UINT32)100u)
+#define BOARD_LCD_VENDOR_BOE            ((UINT32)1u)
 
 /* Touch: Novatek NT36532E interrupt. */
-#define PIANO_BOARD_PIN_TOUCH_IRQ_GPIO        ((UINT32)162u)
+#define BOARD_PIN_TOUCH_IRQ_GPIO        ((UINT32)162u)
 
 /* Backlight: KTZ8866 hardware enable. */
-#define PIANO_BOARD_PIN_BL_HWEN_GPIO          ((UINT32)2u)
+#define BOARD_PIN_BL_HWEN_GPIO          ((UINT32)2u)
 
 /* Audio: 4x FS19xx speaker amplifiers (reset + interrupt pairs). */
-#define PIANO_BOARD_PIN_FS19XX_RST0_GPIO      ((UINT32)107u)
-#define PIANO_BOARD_PIN_FS19XX_RST1_GPIO      ((UINT32)108u)
-#define PIANO_BOARD_PIN_FS19XX_RST2_GPIO      ((UINT32)128u)
-#define PIANO_BOARD_PIN_FS19XX_RST3_GPIO      ((UINT32)129u)
-#define PIANO_BOARD_PIN_FS19XX_IRQ0_GPIO      ((UINT32)66u)
-#define PIANO_BOARD_PIN_FS19XX_IRQ1_GPIO      ((UINT32)67u)
-#define PIANO_BOARD_PIN_FS19XX_IRQ2_GPIO      ((UINT32)81u)
-#define PIANO_BOARD_PIN_FS19XX_IRQ3_GPIO      ((UINT32)84u)
+#define BOARD_PIN_FS19XX_RST0_GPIO      ((UINT32)107u)
+#define BOARD_PIN_FS19XX_RST1_GPIO      ((UINT32)108u)
+#define BOARD_PIN_FS19XX_RST2_GPIO      ((UINT32)128u)
+#define BOARD_PIN_FS19XX_RST3_GPIO      ((UINT32)129u)
+#define BOARD_PIN_FS19XX_IRQ0_GPIO      ((UINT32)66u)
+#define BOARD_PIN_FS19XX_IRQ1_GPIO      ((UINT32)67u)
+#define BOARD_PIN_FS19XX_IRQ2_GPIO      ((UINT32)81u)
+#define BOARD_PIN_FS19XX_IRQ3_GPIO      ((UINT32)84u)
 
 /* Keyboard: Nanosic WN8030 MCU status/irq/reset. */
-#define PIANO_BOARD_PIN_NANOSIC_STATUS_GPIO   ((UINT32)95u)
-#define PIANO_BOARD_PIN_NANOSIC_IRQ_GPIO      ((UINT32)97u)
-#define PIANO_BOARD_PIN_NANOSIC_RST_GPIO      ((UINT32)188u)
+#define BOARD_PIN_NANOSIC_STATUS_GPIO   ((UINT32)95u)
+#define BOARD_PIN_NANOSIC_IRQ_GPIO      ((UINT32)97u)
+#define BOARD_PIN_NANOSIC_RST_GPIO      ((UINT32)188u)
 
 /* Pogo keyboard dock. kb_back/front share the folio hall pads (gpio11/gpio80). */
-#define PIANO_BOARD_PIN_POGO_KB_BACK_GPIO     ((UINT32)11u)
-#define PIANO_BOARD_PIN_POGO_KB_FRONT_GPIO    ((UINT32)80u)
-#define PIANO_BOARD_PIN_POGO_LP_NEN_GPIO      ((UINT32)99u)
-#define PIANO_BOARD_PIN_POGO_REV_BOOST_GPIO   ((UINT32)120u)
-#define PIANO_BOARD_PIN_POGO_REV_TXON_GPIO    ((UINT32)14u)
+#define BOARD_PIN_POGO_KB_BACK_GPIO     ((UINT32)11u)
+#define BOARD_PIN_POGO_KB_FRONT_GPIO    ((UINT32)80u)
+#define BOARD_PIN_POGO_LP_NEN_GPIO      ((UINT32)99u)
+#define BOARD_PIN_POGO_REV_BOOST_GPIO   ((UINT32)120u)
+#define BOARD_PIN_POGO_REV_TXON_GPIO    ((UINT32)14u)
 
 /* Hall: folio table/lid switches (same two pads as the pogo rows above). */
-#define PIANO_BOARD_PIN_HALL_TABLE_GPIO       ((UINT32)11u)
-#define PIANO_BOARD_PIN_HALL_LID_GPIO         ((UINT32)80u)
+#define BOARD_PIN_HALL_TABLE_GPIO       ((UINT32)11u)
+#define BOARD_PIN_HALL_LID_GPIO         ((UINT32)80u)
 
 /* Fingerprint and NFC / NTAG interrupts. */
-#define PIANO_BOARD_PIN_FP_IRQ_GPIO           ((UINT32)85u)
-#define PIANO_BOARD_PIN_NTAG_IRQ_GPIO         ((UINT32)209u)
+#define BOARD_PIN_FP_IRQ_GPIO           ((UINT32)85u)
+#define BOARD_PIN_NTAG_IRQ_GPIO         ((UINT32)209u)
 
 /* Wi-Fi / Bluetooth (WCN7860 "peach") and USB role switch. */
-#define PIANO_BOARD_PIN_WLAN_EN_GPIO          ((UINT32)16u)
-#define PIANO_BOARD_PIN_BT_SW_GPIO            ((UINT32)18u)
-#define PIANO_BOARD_PIN_WLAN_SW_GPIO          ((UINT32)19u)
-#define PIANO_BOARD_PIN_HOST_SOL_GPIO         ((UINT32)202u)
-#define PIANO_BOARD_PIN_DEV_SOL_GPIO          ((UINT32)203u)
-#define PIANO_BOARD_PIN_PCIE0_CLKREQ_GPIO     ((UINT32)103u)
+#define BOARD_PIN_WLAN_EN_GPIO          ((UINT32)16u)
+#define BOARD_PIN_BT_SW_GPIO            ((UINT32)18u)
+#define BOARD_PIN_WLAN_SW_GPIO          ((UINT32)19u)
+#define BOARD_PIN_HOST_SOL_GPIO         ((UINT32)202u)
+#define BOARD_PIN_DEV_SOL_GPIO          ((UINT32)203u)
+#define BOARD_PIN_PCIE0_CLKREQ_GPIO     ((UINT32)103u)
 
 /* ============================================================================================
  * 3. Pin Truth Table
  * ============================================================================================ */
 
-typedef struct PianoBoardPin {
+typedef struct BoardPin {
     const CHAR8 *name;
     const CHAR8 *subsystem;
     UINT32       gpio;   /* 0..215 on SM8750 */
     const CHAR8 *role;   /* "irq" / "reset" / "enable" / "id" / "status" / "control" / "clkreq" */
     BOOL         shared; /* TRUE iff the same pad is intentionally listed for another function */
-} PianoBoardPin;
+} BoardPin;
 
-#define PIANO_BOARD_PIN_COUNT 30u
+#define BOARD_PIN_COUNT 30u
 
-PIANO_BOARD_PIN_CONSTEXPR PianoBoardPin kPianoBoardPins[PIANO_BOARD_PIN_COUNT] = {
+BOARD_PIN_CONSTEXPR BoardPin kBoardPins[BOARD_PIN_COUNT] = {
     /* Display (2 pins) */
     { "panel_reset", "display", 98u, "reset", FALSE },
     { "lcd_id", "display", 100u, "id", FALSE },
@@ -178,23 +178,23 @@ PIANO_BOARD_PIN_CONSTEXPR PianoBoardPin kPianoBoardPins[PIANO_BOARD_PIN_COUNT] =
  * 4. Firmware-Reserved GPIOs (gpio-reserved-ranges in the piano stock DT)
  * ============================================================================================ */
 
-typedef struct PianoBoardGpioRange {
+typedef struct BoardGpioRange {
     UINT32 first;
     UINT32 count;
-} PianoBoardGpioRange;
+} BoardGpioRange;
 
-#define PIANO_BOARD_RESERVED_GPIO_RANGE_COUNT 3u
-#define PIANO_BOARD_RESERVED_GPIO_COUNT       9u
+#define BOARD_RESERVED_GPIO_RANGE_COUNT 3u
+#define BOARD_RESERVED_GPIO_COUNT       9u
 
-PIANO_BOARD_PIN_CONSTEXPR PianoBoardGpioRange
-    kPianoReservedGpioRanges[PIANO_BOARD_RESERVED_GPIO_RANGE_COUNT] = {
+BOARD_PIN_CONSTEXPR BoardGpioRange
+    kBoardReservedGpioRanges[BOARD_RESERVED_GPIO_RANGE_COUNT] = {
         { 36u, 4u }, /* 36..39 */
         { 48u, 4u }, /* 48..51 */
         { 74u, 1u }, /* 74     */
     };
 
-PIANO_BOARD_PIN_CONSTEXPR UINT32
-    kPianoReservedGpios[PIANO_BOARD_RESERVED_GPIO_COUNT] = {
+BOARD_PIN_CONSTEXPR UINT32
+    kBoardReservedGpios[BOARD_RESERVED_GPIO_COUNT] = {
         36u, 37u, 38u, 39u, 48u, 49u, 50u, 51u, 74u,
     };
 
@@ -202,18 +202,18 @@ PIANO_BOARD_PIN_CONSTEXPR UINT32
  * 5. Pure Helpers
  * ============================================================================================ */
 
-static inline UINT64 pianoBoardPinPhys(UINT32 gpio)
+static inline UINT64 boardPinPhys(UINT32 gpio)
 {
-    return PIANO_BOARD_TLMM_GPIO_BASE + (UINT64)gpio * (UINT64)PIANO_BOARD_TLMM_GPIO_STRIDE;
+    return BOARD_TLMM_GPIO_BASE + (UINT64)gpio * (UINT64)BOARD_TLMM_GPIO_STRIDE;
 }
 
-static inline BOOL pianoBoardGpioIsReserved(UINT32 gpio)
+static inline BOOL boardGpioIsReserved(UINT32 gpio)
 {
     UINT32 index;
 
-    for (index = 0u; index < PIANO_BOARD_RESERVED_GPIO_RANGE_COUNT; ++index) {
-        const UINT32 first = kPianoReservedGpioRanges[index].first;
-        const UINT32 count = kPianoReservedGpioRanges[index].count;
+    for (index = 0u; index < BOARD_RESERVED_GPIO_RANGE_COUNT; ++index) {
+        const UINT32 first = kBoardReservedGpioRanges[index].first;
+        const UINT32 count = kBoardReservedGpioRanges[index].count;
         if ((gpio >= first) && (gpio < (first + count))) {
             return TRUE;
         }

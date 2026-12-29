@@ -50,18 +50,18 @@
  * command line within PIANO_BOOTARG_LEGACY_TEXT_MAX bytes and leave headroom
  * for XNU's own appended arguments.
  * ============================================================================ */
-#define PIANO_BOOTARG_LEGACY_TEXT_MAX    1023u /* usable characters before truncation */
-#define PIANO_BOOTARG_LEGACY_BUFFER_MAX  1024u /* including the terminating NUL */
-#define PIANO_BOOTARG_KEY_MAX            40u   /* longest key we construct, including NUL */
+#define DBG_BOOTARG_LEGACY_TEXT_MAX    1023u /* usable characters before truncation */
+#define DBG_BOOTARG_LEGACY_BUFFER_MAX  1024u /* including the terminating NUL */
+#define DBG_BOOTARG_KEY_MAX            40u   /* longest key we construct, including NUL */
 
 /* `piano-log-<module>-<v|d|i|w|e>=<hex64>`: per-module, per-level submodule bitmask.
  * `<module>` is the third column of debug/DebugTags.def (the short argName). */
-#define PIANO_BOOTARG_LOG_PREFIX         "piano-log-"
-#define PIANO_BOOTARG_LOG_LEVEL_V        'v'
-#define PIANO_BOOTARG_LOG_LEVEL_D        'd'
-#define PIANO_BOOTARG_LOG_LEVEL_I        'i'
-#define PIANO_BOOTARG_LOG_LEVEL_W        'w'
-#define PIANO_BOOTARG_LOG_LEVEL_E        'e'
+#define DBG_BOOTARG_LOG_PREFIX         "piano-log-"
+#define DBG_BOOTARG_LOG_LEVEL_V        'v'
+#define DBG_BOOTARG_LOG_LEVEL_D        'd'
+#define DBG_BOOTARG_LOG_LEVEL_I        'i'
+#define DBG_BOOTARG_LOG_LEVEL_W        'w'
+#define DBG_BOOTARG_LOG_LEVEL_E        'e'
 
 /* Submodule bit number -> single-bit 64-bit mask, for module default masks. */
 #define DEBUGUTIL_SUB_BIT(sub)      (1ULL << static_cast<UINT32>(sub))
@@ -134,18 +134,18 @@ static constexpr UINT64 MASK_SUB_ALL  = ~0ULL;
  * ============================================================================ */
 #if defined(DEBUGUTIL_RELEASE) ||                                                \
     (!defined(DEBUG) && !defined(DEVELOPMENT) && !defined(DEBUGUTIL_HOSTED))
-#  ifndef PIANO_COMPILE_LOG_V
-#    define PIANO_COMPILE_LOG_V 0
+#  ifndef DBG_COMPILE_LOG_V
+#    define DBG_COMPILE_LOG_V 0
 #  endif
-#  ifndef PIANO_COMPILE_LOG_D
-#    define PIANO_COMPILE_LOG_D 0
+#  ifndef DBG_COMPILE_LOG_D
+#    define DBG_COMPILE_LOG_D 0
 #  endif
 #else
-#  ifndef PIANO_COMPILE_LOG_V
-#    define PIANO_COMPILE_LOG_V 1
+#  ifndef DBG_COMPILE_LOG_V
+#    define DBG_COMPILE_LOG_V 1
 #  endif
-#  ifndef PIANO_COMPILE_LOG_D
-#    define PIANO_COMPILE_LOG_D 1
+#  ifndef DBG_COMPILE_LOG_D
+#    define DBG_COMPILE_LOG_D 1
 #  endif
 #endif
 
@@ -264,9 +264,9 @@ private:
  * 5. Logging macros (always carry module + submodule; no legacy variants)
  * ============================================================================ */
 #if defined(__FILE_NAME__)
-#  define PIANO_DEBUG_FILE() (__FILE_NAME__)
+#  define DBG_SOURCE_FILE() (__FILE_NAME__)
 #else
-static inline const CHAR8 *pianoDebugFileBase(const CHAR8 *path)
+static inline const CHAR8 *debugFileBase(const CHAR8 *path)
 {
     const CHAR8 *base = path;
     while (*path != '\0') {
@@ -277,38 +277,38 @@ static inline const CHAR8 *pianoDebugFileBase(const CHAR8 *path)
     }
     return base;
 }
-#  define PIANO_DEBUG_FILE() pianoDebugFileBase(__FILE__)
+#  define DBG_SOURCE_FILE() debugFileBase(__FILE__)
 #endif
 
 #define LOG_AT_(MOD, LVL_IDX, LVL_STR, SUB, FMT, ...)                            \
     do {                                                                         \
-        const ::ModuleSubTrait<(MOD)>::Type piano_log_sub_ = (SUB);              \
-        if (DEBUGUTIL_UNLIKELY(::DebugUtil::ShouldLog<(MOD)>((LVL_IDX), piano_log_sub_))) { \
+        const ::ModuleSubTrait<(MOD)>::Type dbg_log_sub_ = (SUB);              \
+        if (DEBUGUTIL_UNLIKELY(::DebugUtil::ShouldLog<(MOD)>((LVL_IDX), dbg_log_sub_))) { \
             ::DebugUtil::LogPrint(                                               \
                 "[" LVL_STR " %s::%s] %s:" DEBUGUTIL_STR(__LINE__) " %s() " FMT, \
                 ::DebugUtil::ModuleName((MOD)),                                  \
-                ::DebugUtil::SubName((MOD), static_cast<UINT32>(piano_log_sub_)),\
-                PIANO_DEBUG_FILE(), __func__, ##__VA_ARGS__);                    \
+                ::DebugUtil::SubName((MOD), static_cast<UINT32>(dbg_log_sub_)),\
+                DBG_SOURCE_FILE(), __func__, ##__VA_ARGS__);                    \
         }                                                                        \
     } while (0)
 
 #define LOG_ALWAYS(MOD, SUB, FMT, ...)                                           \
     do {                                                                         \
-        const ::ModuleSubTrait<(MOD)>::Type piano_log_sub_ = (SUB);              \
+        const ::ModuleSubTrait<(MOD)>::Type dbg_log_sub_ = (SUB);              \
         ::DebugUtil::LogPrint(                                                   \
             "[A %s::%s] %s:" DEBUGUTIL_STR(__LINE__) " %s() " FMT,               \
             ::DebugUtil::ModuleName((MOD)),                                      \
-            ::DebugUtil::SubName((MOD), static_cast<UINT32>(piano_log_sub_)),    \
-            PIANO_DEBUG_FILE(), __func__, ##__VA_ARGS__);                        \
+            ::DebugUtil::SubName((MOD), static_cast<UINT32>(dbg_log_sub_)),    \
+            DBG_SOURCE_FILE(), __func__, ##__VA_ARGS__);                        \
     } while (0)
 
-#if PIANO_COMPILE_LOG_V
+#if DBG_COMPILE_LOG_V
 #  define LOG_VERBOSE(MOD, SUB, FMT, ...) LOG_AT_(MOD, LVL_V, "V", SUB, FMT, ##__VA_ARGS__)
 #else
 #  define LOG_VERBOSE(MOD, SUB, FMT, ...) do { } while (0)
 #endif
 
-#if PIANO_COMPILE_LOG_D
+#if DBG_COMPILE_LOG_D
 #  define LOG_DEBUG(MOD, SUB, FMT, ...)   LOG_AT_(MOD, LVL_D, "D", SUB, FMT, ##__VA_ARGS__)
 #else
 #  define LOG_DEBUG(MOD, SUB, FMT, ...)   do { } while (0)

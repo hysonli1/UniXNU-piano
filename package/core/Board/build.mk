@@ -7,13 +7,13 @@ PROBE_TYPES := c,cxx
 DEBUG_SHELL_SRCS := BoardCmds.cpp
 SRCS := BoardInit.cpp $(DEBUG_SHELL_SRCS)
 
-EXPORTS := piano_board_hwmon_init \
-           piano_board_init_register_all \
-           piano_board_init_run_early \
-           piano_board_init_run_storage \
-           piano_board_init_run_late \
-           piano_board_init_run_all \
-           piano_board_cmds_register_all \
-           piano_board_handle_command
+EXPORTS := board_hwmon_init \
+           board_init_register_all \
+           board_init_run_early \
+           board_init_run_storage \
+           board_init_run_late \
+           board_init_run_all \
+           board_cmds_register_all \
+           board_handle_command
 
 include $(BUILD_MODULE)

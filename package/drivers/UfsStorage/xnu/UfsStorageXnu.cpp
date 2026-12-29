@@ -41,7 +41,7 @@ IOService *PianoUfsStorageService::probe(IOService *provider, SInt32 *score)
         return nullptr;
     }
     /* Stage 0 INERT: match nothing, map nothing, touch no MMIO. */
-    if (pianoFeatureGetStage(PIANO_SW_UFS) == PIANO_DRV_STAGE_INERT) {
+    if (featureGetStage(FEATURE_SW_UFS) == DRV_STAGE_INERT) {
         return nullptr;
     }
     if (score != nullptr) {
@@ -55,7 +55,7 @@ bool PianoUfsStorageService::start(IOService *provider)
     if (provider == nullptr) {
         return false;
     }
-    if (pianoFeatureGetStage(PIANO_SW_UFS) == PIANO_DRV_STAGE_INERT) {
+    if (featureGetStage(FEATURE_SW_UFS) == DRV_STAGE_INERT) {
         return false;
     }
     if (!IOService::start(provider)) {

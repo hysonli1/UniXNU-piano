@@ -24,11 +24,11 @@ constexpr UINT32 kTouchDefaultMaxRead = 8u * 1024u;
 struct TouchDriverState {
     TouchPlatformOps ops;
     BOOL opsBound;
-    PianoDriverStage stage;
+    DriverStage stage;
     UINT32 nativeMode;
     UINT32 flipArg;
     UINT32 flipMask;
-    PianoPanelVariant panel;
+    PanelVariant panel;
     BOOL initialized;
     BOOL identified;
     BOOL firmwareValid;
@@ -178,7 +178,7 @@ VOID piano_touch_bind_ops(const TouchPlatformOps *ops)
     gTouch.opsBound = TRUE;
 }
 
-PianoDriverStage piano_touch_stage(VOID)
+DriverStage piano_touch_stage(VOID)
 {
     return gTouch.stage;
 }
@@ -193,7 +193,7 @@ UINT32 piano_touch_flip_mask(VOID)
     return gTouch.flipMask;
 }
 
-PianoPanelVariant piano_touch_panel_variant(VOID)
+PanelVariant piano_touch_panel_variant(VOID)
 {
     return gTouch.panel;
 }
@@ -206,13 +206,13 @@ BOOL piano_touch_init(VOID)
     gTouch.ops = savedOps;
     gTouch.opsBound = savedBound;
 
-    const PianoDriverStage stage = pianoFeatureGetStage(PIANO_SW_TOUCH);
+    const DriverStage stage = featureGetStage(FEATURE_SW_TOUCH);
     gTouch.stage = stage;
-    gTouch.nativeMode = pianoFeatureGetParam(PIANO_PARAM_TOUCH_NATIVE);
-    gTouch.flipArg = pianoFeatureGetParam(PIANO_PARAM_TOUCH_FLIP);
+    gTouch.nativeMode = featureGetParam(FEATURE_PARAM_TOUCH_NATIVE);
+    gTouch.flipArg = featureGetParam(FEATURE_PARAM_TOUCH_FLIP);
 
     /* Stage 0: inert.  No SPI, no GPIO, no sleep, no host command. */
-    if (stage == PIANO_DRV_STAGE_INERT) {
+    if (stage == DRV_STAGE_INERT) {
         return FALSE;
     }
     if (!gTouch.opsBound || gTouch.ops.spiXfer == 0) {
@@ -220,16 +220,16 @@ BOOL piano_touch_init(VOID)
     }
 
     /* Read-only GPIO100 panel strap (1 = BOE, 0 = CSOT, other = unknown). */
-    gTouch.panel = PIANO_PANEL_UNKNOWN;
+    gTouch.panel = PANEL_VARIANT_UNKNOWN;
     if (gTouch.ops.readGpio100 != 0) {
         const INT32 level = touchReadGpio100(gTouch.ops.ctx);
-        gTouch.panel = pianoPanelFromGpio100(level);
+        gTouch.panel = panelVariantFromGpio100(level);
     }
 
     /* piano-touch-flip: 0 = auto (BOE -> flipY 0, CSOT -> flipY 1, unknown assumes CSOT),
      * 1/2/3 explicit bits (bit 0 X, bit 1 Y). */
     if (gTouch.flipArg == 0u) {
-        gTouch.flipMask = (gTouch.panel == PIANO_PANEL_BOE_NT36532E) ? 0u : 2u;
+        gTouch.flipMask = (gTouch.panel == PANEL_VARIANT_BOE_NT36532E) ? 0u : 2u;
     } else {
         gTouch.flipMask = gTouch.flipArg & 3u;
     }
@@ -242,7 +242,7 @@ BOOL piano_touch_init(VOID)
     }
     gTouch.identified = TRUE;
 
-    if (stage == PIANO_DRV_STAGE_SURVEY) {
+    if (stage == DRV_STAGE_SURVEY) {
         gTouch.initialized = TRUE;
         return TRUE;
     }
@@ -278,7 +278,7 @@ BOOL piano_touch_init(VOID)
         return FALSE;
     }
 
-    if (stage == PIANO_DRV_STAGE_INIT) {
+    if (stage == DRV_STAGE_INIT) {
         gTouch.initialized = TRUE;
         return TRUE;
     }
@@ -296,7 +296,7 @@ BOOL piano_touch_init(VOID)
 
 BOOL piano_touch_process_frame(const UINT8 *thpBlock, UINT32 blockLen, UINT64 nowMs)
 {
-    if (gTouch.stage != PIANO_DRV_STAGE_ACTIVE || !gTouch.initialized) {
+    if (gTouch.stage != DRV_STAGE_ACTIVE || !gTouch.initialized) {
         return FALSE;
     }
     if (thpBlock == 0 || blockLen < piano_touch::kTouchTransportBytes) {
@@ -359,7 +359,7 @@ BOOL piano_touch_latest_hid_report(UINT8 outReport[49], UINT32 *outLen)
     if (outReport == 0) {
         return FALSE;
     }
-    if (gTouch.stage != PIANO_DRV_STAGE_ACTIVE || !gTouch.initialized) {
+    if (gTouch.stage != DRV_STAGE_ACTIVE || !gTouch.initialized) {
         return FALSE;
     }
     for (UINT32 i = 0u; i < kTouchReportBytes; ++i) {

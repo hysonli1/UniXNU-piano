@@ -100,8 +100,8 @@ INT32 touchHwInit(TouchHwAdapter *hw, const QcomGeniIo *seIo,
             return rc;
         }
         /* The Board firmware-reserved pads are never owned by this driver. */
-        for (UINT32 i = 0u; i < (UINT32)ARRAY_SIZE(kPianoReservedGpios); ++i) {
-            (VOID)qcomTlmmReserve(&hw->tlmm, kPianoReservedGpios[i]);
+        for (UINT32 i = 0u; i < (UINT32)ARRAY_SIZE(kBoardReservedGpios); ++i) {
+            (VOID)qcomTlmmReserve(&hw->tlmm, kBoardReservedGpios[i]);
         }
         hw->tlmmReady = TRUE;
     }
@@ -167,7 +167,7 @@ INT32 touchHwReadGpio100(VOID *ctx)
         return -1;
     }
     BOOL level = (BOOL)0;
-    if (qcomTlmmGetInput(&hw->tlmm, PIANO_BOARD_PIN_LCD_ID_GPIO, &level) != QCOM_OK) {
+    if (qcomTlmmGetInput(&hw->tlmm, BOARD_PIN_LCD_ID_GPIO, &level) != QCOM_OK) {
         return -1;
     }
     return level ? 1 : 0;
@@ -179,7 +179,7 @@ BOOL touchHwIrqStatus(TouchHwAdapter *hw, UINT32 *outStatus)
         return FALSE;
     }
     UINT32 status = 0u;
-    if (qcomTlmmIrqStatus(&hw->tlmm, PIANO_BOARD_PIN_TOUCH_IRQ_GPIO, &status) != QCOM_OK) {
+    if (qcomTlmmIrqStatus(&hw->tlmm, BOARD_PIN_TOUCH_IRQ_GPIO, &status) != QCOM_OK) {
         return FALSE;
     }
     *outStatus = status;
@@ -191,7 +191,7 @@ BOOL touchHwIrqClear(TouchHwAdapter *hw, UINT32 bits)
     if (hw == 0 || hw->tlmmReady == FALSE) {
         return FALSE;
     }
-    return (qcomTlmmIrqClear(&hw->tlmm, PIANO_BOARD_PIN_TOUCH_IRQ_GPIO, bits) == QCOM_OK)
+    return (qcomTlmmIrqClear(&hw->tlmm, BOARD_PIN_TOUCH_IRQ_GPIO, bits) == QCOM_OK)
                ? TRUE
                : FALSE;
 }
@@ -228,33 +228,33 @@ const CHAR8 *touchHwFirmwarePath(TouchHwAdapter *hw)
     return (level == 1) ? PIANO_TOUCH_FW_BOE_PATH : PIANO_TOUCH_FW_CSOT_PATH;
 }
 
-INT32 touchHwLoadFirmware(TouchHwAdapter *hw, const PianoFirmwareReader *reader,
+INT32 touchHwLoadFirmware(TouchHwAdapter *hw, const FirmwareReader *reader,
                           const CHAR8 *boeName, const CHAR8 *csotName,
                           UINT8 *buffer, UINT32 capacity, UINT32 *outBytes,
                           const UINT8 *expectedSha256)
 {
     if (hw == 0 || reader == 0 || buffer == 0 || outBytes == 0) {
-        return PIANO_FW_ERR_ARG;
+        return FW_LDR_ERR_ARG;
     }
     *outBytes = 0u;
 
     const CHAR8 *name = touchHwSelectName(hw, boeName, csotName);
     if (expectedSha256 != 0) {
         UINT8 chunk[256];
-        const INT32 vrc = pianoFirmwareVerifySha256(reader, name, expectedSha256, chunk,
+        const INT32 vrc = fwLoaderVerifySha256(reader, name, expectedSha256, chunk,
                                                      (UINT32)sizeof(chunk));
-        if (vrc != PIANO_FW_OK) {
+        if (vrc != FW_LDR_OK) {
             return vrc;
         }
     }
 
     UINT32 size = 0u;
-    INT32 rc = pianoFirmwareSize(reader, name, &size);
-    if (rc != PIANO_FW_OK) {
+    INT32 rc = fwLoaderSize(reader, name, &size);
+    if (rc != FW_LDR_OK) {
         return rc;
     }
     if (size == 0u || size > capacity || size > PIANO_TOUCH_FW_MAX_BYTES) {
-        return PIANO_FW_ERR_RANGE;
+        return FW_LDR_ERR_RANGE;
     }
 
     UINT32 offset = 0u;
@@ -264,17 +264,17 @@ INT32 touchHwLoadFirmware(TouchHwAdapter *hw, const PianoFirmwareReader *reader,
             want = 0x00010000u;
         }
         UINT32 got = 0u;
-        rc = pianoFirmwareRead(reader, name, offset, buffer + offset, want, &got);
-        if (rc != PIANO_FW_OK) {
+        rc = fwLoaderRead(reader, name, offset, buffer + offset, want, &got);
+        if (rc != FW_LDR_OK) {
             return rc;
         }
         if (got == 0u) {
-            return PIANO_FW_ERR_IO;
+            return FW_LDR_ERR_IO;
         }
         offset += got;
     }
     *outBytes = offset;
-    return PIANO_FW_OK;
+    return FW_LDR_OK;
 }
 
 } /* extern "C" */

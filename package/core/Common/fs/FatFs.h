@@ -13,8 +13,8 @@
  *
  * This unit is pure: no IOKit, no MMIO, no globals; the host test compiles it directly and
  * the caller passes its own block-read callback. */
-#ifndef PIANO_FAT_FS_H
-#define PIANO_FAT_FS_H
+#ifndef CORE_COMMON_FAT_FS_H
+#define CORE_COMMON_FAT_FS_H
 
 #include "types.h"
 
@@ -22,26 +22,26 @@
 extern "C" {
 #endif
 
-#define PIANO_FAT_BLOCK_BYTES      4096u
-#define PIANO_FAT_MAX_SECTOR_BYTES 4096u
-#define PIANO_FAT_MAX_NAME         128u
-#define PIANO_FAT_MAX_PATH         128u
-#define PIANO_FAT_EOC              0xffffffffu
+#define FATFS_BLOCK_BYTES      4096u
+#define FATFS_MAX_SECTOR_BYTES 4096u
+#define FATFS_MAX_NAME         128u
+#define FATFS_MAX_PATH         128u
+#define FATFS_EOC              0xffffffffu
 
 /* Reads count4k blocks of 4096 bytes at 4 KiB LBA lba4k into dst; 0 on success. */
-typedef INT32 (*PianoFatReadBlocks)(void *context, UINT64 lba4k, UINT32 count4k, UINT8 *dst);
+typedef INT32 (*FatReadBlocksFn)(void *context, UINT64 lba4k, UINT32 count4k, UINT8 *dst);
 
 enum {
-    PianoFatOk = 0,
-    PianoFatBadArg = -1,
-    PianoFatIoError = -2,
-    PianoFatNotFound = -3,
-    PianoFatBadFormat = -4,
-    PianoFatRange = -5,
+    FatOk = 0,
+    FatBadArg = -1,
+    FatIoError = -2,
+    FatNotFound = -3,
+    FatBadFormat = -4,
+    FatRange = -5,
 };
 
 typedef struct {
-    PianoFatReadBlocks read_blocks;
+    FatReadBlocksFn read_blocks;
     void *context;
     UINT64 part_first_lba;   /* 4 KiB LBA of the volume start */
     UINT64 part_blocks;      /* 4 KiB blocks of the volume */
@@ -58,33 +58,33 @@ typedef struct {
     UINT32 cluster_limit;    /* one past the last valid cluster number */
     UINT32 total_clusters;
     UINT8 *scratch;                          /* points to scratch_buf; avoids 4 KiB stack frames */
-    UINT8  scratch_buf[PIANO_FAT_BLOCK_BYTES];
-} PianoFatVolume;
+    UINT8  scratch_buf[FATFS_BLOCK_BYTES];
+} FatVolume;
 
 typedef struct {
     UINT32 first_cluster;
     UINT32 size;
     UINT8 attr;             /* 0x10 = directory, 0x08 = volume label */
-} PianoFatFile;
+} FatFile;
 
 /* Directory visitor: return 1 to stop the walk. The name is the long name when the
  * entry has one, else the formatted 8.3 name. */
-typedef INT32 (*PianoFatVisitor)(void *context, const CHAR8 *name, const PianoFatFile *file);
+typedef INT32 (*FatVisitor)(void *context, const CHAR8 *name, const FatFile *file);
 
 /* Mounts the volume that starts at part_first_lba (4 KiB units) and is part_blocks long. */
-INT32 piano_fat_mount(PianoFatVolume *vol, PianoFatReadBlocks read_blocks, void *context,
+INT32 fatfs_mount(FatVolume *vol, FatReadBlocksFn read_blocks, void *context,
                      UINT64 part_first_lba, UINT64 part_blocks);
 
 /* Locates a file or directory by case-insensitive path ("image/app.mdt", "/image"). */
-INT32 piano_fat_find_path(const PianoFatVolume *vol, const CHAR8 *path, PianoFatFile *out);
+INT32 fatfs_find_path(const FatVolume *vol, const CHAR8 *path, FatFile *out);
 
 /* Reads length bytes of an opened file at offset (the range must lie inside the file). */
-INT32 piano_fat_read_file(const PianoFatVolume *vol, const PianoFatFile *file,
+INT32 fatfs_read_file(const FatVolume *vol, const FatFile *file,
                          UINT64 offset, void *dst, BYTES length);
 
 /* Walks the entries of a directory; path may be null or "/" for the root. */
-INT32 piano_fat_list_dir(const PianoFatVolume *vol, const CHAR8 *path,
-                        PianoFatVisitor visitor, void *context);
+INT32 fatfs_list_dir(const FatVolume *vol, const CHAR8 *path,
+                        FatVisitor visitor, void *context);
 
 #ifdef __cplusplus
 }

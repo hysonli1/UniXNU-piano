@@ -11,11 +11,11 @@ binds those ops to the real Qcom GENI SPI / TLMM / FirmwareLoader blocks, and
 
 | Item | Value |
 | --- | --- |
-| Bus | `qupv3_se2_spi`, `PIANO_BOARD_BUS_SE2_SPI_BASE` = `0x00A88000` |
+| Bus | `qupv3_se2_spi`, `BOARD_BUS_SE2_SPI_BASE` = `0x00A88000` |
 | Framing | SPI CS0, 19.2 MHz, mode 0, 8-bit frames, chip-select-framed full-duplex |
-| Interrupt | `PIANO_BOARD_PIN_TOUCH_IRQ_GPIO` = GPIO162 (GIC SPI 0x163) |
-| Panel ID | `PIANO_BOARD_PIN_LCD_ID_GPIO` = GPIO100 (1 = BOE, 0 = CSOT) |
-| Panel | 3200 x 2136 (`PIANO_BOARD_DISPLAY_WIDTH/HEIGHT`) |
+| Interrupt | `BOARD_PIN_TOUCH_IRQ_GPIO` = GPIO162 (GIC SPI 0x163) |
+| Panel ID | `BOARD_PIN_LCD_ID_GPIO` = GPIO100 (1 = BOE, 0 = CSOT) |
+| Panel | 3200 x 2136 (`BOARD_DISPLAY_WIDTH/HEIGHT`) |
 
 `Nt36532Protocol.h` reuses the Board constants (`kTouchSpiSeBase`, `kTouchIrqGpio`,
 `kTouchPanelIdGpio`, static_asserted) and implements the vendor host-download / THP
@@ -39,7 +39,7 @@ protocol over `TouchSpiBus`.
 - `touchHwInit()` binds `QcomGeniSpi` to an already-mapped SE2 window through a
   `QcomGeniIo` callback pair (`0x00A88000`, CS0, mode 0, 19.2 MHz, 100 MHz QUP source,
   clkSel 0) and optionally binds `QcomTlmm` to a GPIO control window.  The Board
-  `kPianoReservedGpios` are marked reserved with `qcomTlmmReserve()` before any use.
+  `kBoardReservedGpios` are marked reserved with `qcomTlmmReserve()` before any use.
 - `touchHwSpiXfer()` segments arbitrary full-duplex transfers into `txFifoDepth * 4`
   byte GENI chunks (16 words when the depth reads zero), calling
   `qcom_geni_spi_transfer(..., keepCs=TRUE)` on every intermediate chunk and
@@ -49,15 +49,15 @@ protocol over `TouchSpiBus`.
   driver's auto-flip default).  GPIO162 helpers read `INTR_STATUS` and write-1-clear it.
 - Firmware is never embedded: `touchHwLoadFirmware()` picks
   `PIANO_TOUCH_FW_BOE_PATH` / `PIANO_TOUCH_FW_CSOT_PATH` (`firmware/piano/nt36532_boe.bin`
-  / `firmware/piano/nt36532_csot.bin`), streams through a `PianoFirmwareReader` into the
+  / `firmware/piano/nt36532_csot.bin`), streams through a `FirmwareReader` into the
   caller's buffer (max 1 MiB) and optionally verifies SHA-256 with
-  `pianoFirmwareVerifySha256()`.  No heap allocation happens in the adapter.
+  `fwLoaderVerifySha256()`.  No heap allocation happens in the adapter.
 
 ## XNU wrapper (`xnu/TouchXnu.cpp`)
 
 - `PianoTouchService : IOService` (`OSDeclareDefaultStructors` /
   `OSDefineMetaClassAndStructors`).  `probe()` returns `nullptr` immediately when
-  `pianoFeatureGetStage(PIANO_SW_TOUCH) == PIANO_DRV_STAGE_INERT`; no
+  `featureGetStage(FEATURE_SW_TOUCH) == DRV_STAGE_INERT`; no
   `mapDeviceMemoryWithIndex()` call happens at stage 0.
 - `start()` maps device memory index 0 (SE2, >= 0x4000) and optional index 1 (TLMM;
   a full 0x0F000000 window is shifted by `0x100000` to the GPIO control block), reads DT
@@ -116,7 +116,7 @@ flags (`Tip | InRange | Valid | Untouch` + 4 padding bits), ContactId `1..8` (`0
 LE16 X/Y `0..32767`.  Physical extent 2368 x 1581 (0.1 mm).  `screenScale`,
 `screenUuidValid`, `screenReport` are provided.
 
-## Stage ladder (PIANO_SW_TOUCH / `piano-touch`, default 0)
+## Stage ladder (FEATURE_SW_TOUCH / `piano-touch`, default 0)
 
 | Stage | Behaviour |
 | --- | --- |
@@ -125,8 +125,8 @@ LE16 X/Y `0..32767`.  Physical extent 2368 x 1581 (0.1 mm).  `screenScale`,
 | 2 INIT | identify + TOUCH-001 validation + host download + calibration check (`0xA3`) + host commands; no frame processing |
 | 3 ACTIVE | full IRQ-first THP decode -> matrix -> tracker -> 49-byte HID report |
 
-Parameters: `piano-touch-native` (`PIANO_PARAM_TOUCH_NATIVE`, 0..2) and
-`piano-touch-flip` (`PIANO_PARAM_TOUCH_FLIP`: 0 = auto, 1 = flipX, 2 = flipY,
+Parameters: `piano-touch-native` (`FEATURE_PARAM_TOUCH_NATIVE`, 0..2) and
+`piano-touch-flip` (`FEATURE_PARAM_TOUCH_FLIP`: 0 = auto, 1 = flipX, 2 = flipY,
 3 = flipX|flipY).  Auto: BOE -> flipY = 0, CSOT -> flipY = 1 (unknown assumes CSOT).
 Explicit 1/2/3 override X/Y directly.  The matrix is row-major 40 rows x 60 columns; X
 runs along columns, Y along rows.
@@ -137,10 +137,10 @@ runs along columns, Y along rows.
 BOOL piano_touch_init(VOID);
 VOID piano_touch_reset(VOID);
 VOID piano_touch_bind_ops(const TouchPlatformOps *ops);
-PianoDriverStage piano_touch_stage(VOID);
+DriverStage piano_touch_stage(VOID);
 UINT32 piano_touch_native_mode(VOID);
 UINT32 piano_touch_flip_mask(VOID);
-PianoPanelVariant piano_touch_panel_variant(VOID);
+PanelVariant piano_touch_panel_variant(VOID);
 BOOL piano_touch_process_frame(const UINT8 *thpBlock, UINT32 blockLen, UINT64 nowMs);
 BOOL piano_touch_latest_hid_report(UINT8 outReport[49], UINT32 *outLen);
 ```

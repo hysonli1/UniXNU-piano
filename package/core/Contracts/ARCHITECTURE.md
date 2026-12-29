@@ -5,7 +5,7 @@ L4 `services/<Mod>` without introducing compile-time dependencies between them.
 
 - `DEPS := Common` (zero hardware, zero IOKit/XNU, zero heap, zero static constructors).
 - Strictly follows `core/Common/types.h` discipline (`UINT*`/`INT*`/`BOOL`/`CHAR8`/`VOID`).
-- `SRCS := Contracts.c`; exports `piano_contracts_abi_version()` plus the boot-args store
+- `SRCS := Contracts.c`; exports `contracts_abi_version()` plus the boot-args store
   and the fixed-struct telemetry slot.
 - `FeatureSwitches.def` is the single source of truth for the stage/param switch enums,
   boot-arg keys, module names and defaults/ranges (`BootArgsContract.h` includes it).
@@ -26,7 +26,7 @@ L4 `services/<Mod>` without introducing compile-time dependencies between them.
 ## Lightweight fixed-struct telemetry slot
 
 The retired L0 `HwMonitor` string-table bus is replaced by one statically allocated
-`PianoTelemetrySnapshot` in `Contracts.c` (zero heap, zero static constructors, fixed
+`TelemetrySnapshot` in `Contracts.c` (zero heap, zero static constructors, fixed
 fields only, no string-table matching).  The slot plus its 1-byte TAS spinlock stay under
 192 bytes of `.bss`.
 
@@ -34,17 +34,17 @@ fields only, no string-table matching).  The slot plus its 1-byte TAS spinlock s
   ACQUIRE) → increment `seq` to odd with a RELEASE store plus a RELEASE fence → update
   the fixed fields → increment `seq` to even with a RELEASE store → release the lock
   (`__atomic_clear`, RELEASE).
-- **Reader protocol.** `pianoTelemetryReadSnapshot()` retries at most 64 times: ACQUIRE
+- **Reader protocol.** `telemetryReadSnapshot()` retries at most 64 times: ACQUIRE
   load `s1`; if odd, retry; copy the struct; ACQUIRE fence; ACQUIRE load `s2`; accept when
   `s1 == s2`.  `out == NULL` or a snapshot that never stabilises returns FALSE (with `*out`
   zeroed), never a torn snapshot.
-- **Writers.** `pianoTelemetryReset`, `pianoTelemetryInitIdentity` (bounded 15-char
+- **Writers.** `telemetryReset`, `telemetryInitIdentity` (bounded 15-char
   board/soc strings, `identityValid` only for two non-empty strings),
-  `pianoTelemetryPublishThermal` (all four channels; `has* == FALSE` clears the value),
-  `pianoTelemetryPublishGpuFreq` (invalid clears the value), `pianoTelemetryPublishDarkIdle`,
-  and `pianoTelemetryPublishPower` (NULL clears the sample).  Each publish stamps
+  `telemetryPublishThermal` (all four channels; `has* == FALSE` clears the value),
+  `telemetryPublishGpuFreq` (invalid clears the value), `telemetryPublishDarkIdle`,
+  and `telemetryPublishPower` (NULL clears the sample).  Each publish stamps
   `updatedContinuousUs`.
-- **Observe formatter.** `pianoTelemetryFormatObserveKv()` reads a snapshot and emits the
+- **Observe formatter.** `telemetryFormatObserveKv()` reads a snapshot and emits the
   exact `key=value\n` schema parsed by `userland/piano-top/piano-top.c`: `board`, `soc`,
   `temp.eacc_mc`, `temp.pacc_mc`, `temp.gpu_mc`, `temp.batt_mc`, `freq.gpu_khz`,
   `dark_idle.mask`, `batt.source_known`, `batt.online`, `batt.pack0_mv`,
@@ -65,11 +65,11 @@ fields only, no string-table matching).  The slot plus its 1-byte TAS spinlock s
   increments, truthfulness omissions, exact `piano-top` schema, overflow boundaries and a
   concurrent writer/reader tear check), plus the production `-O2 -Wframe-larger-than=2048`
   compile and archive gate (sole member `prod_Contracts.o`, 0 static constructors, 13
-  exports: `piano_contracts_abi_version`, `pianoBootArgsStoreInit`,
-  `pianoBootArgsLookupU64`, `pianoFeatureGetStage`, `pianoFeatureGetParam`,
-  `pianoTelemetryReset`, `pianoTelemetryInitIdentity`, `pianoTelemetryPublishThermal`,
-  `pianoTelemetryPublishGpuFreq`, `pianoTelemetryPublishDarkIdle`,
-  `pianoTelemetryPublishPower`, `pianoTelemetryReadSnapshot`,
-  `pianoTelemetryFormatObserveKv`).
+  exports: `contracts_abi_version`, `bootArgsStoreInit`,
+  `bootArgsLookupU64`, `featureGetStage`, `featureGetParam`,
+  `telemetryReset`, `telemetryInitIdentity`, `telemetryPublishThermal`,
+  `telemetryPublishGpuFreq`, `telemetryPublishDarkIdle`,
+  `telemetryPublishPower`, `telemetryReadSnapshot`,
+  `telemetryFormatObserveKv`).
 - The test also compiles `Common/debug/DebugUtil.cpp` without the deleted
-  `PianoCoreBootArgs.h`, proving the boot-arg format constants now live in `DebugUtil.h`.
+  legacy core boot-args header, proving the boot-arg format constants now live in `DebugUtil.h`.

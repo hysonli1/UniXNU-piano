@@ -13,7 +13,7 @@ $(error OsProfile: missing $(_OS_PROFILE_SRC) for OS_PROFILE='$(OS_PROFILE)')
 endif
 
 SRCS    := $(_OS_PROFILE_SRC) MacGlue.c
-EXPORTS := piano_os_identity piano_os_identity_matches piano_os_profile_id \
-           piano_os_build piano_os_hw_model \
+EXPORTS := os_profile_identity os_profile_identity_matches os_profile_id \
+           os_profile_build os_profile_hw_model \
            native_owner_root_accepted native_owner_root_mount_device native_exit_trace
 include $(BUILD_MODULE)

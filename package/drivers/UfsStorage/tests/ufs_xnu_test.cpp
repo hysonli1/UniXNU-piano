@@ -98,8 +98,8 @@ static void envFini(TestEnv *env)
 
 static void setArgs(const char *line)
 {
-    pianoBootArgsStoreReset();
-    (void)pianoBootArgsStoreInit(line, "");
+    bootArgsStoreReset();
+    (void)bootArgsStoreInit(line, "");
 }
 
 static unsigned long long numberProperty(IOService *service, const char *key)
@@ -134,7 +134,7 @@ static void testStage0Probe()
     CHECK(service->start(env.provider) == false);
     CHECK(env.provider->mockMapCount() == 0u);
     CHECK(service->hasMmioMap() == false);
-    CHECK(piano_ufs_storage_stage() == PIANO_DRV_STAGE_INERT);
+    CHECK(piano_ufs_storage_stage() == DRV_STAGE_INERT);
     CHECK(native_owner_root_accepted == 0);
 
     service->release();
@@ -159,12 +159,12 @@ static void testStage1Start()
     CHECK(service->hasMmioMap() == true);
     CHECK(service->mappedLength() == (IOByteCount)sizeof(gRegs));
 
-    CHECK(piano_ufs_storage_stage() == PIANO_DRV_STAGE_SURVEY);
+    CHECK(piano_ufs_storage_stage() == DRV_STAGE_SURVEY);
     CHECK(piano_ufs_storage_write_enabled() == FALSE);
     CHECK(numberProperty(service, "piano-stage") ==
-          (unsigned long long)PIANO_DRV_STAGE_SURVEY);
+          (unsigned long long)DRV_STAGE_SURVEY);
     CHECK(numberProperty(service, "piano-ufs-publish-mode") ==
-          (unsigned long long)PIANO_STORAGE_RAM_VOLATILE);
+          (unsigned long long)STORAGE_MODE_RAM_VOLATILE);
     CHECK(boolProperty(service, "piano-ufs-write-enabled") == false);
 
     const UfsDriverState *st = ufsStorageStateForTest();
@@ -182,7 +182,7 @@ static void testStage1Start()
     CHECK(native_owner_root_accepted == 0);
 
     service->stop(env.provider);
-    CHECK(piano_ufs_storage_stage() == PIANO_DRV_STAGE_INERT);
+    CHECK(piano_ufs_storage_stage() == DRV_STAGE_INERT);
     CHECK(piano_ufs_storage_write_enabled() == FALSE);
     CHECK(service->hasMmioMap() == false);
     CHECK(service->mappedLength() == 0);
@@ -223,9 +223,9 @@ static void testStage3WriteGuard()
     CHECK(env.provider->mockMapCount() == 1u);
     CHECK(service->mockRegistered() == true);
 
-    CHECK(piano_ufs_storage_stage() == PIANO_DRV_STAGE_ACTIVE);
+    CHECK(piano_ufs_storage_stage() == DRV_STAGE_ACTIVE);
     CHECK(piano_ufs_storage_write_enabled() == TRUE);
-    CHECK(piano_ufs_storage_publish_mode() == PIANO_STORAGE_OFFICIAL_MULTI_WINDOW);
+    CHECK(piano_ufs_storage_publish_mode() == STORAGE_MODE_OFFICIAL_MULTI_WINDOW);
     CHECK(numberProperty(service, "piano-stage") == 3u);
     CHECK(numberProperty(service, "piano-ufs-publish-mode") == 1u);
     CHECK(boolProperty(service, "piano-ufs-write-enabled") == true);
@@ -263,7 +263,7 @@ static void testStage3WriteGuard()
     CHECK(native_owner_root_accepted == 0);
 
     service->stop(env.provider);
-    CHECK(piano_ufs_storage_stage() == PIANO_DRV_STAGE_INERT);
+    CHECK(piano_ufs_storage_stage() == DRV_STAGE_INERT);
     CHECK(piano_ufs_storage_write_enabled() == FALSE);
     CHECK(service->hasMmioMap() == false);
     CHECK(service->mappedLength() == 0);
@@ -283,7 +283,7 @@ static void testStage3WriteSwitchOff()
     service->mockSetProvider(env.provider);
 
     CHECK(service->start(env.provider) == true);
-    CHECK(piano_ufs_storage_stage() == PIANO_DRV_STAGE_ACTIVE);
+    CHECK(piano_ufs_storage_stage() == DRV_STAGE_ACTIVE);
     CHECK(piano_ufs_storage_write_enabled() == FALSE);
     CHECK(boolProperty(service, "piano-ufs-write-enabled") == false);
     CHECK(numberProperty(service, "piano-stage") == 3u);
@@ -296,7 +296,7 @@ static void testStage3WriteSwitchOff()
     CHECK(native_owner_root_accepted == 0);
 
     service->stop(env.provider);
-    CHECK(piano_ufs_storage_stage() == PIANO_DRV_STAGE_INERT);
+    CHECK(piano_ufs_storage_stage() == DRV_STAGE_INERT);
     CHECK(service->hasMmioMap() == false);
 
     service->release();
@@ -337,7 +337,7 @@ static void testStartFailureCleanups()
         CHECK(service->start(env.provider) == false);
         CHECK(service->mockRegistered() == false);
         CHECK(service->hasMmioMap() == false);
-        CHECK(piano_ufs_storage_stage() == PIANO_DRV_STAGE_INERT);
+        CHECK(piano_ufs_storage_stage() == DRV_STAGE_INERT);
 
         service->release();
         envFini(&env);

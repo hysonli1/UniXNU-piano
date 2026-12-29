@@ -45,7 +45,7 @@ static_assert(sizeof(kPersonalities) / sizeof(kPersonalities[0]) ==
 /* DebugUtil::BootArgLookupFn wrapper over the Contracts merged 4 KiB store. */
 BOOL BootstrapBootArgLookup(const CHAR8 *key, UINT64 *outValue)
 {
-    return pianoBootArgsLookupU64(key, outValue);
+    return bootArgsLookupU64(key, outValue);
 }
 
 } /* namespace */
@@ -69,7 +69,7 @@ extern "C" BOOL piano_bootstrap_run(const CHAR8 *legacyBootArgs, const CHAR8 *ad
 
     /* On overflow pianoBootArgsStoreInit() clears the store; every switch then falls back
      * to its default (INERT), so this is safe to continue from. */
-    bootArgsOk = pianoBootArgsStoreInit(legacyBootArgs, adtPianoBootArgs);
+    bootArgsOk = bootArgsStoreInit(legacyBootArgs, adtPianoBootArgs);
 
     DebugUtil::SetBootArgLookup(&BootstrapBootArgLookup);
     DebugUtil::SetMasks(TAG_CORE, MASK_I | MASK_W | MASK_E, MASK_SUB_ALL);
@@ -87,8 +87,8 @@ extern "C" BOOL piano_bootstrap_run(const CHAR8 *legacyBootArgs, const CHAR8 *ad
                  "boot-args merge overflow; feature switches fall back to defaults\n");
     }
 
-    piano_board_init_run_early();
-    piano_board_init_run_storage();
+    board_init_run_early();
+    board_init_run_storage();
 
     gBootstrapDone = TRUE;
     return TRUE;
@@ -99,7 +99,7 @@ extern "C" VOID piano_bootstrap_run_late(VOID)
     if (gBootstrapLateDone != FALSE) {
         return;
     }
-    piano_board_init_run_late();
+    board_init_run_late();
     gBootstrapLateDone = TRUE;
 }
 
@@ -107,7 +107,7 @@ extern "C" VOID piano_bootstrap_reset(VOID)
 {
     gBootstrapDone = FALSE;
     gBootstrapLateDone = FALSE;
-    pianoBootArgsStoreReset();
+    bootArgsStoreReset();
 }
 
 extern "C" BOOL piano_bootstrap_is_done(VOID)

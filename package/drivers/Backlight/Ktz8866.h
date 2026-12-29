@@ -46,11 +46,11 @@
 namespace pianobacklight {
 
 /* ---- board wiring (single source of truth: Board/BusMap.h + PinMap.h) ---- */
-constexpr UINT8  kAddress          = PIANO_BOARD_I2C_ADDR_KTZ8866;          /* 0x11 */
-constexpr UINT64 kPrimaryBusBase   = PIANO_BOARD_BUS_HUB_I2C3_BASE;         /* 0x0098C000 */
-constexpr UINT64 kSecondaryBusBase = PIANO_BOARD_BUS_SE8_I2C_BASE;          /* 0x00880000 */
-constexpr UINT32 kHwenGpio         = PIANO_BOARD_PIN_BL_HWEN_GPIO;          /* 2, read-only */
-constexpr UINT32 kPanelIdGpio      = PIANO_BOARD_PIN_LCD_ID_GPIO;           /* 100, read-only */
+constexpr UINT8  kAddress          = BOARD_I2C_ADDR_KTZ8866;          /* 0x11 */
+constexpr UINT64 kPrimaryBusBase   = BOARD_BUS_HUB_I2C3_BASE;         /* 0x0098C000 */
+constexpr UINT64 kSecondaryBusBase = BOARD_BUS_SE8_I2C_BASE;          /* 0x00880000 */
+constexpr UINT32 kHwenGpio         = BOARD_PIN_BL_HWEN_GPIO;          /* 2, read-only */
+constexpr UINT32 kPanelIdGpio      = BOARD_PIN_LCD_ID_GPIO;           /* 100, read-only */
 constexpr UINT32 kIcs              = 2u;
 
 enum : UINT8 {
@@ -209,7 +209,7 @@ public:
         if (cfg_.errorLimit == 0u) {
             cfg_.errorLimit = kErrorLimit;
         }
-        panel_ = PIANO_PANEL_UNKNOWN;
+        panel_ = PANEL_VARIANT_UNKNOWN;
     }
 
     /* Stage 1/2/3: read-only survey of both ICs (+ GPIO100 panel strap). No writes.
@@ -272,9 +272,9 @@ public:
                 bothOk = FALSE;
             }
         }
-        panel_ = PIANO_PANEL_UNKNOWN;
+        panel_ = PANEL_VARIANT_UNKNOWN;
         if (ops_->readGpio100 != 0) {
-            panel_ = pianoPanelFromGpio100(ops_->readGpio100(ops_->ctx));
+            panel_ = panelVariantFromGpio100(ops_->readGpio100(ops_->ctx));
         }
         finish();
         surveyed_ = TRUE;
@@ -316,7 +316,7 @@ public:
     BOOL exponential() const { return exponential_; }
     UINT16 code() const { return code_; }
     BOOL isLit() const { return lit_; }
-    PianoPanelVariant panel() const { return panel_; }
+    PanelVariant panel() const { return panel_; }
     UINT16 floor() const { return cfg_.floor; }
     UINT32 readCount() const { return reads_; }
     UINT32 writeCount() const { return writes_; }
@@ -521,7 +521,7 @@ private:
     BOOL takeover_;
     BOOL faulted_;
     BOOL exponential_;
-    PianoPanelVariant panel_;
+    PanelVariant panel_;
     UINT32 writeFailures_;
     UINT32 reads_;
     UINT32 writes_;

@@ -40,7 +40,7 @@ _Static_assert(sizeof(CHAR8) == 1, "CHAR8");
 _Static_assert(sizeof(ADDRESS) == sizeof(void *), "ADDRESS");
 _Static_assert(sizeof(BYTES) == sizeof(void *), "BYTES");
 _Static_assert(sizeof(OFFSET) == sizeof(void *), "OFFSET");
-int piano_types_c11_probe(void)
+int common_types_c11_probe(void)
 {
     UINT32 table[4];
     return (int)(ARRAY_SIZE(table) + BIT(3) + MASK(0, 3) + AlignUp(3u, 4u));
@@ -67,10 +67,10 @@ static_assert(sizeof(CHAR8) == 1, "CHAR8");
 static_assert(sizeof(ADDRESS) == sizeof(void *), "ADDRESS");
 static_assert(sizeof(BYTES) == sizeof(void *), "BYTES");
 static_assert(sizeof(OFFSET) == sizeof(void *), "OFFSET");
-static_assert(PIANO_BOOTARG_LEGACY_TEXT_MAX == 1023u, "legacy boot-args budget");
-static_assert(PIANO_BOOTARG_LEGACY_BUFFER_MAX == 1024u, "legacy boot-args buffer");
-static_assert(PIANO_BOOTARG_KEY_MAX == 40u, "boot-arg key bound");
-int piano_types_cxx20_probe(void)
+static_assert(DBG_BOOTARG_LEGACY_TEXT_MAX == 1023u, "legacy boot-args budget");
+static_assert(DBG_BOOTARG_LEGACY_BUFFER_MAX == 1024u, "legacy boot-args buffer");
+static_assert(DBG_BOOTARG_KEY_MAX == 40u, "boot-arg key bound");
+int common_types_cxx20_probe(void)
 {
     UINT32 table[4];
     return (int)(ARRAY_SIZE(table) + BIT(3) + MASK(0, 3) + AlignUp(3u, 4u));
@@ -80,7 +80,7 @@ echo "   ok headers compile as C11 and C++20"
 
 CFLAGS_COMMON=(-O1 -g -fno-common -Wall -Wextra -Werror -I "$COMMON")
 CXXFLAGS_COMMON=(-std=c++20 -O1 -g -Wall -Wextra -Werror -fno-exceptions -fno-rtti
-                 -DDEBUGUTIL_HOSTED -DPIANO_TIME_HOST_TEST -I "$COMMON")
+                 -DDEBUGUTIL_HOSTED -DARCH_TIMER_HOST_TEST -I "$COMMON")
 if [ -n "$SAN_FLAGS" ]; then
     # shellcheck disable=SC2206
     SAN_ARRAY=($SAN_FLAGS)
@@ -105,7 +105,7 @@ echo "== non-ASan production compile + archive gate (-Wframe-larger-than=2048)"
 PROD_CFLAGS=(-std=c11 -O2 -fno-common -Wall -Wextra -Werror -Wframe-larger-than=2048
              -I "$COMMON")
 PROD_CXXFLAGS=(-std=c++20 -O2 -fno-common -Wall -Wextra -Werror -Wframe-larger-than=2048
-               -fno-exceptions -fno-rtti -DDEBUGUTIL_HOSTED -DPIANO_TIME_HOST_TEST
+               -fno-exceptions -fno-rtti -DDEBUGUTIL_HOSTED -DARCH_TIMER_HOST_TEST
                -I "$COMMON")
 PROD_OBJS=()
 "$CC" "${PROD_CFLAGS[@]}" -c "$COMMON/fs/FatFs.c" -o "$WORK/prod_FatFs.o"
@@ -123,10 +123,10 @@ echo "   ok 9 production objects passed -Wframe-larger-than=2048"
 "${AR:-ar}" rcs "$WORK/libCommon.a" "${PROD_OBJS[@]}"
 if [ -x "$DEVICE/scripts/piano/archive-gate.sh" ]; then
     "$DEVICE/scripts/piano/archive-gate.sh" "$WORK/libCommon.a" "${NM:-nm}" "${OTOOL:-otool}" \
-        piano_fat_mount piano_sha256_buffer piano_init_register piano_cmd_register \
-        piano_console_handle_command pianoTimeNowTicks \
+        fatfs_mount sha256_buffer init_table_register cmd_reg_register \
+        debug_console_handle_command archTimerNowTicks \
         boot_log_init boot_log_checkpoint \
-        piano_prev_log_pack piano_prev_log_validate
+        prev_log_pack prev_log_validate
     echo "   ok archive gate: 0 static constructors, exact 10 exports"
 else
     echo "   -- archive-gate.sh not present; skipped export/ctor gate"

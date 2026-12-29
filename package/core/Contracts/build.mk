@@ -5,10 +5,10 @@ INCS        := . core/Common
 IQUOTES     := .
 
 SRCS    := Contracts.c
-EXPORTS := piano_contracts_abi_version pianoBootArgsStoreInit pianoBootArgsLookupU64 \
-           pianoFeatureGetStage pianoFeatureGetParam \
-           pianoTelemetryReset pianoTelemetryInitIdentity pianoTelemetryPublishThermal \
-           pianoTelemetryPublishGpuFreq pianoTelemetryPublishDarkIdle \
-           pianoTelemetryPublishPower pianoTelemetryReadSnapshot \
-           pianoTelemetryFormatObserveKv
+EXPORTS := contracts_abi_version bootArgsStoreInit bootArgsLookupU64 \
+           featureGetStage featureGetParam \
+           telemetryReset telemetryInitIdentity telemetryPublishThermal \
+           telemetryPublishGpuFreq telemetryPublishDarkIdle \
+           telemetryPublishPower telemetryReadSnapshot \
+           telemetryFormatObserveKv
 include $(BUILD_MODULE)

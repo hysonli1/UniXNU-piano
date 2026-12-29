@@ -18,8 +18,8 @@
  * zero MMIO, zero IOKit.
  */
 #pragma once
-#ifndef PIANO_BOARD_SMMU_MAP_H
-#define PIANO_BOARD_SMMU_MAP_H
+#ifndef BOARD_SMMU_MAP_H
+#define BOARD_SMMU_MAP_H
 
 #include "types.h"
 
@@ -31,13 +31,13 @@
 #endif
 
 #if defined(__cplusplus) && (__cplusplus >= 201703L)
-#define PIANO_BOARD_SMMU_CONSTEXPR inline constexpr
+#define BOARD_SMMU_CONSTEXPR inline constexpr
 #elif defined(__cplusplus)
-#define PIANO_BOARD_SMMU_CONSTEXPR static constexpr
+#define BOARD_SMMU_CONSTEXPR static constexpr
 #elif defined(__GNUC__) || defined(__clang__)
-#define PIANO_BOARD_SMMU_CONSTEXPR static const __attribute__((unused))
+#define BOARD_SMMU_CONSTEXPR static const __attribute__((unused))
 #else
-#define PIANO_BOARD_SMMU_CONSTEXPR static const
+#define BOARD_SMMU_CONSTEXPR static const
 #endif
 
 #ifdef __cplusplus
@@ -48,106 +48,106 @@ extern "C" {
  * 1. Controller Geometry
  * ============================================================================================ */
 
-#define PIANO_BOARD_APPS_SMMU_BASE          0x15000000ULL
-#define PIANO_BOARD_APPS_SMMU_SIZE          ((UINT32)0x00100000u)
-#define PIANO_BOARD_APPS_SMMU_SID_MASK       ((UINT32)0x00007FFFu) /* 15-bit SIDs */
+#define BOARD_APPS_SMMU_BASE          0x15000000ULL
+#define BOARD_APPS_SMMU_SIZE          ((UINT32)0x00100000u)
+#define BOARD_APPS_SMMU_SID_MASK       ((UINT32)0x00007FFFu) /* 15-bit SIDs */
 
-#define PIANO_BOARD_KGSL_SMMU_BASE          0x03DA0000ULL
-#define PIANO_BOARD_KGSL_SMMU_SIZE          ((UINT32)0x00040000u)
-#define PIANO_BOARD_KGSL_SMMU_SID_MASK       ((UINT32)0x00007FFFu)
+#define BOARD_KGSL_SMMU_BASE          0x03DA0000ULL
+#define BOARD_KGSL_SMMU_SIZE          ((UINT32)0x00040000u)
+#define BOARD_KGSL_SMMU_SID_MASK       ((UINT32)0x00007FFFu)
 
 /* Named Apps SMMU stream IDs and masks. */
-#define PIANO_BOARD_SMMU_SID_SDE_UNSEC       ((UINT16)0x0800u)
-#define PIANO_BOARD_SMMU_MASK_SDE_UNSEC      ((UINT16)0x0002u)
-#define PIANO_BOARD_SMMU_SID_SDE_SEC         ((UINT16)0x0801u)
-#define PIANO_BOARD_SMMU_MASK_SDE_SEC        ((UINT16)0x0000u)
-#define PIANO_BOARD_SMMU_SID_QUPV3_1         ((UINT16)0x00A3u)
-#define PIANO_BOARD_SMMU_SID_QUPV3_2         ((UINT16)0x0423u)
-#define PIANO_BOARD_SMMU_SID_DWC3_0          ((UINT16)0x0040u)
-#define PIANO_BOARD_SMMU_SID_CNSS_DIRECT     ((UINT16)0x100Fu)
-#define PIANO_BOARD_SMMU_SID_USB_AUDIO_QMI   ((UINT16)0x100Bu)
-#define PIANO_BOARD_SMMU_SID_AUDIO_ION_A     ((UINT16)0x1001u)
-#define PIANO_BOARD_SMMU_SID_AUDIO_ION_B     ((UINT16)0x1041u)
-#define PIANO_BOARD_SMMU_SID_VIDC_CB_NS      ((UINT16)0x1940u)
-#define PIANO_BOARD_SMMU_SID_VIDC_CB_NS_PXL  ((UINT16)0x1947u)
-#define PIANO_BOARD_SMMU_SID_PCIE0_BASE      ((UINT16)0x1400u)
-#define PIANO_BOARD_SMMU_SID_IPA_A           ((UINT16)0x04A0u)
-#define PIANO_BOARD_SMMU_SID_IPA_B           ((UINT16)0x04A1u)
-#define PIANO_BOARD_SMMU_SID_IPA_C           ((UINT16)0x04A2u)
-#define PIANO_BOARD_SMMU_SID_IPA_D           ((UINT16)0x04A4u)
-#define PIANO_BOARD_SMMU_SID_CAM_IFE         ((UINT16)0x1C00u)
-#define PIANO_BOARD_SMMU_SID_CAM_JPEG        ((UINT16)0x18A0u)
-#define PIANO_BOARD_SMMU_SID_CAM_CDM         ((UINT16)0x1860u)
-#define PIANO_BOARD_SMMU_SID_CAM_ICP_A       ((UINT16)0x1800u)
-#define PIANO_BOARD_SMMU_SID_CAM_ICP_B       ((UINT16)0x1820u)
-#define PIANO_BOARD_SMMU_SID_CAM_ICP_C       ((UINT16)0x1980u)
+#define BOARD_SMMU_SID_SDE_UNSEC       ((UINT16)0x0800u)
+#define BOARD_SMMU_MASK_SDE_UNSEC      ((UINT16)0x0002u)
+#define BOARD_SMMU_SID_SDE_SEC         ((UINT16)0x0801u)
+#define BOARD_SMMU_MASK_SDE_SEC        ((UINT16)0x0000u)
+#define BOARD_SMMU_SID_QUPV3_1         ((UINT16)0x00A3u)
+#define BOARD_SMMU_SID_QUPV3_2         ((UINT16)0x0423u)
+#define BOARD_SMMU_SID_DWC3_0          ((UINT16)0x0040u)
+#define BOARD_SMMU_SID_CNSS_DIRECT     ((UINT16)0x100Fu)
+#define BOARD_SMMU_SID_USB_AUDIO_QMI   ((UINT16)0x100Bu)
+#define BOARD_SMMU_SID_AUDIO_ION_A     ((UINT16)0x1001u)
+#define BOARD_SMMU_SID_AUDIO_ION_B     ((UINT16)0x1041u)
+#define BOARD_SMMU_SID_VIDC_CB_NS      ((UINT16)0x1940u)
+#define BOARD_SMMU_SID_VIDC_CB_NS_PXL  ((UINT16)0x1947u)
+#define BOARD_SMMU_SID_PCIE0_BASE      ((UINT16)0x1400u)
+#define BOARD_SMMU_SID_IPA_A           ((UINT16)0x04A0u)
+#define BOARD_SMMU_SID_IPA_B           ((UINT16)0x04A1u)
+#define BOARD_SMMU_SID_IPA_C           ((UINT16)0x04A2u)
+#define BOARD_SMMU_SID_IPA_D           ((UINT16)0x04A4u)
+#define BOARD_SMMU_SID_CAM_IFE         ((UINT16)0x1C00u)
+#define BOARD_SMMU_SID_CAM_JPEG        ((UINT16)0x18A0u)
+#define BOARD_SMMU_SID_CAM_CDM         ((UINT16)0x1860u)
+#define BOARD_SMMU_SID_CAM_ICP_A       ((UINT16)0x1800u)
+#define BOARD_SMMU_SID_CAM_ICP_B       ((UINT16)0x1820u)
+#define BOARD_SMMU_SID_CAM_ICP_C       ((UINT16)0x1980u)
 
 /* Named KGSL SMMU stream IDs (GPU SMMU, never the Apps SMMU). */
-#define PIANO_BOARD_SMMU_SID_KGSL_USER       ((UINT16)0x0000u)
-#define PIANO_BOARD_SMMU_SID_KGSL_LPAC       ((UINT16)0x0001u)
-#define PIANO_BOARD_SMMU_SID_KGSL_GMU        ((UINT16)0x0005u)
-#define PIANO_BOARD_SMMU_SID_KGSL_DMA        ((UINT16)0x0007u)
+#define BOARD_SMMU_SID_KGSL_USER       ((UINT16)0x0000u)
+#define BOARD_SMMU_SID_KGSL_LPAC       ((UINT16)0x0001u)
+#define BOARD_SMMU_SID_KGSL_GMU        ((UINT16)0x0005u)
+#define BOARD_SMMU_SID_KGSL_DMA        ((UINT16)0x0007u)
 
 /* ============================================================================================
  * 2. Stream Table
  * ============================================================================================ */
 
-typedef struct PianoBoardSmmuStream {
+typedef struct BoardSmmuStream {
     const CHAR8 *name;
     const CHAR8 *subsystem;
     UINT16       sid;
     UINT16       mask; /* SMR mask (don't-care bits); 0 for all but sde_unsec */
-} PianoBoardSmmuStream;
+} BoardSmmuStream;
 
 /* Returns TRUE iff the two (sid, mask) pairs share at least one matching 15-bit SID. */
-static inline BOOL pianoBoardSmmuStreamsOverlap(UINT16 sidA, UINT16 maskA, UINT16 sidB,
+static inline BOOL boardSmmuStreamsOverlap(UINT16 sidA, UINT16 maskA, UINT16 sidB,
                                                 UINT16 maskB)
 {
     const UINT32 diff = (UINT32)(sidA ^ sidB);
-    const UINT32 care = ~((UINT32)(maskA | maskB)) & PIANO_BOARD_APPS_SMMU_SID_MASK;
+    const UINT32 care = ~((UINT32)(maskA | maskB)) & BOARD_APPS_SMMU_SID_MASK;
     return ((diff & care) == 0u) ? TRUE : FALSE;
 }
 
 /* ---- Apps SMMU (0x15000000): 22 streams ---- */
-#define PIANO_BOARD_APPS_SMMU_STREAM_COUNT 22u
+#define BOARD_APPS_SMMU_STREAM_COUNT 22u
 
-PIANO_BOARD_SMMU_CONSTEXPR PianoBoardSmmuStream
-    kPianoAppsSmmuStreams[PIANO_BOARD_APPS_SMMU_STREAM_COUNT] = {
-        { "sde_unsec", "display", PIANO_BOARD_SMMU_SID_SDE_UNSEC,
-          PIANO_BOARD_SMMU_MASK_SDE_UNSEC },
-        { "sde_sec", "display-sec", PIANO_BOARD_SMMU_SID_SDE_SEC,
-          PIANO_BOARD_SMMU_MASK_SDE_SEC },
-        { "qupv3_1", "qup", PIANO_BOARD_SMMU_SID_QUPV3_1, 0u },
-        { "qupv3_2", "qup", PIANO_BOARD_SMMU_SID_QUPV3_2, 0u },
-        { "dwc3_0", "usb", PIANO_BOARD_SMMU_SID_DWC3_0, 0u },
-        { "cnss_direct_link", "wifi", PIANO_BOARD_SMMU_SID_CNSS_DIRECT, 0u },
-        { "usb_audio_qmi", "usb-audio", PIANO_BOARD_SMMU_SID_USB_AUDIO_QMI, 0u },
-        { "audio_ion_a", "audio", PIANO_BOARD_SMMU_SID_AUDIO_ION_A, 0u },
-        { "audio_ion_b", "audio", PIANO_BOARD_SMMU_SID_AUDIO_ION_B, 0u },
-        { "vidc_cb_ns", "video", PIANO_BOARD_SMMU_SID_VIDC_CB_NS, 0u },
-        { "vidc_cb_ns_pxl", "video", PIANO_BOARD_SMMU_SID_VIDC_CB_NS_PXL, 0u },
-        { "pcie0_base", "wifi", PIANO_BOARD_SMMU_SID_PCIE0_BASE, 0u },
-        { "ipa_a", "ipa", PIANO_BOARD_SMMU_SID_IPA_A, 0u },
-        { "ipa_b", "ipa", PIANO_BOARD_SMMU_SID_IPA_B, 0u },
-        { "ipa_c", "ipa", PIANO_BOARD_SMMU_SID_IPA_C, 0u },
-        { "ipa_d", "ipa", PIANO_BOARD_SMMU_SID_IPA_D, 0u },
-        { "cam_ife", "camera", PIANO_BOARD_SMMU_SID_CAM_IFE, 0u },
-        { "cam_jpeg", "camera", PIANO_BOARD_SMMU_SID_CAM_JPEG, 0u },
-        { "cam_cdm", "camera", PIANO_BOARD_SMMU_SID_CAM_CDM, 0u },
-        { "cam_icp_a", "camera", PIANO_BOARD_SMMU_SID_CAM_ICP_A, 0u },
-        { "cam_icp_b", "camera", PIANO_BOARD_SMMU_SID_CAM_ICP_B, 0u },
-        { "cam_icp_c", "camera", PIANO_BOARD_SMMU_SID_CAM_ICP_C, 0u },
+BOARD_SMMU_CONSTEXPR BoardSmmuStream
+    kBoardAppsSmmuStreams[BOARD_APPS_SMMU_STREAM_COUNT] = {
+        { "sde_unsec", "display", BOARD_SMMU_SID_SDE_UNSEC,
+          BOARD_SMMU_MASK_SDE_UNSEC },
+        { "sde_sec", "display-sec", BOARD_SMMU_SID_SDE_SEC,
+          BOARD_SMMU_MASK_SDE_SEC },
+        { "qupv3_1", "qup", BOARD_SMMU_SID_QUPV3_1, 0u },
+        { "qupv3_2", "qup", BOARD_SMMU_SID_QUPV3_2, 0u },
+        { "dwc3_0", "usb", BOARD_SMMU_SID_DWC3_0, 0u },
+        { "cnss_direct_link", "wifi", BOARD_SMMU_SID_CNSS_DIRECT, 0u },
+        { "usb_audio_qmi", "usb-audio", BOARD_SMMU_SID_USB_AUDIO_QMI, 0u },
+        { "audio_ion_a", "audio", BOARD_SMMU_SID_AUDIO_ION_A, 0u },
+        { "audio_ion_b", "audio", BOARD_SMMU_SID_AUDIO_ION_B, 0u },
+        { "vidc_cb_ns", "video", BOARD_SMMU_SID_VIDC_CB_NS, 0u },
+        { "vidc_cb_ns_pxl", "video", BOARD_SMMU_SID_VIDC_CB_NS_PXL, 0u },
+        { "pcie0_base", "wifi", BOARD_SMMU_SID_PCIE0_BASE, 0u },
+        { "ipa_a", "ipa", BOARD_SMMU_SID_IPA_A, 0u },
+        { "ipa_b", "ipa", BOARD_SMMU_SID_IPA_B, 0u },
+        { "ipa_c", "ipa", BOARD_SMMU_SID_IPA_C, 0u },
+        { "ipa_d", "ipa", BOARD_SMMU_SID_IPA_D, 0u },
+        { "cam_ife", "camera", BOARD_SMMU_SID_CAM_IFE, 0u },
+        { "cam_jpeg", "camera", BOARD_SMMU_SID_CAM_JPEG, 0u },
+        { "cam_cdm", "camera", BOARD_SMMU_SID_CAM_CDM, 0u },
+        { "cam_icp_a", "camera", BOARD_SMMU_SID_CAM_ICP_A, 0u },
+        { "cam_icp_b", "camera", BOARD_SMMU_SID_CAM_ICP_B, 0u },
+        { "cam_icp_c", "camera", BOARD_SMMU_SID_CAM_ICP_C, 0u },
     };
 
 /* ---- KGSL SMMU (0x03DA0000): 4 GPU streams ---- */
-#define PIANO_BOARD_KGSL_SMMU_STREAM_COUNT 4u
+#define BOARD_KGSL_SMMU_STREAM_COUNT 4u
 
-PIANO_BOARD_SMMU_CONSTEXPR PianoBoardSmmuStream
-    kPianoKgslSmmuStreams[PIANO_BOARD_KGSL_SMMU_STREAM_COUNT] = {
-        { "kgsl_user", "gpu", PIANO_BOARD_SMMU_SID_KGSL_USER, 0u },
-        { "kgsl_lpac", "gpu", PIANO_BOARD_SMMU_SID_KGSL_LPAC, 0u },
-        { "kgsl_gmu", "gpu-gmu", PIANO_BOARD_SMMU_SID_KGSL_GMU, 0u },
-        { "kgsl_dma", "gpu-dma", PIANO_BOARD_SMMU_SID_KGSL_DMA, 0u },
+BOARD_SMMU_CONSTEXPR BoardSmmuStream
+    kBoardKgslSmmuStreams[BOARD_KGSL_SMMU_STREAM_COUNT] = {
+        { "kgsl_user", "gpu", BOARD_SMMU_SID_KGSL_USER, 0u },
+        { "kgsl_lpac", "gpu", BOARD_SMMU_SID_KGSL_LPAC, 0u },
+        { "kgsl_gmu", "gpu-gmu", BOARD_SMMU_SID_KGSL_GMU, 0u },
+        { "kgsl_dma", "gpu-dma", BOARD_SMMU_SID_KGSL_DMA, 0u },
     };
 
 #ifdef __cplusplus

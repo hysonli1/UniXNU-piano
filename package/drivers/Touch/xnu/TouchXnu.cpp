@@ -91,12 +91,12 @@ VOID touchXnuSetU32Property(IOService *service, const char *key, UINT32 value)
     }
 }
 
-const char *touchXnuPanelName(PianoPanelVariant panel)
+const char *touchXnuPanelName(PanelVariant panel)
 {
-    if (panel == PIANO_PANEL_BOE_NT36532E) {
+    if (panel == PANEL_VARIANT_BOE_NT36532E) {
         return "BOE";
     }
-    if (panel == PIANO_PANEL_CSOT) {
+    if (panel == PANEL_VARIANT_CSOT) {
         return "CSOT";
     }
     return "unknown";
@@ -115,7 +115,7 @@ IOService *PianoTouchService::probe(IOService *provider, SInt32 *score)
         *score = 0;
     }
     /* Stage 0 (default): decline before any device-memory map is created. */
-    if (pianoFeatureGetStage(PIANO_SW_TOUCH) == PIANO_DRV_STAGE_INERT) {
+    if (featureGetStage(FEATURE_SW_TOUCH) == DRV_STAGE_INERT) {
         return nullptr;
     }
     if (score != nullptr) {
@@ -129,7 +129,7 @@ bool PianoTouchService::start(IOService *provider)
     if (provider == nullptr) {
         return false;
     }
-    if (pianoFeatureGetStage(PIANO_SW_TOUCH) == PIANO_DRV_STAGE_INERT) {
+    if (featureGetStage(FEATURE_SW_TOUCH) == DRV_STAGE_INERT) {
         return false;
     }
     if (!IOService::start(provider)) {
@@ -213,7 +213,7 @@ bool PianoTouchService::start(IOService *provider)
                                 ? (PIANO_TOUCH_TLMM_GPIO_COUNT * QCOM_TLMM_STRIDE)
                                 : tlmmWindow_.size;
     const INT32 rc = touchHwInit(&hw_, &seIo, useTlmm ? &tlmmIo : nullptr,
-                                 (UINT32)PIANO_BOARD_TLMM_GPIO_BASE, tlmmSize,
+                                 (UINT32)BOARD_TLMM_GPIO_BASE, tlmmSize,
                                  useTlmm ? PIANO_TOUCH_TLMM_GPIO_COUNT : 0u);
     if (rc != QCOM_OK) {
         touchHwReset(&hw_);
@@ -225,8 +225,8 @@ bool PianoTouchService::start(IOService *provider)
     TouchPlatformOps ops;
     touchHwBindOps(&hw_, &ops);
 
-    const PianoDriverStage stage = pianoFeatureGetStage(PIANO_SW_TOUCH);
-    if (stage >= PIANO_DRV_STAGE_INIT) {
+    const DriverStage stage = featureGetStage(FEATURE_SW_TOUCH);
+    if (stage >= DRV_STAGE_INIT) {
         if (firmwareImage_ != nullptr && firmwareImageBytes_ != 0u) {
             ops.firmwareData = firmwareImage_;
             ops.firmwareBytes = firmwareImageBytes_;
@@ -237,7 +237,7 @@ bool PianoTouchService::start(IOService *provider)
                                                   (UINT32)sizeof(gTouchXnuFirmwareBuffer),
                                                   &loaded,
                                                   hasFirmwareSha_ ? firmwareSha_ : nullptr);
-            if (frc == PIANO_FW_OK && loaded != 0u) {
+            if (frc == FW_LDR_OK && loaded != 0u) {
                 ops.firmwareData = gTouchXnuFirmwareBuffer;
                 ops.firmwareBytes = loaded;
             }
@@ -254,7 +254,7 @@ bool PianoTouchService::start(IOService *provider)
     }
 
     /* HID identity/descriptor metadata and panel variant for the userspace consumer. */
-    const PianoPanelVariant panel = piano_touch_panel_variant();
+    const PanelVariant panel = piano_touch_panel_variant();
     touchXnuSetU32Property(this, "kScreenVendorId", piano_touch::kScreenVendorId);
     touchXnuSetU32Property(this, "kScreenReportBytes", piano_touch::kScreenReportBytes);
     touchXnuSetU32Property(this, "kScreenProductId", piano_touch::kScreenProductId);
@@ -374,20 +374,20 @@ void PianoTouchService::setFirmwareImage(const UINT8 *data, UINT32 bytes)
     }
 }
 
-void PianoTouchService::setFirmwareReader(const PianoFirmwareReader *reader)
+void PianoTouchService::setFirmwareReader(const FirmwareReader *reader)
 {
     firmwareReader_ = reader;
 }
 
-void PianoTouchService::setFirmwareSha256(const UINT8 expected[PIANO_SHA256_BYTES])
+void PianoTouchService::setFirmwareSha256(const UINT8 expected[SHA256_BYTES])
 {
     if (expected != nullptr) {
-        for (UINT32 i = 0u; i < PIANO_SHA256_BYTES; ++i) {
+        for (UINT32 i = 0u; i < SHA256_BYTES; ++i) {
             firmwareSha_[i] = expected[i];
         }
         hasFirmwareSha_ = true;
     } else {
-        for (UINT32 i = 0u; i < PIANO_SHA256_BYTES; ++i) {
+        for (UINT32 i = 0u; i < SHA256_BYTES; ++i) {
             firmwareSha_[i] = 0u;
         }
         hasFirmwareSha_ = false;

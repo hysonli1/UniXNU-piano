@@ -21,9 +21,9 @@ extern "C" int snprintf(char *str, UINTN size, const char *fmt, ...);
 
 /* Weak platform seams; only referenced on a kernel build (the host uses callbacks). */
 #if !defined(DEBUGUTIL_HOSTED)
-extern "C" BOOL piano_bootarg_u64(const CHAR8 *key, UINT64 *out) __attribute__((weak_import));
-extern "C" VOID piano_console_log_write(const CHAR8 *str) __attribute__((weak_import));
-extern "C" VOID piano_panic_hook(const CHAR8 *str) __attribute__((weak_import));
+extern "C" BOOL debug_bootarg_u64(const CHAR8 *key, UINT64 *out) __attribute__((weak_import));
+extern "C" VOID debug_console_log_write(const CHAR8 *str) __attribute__((weak_import));
+extern "C" VOID debug_panic_hook(const CHAR8 *str) __attribute__((weak_import));
 #endif
 
 /* ============================================================================
@@ -66,7 +66,7 @@ bool DebugUtil::g_videoConsole = false;
 
 namespace {
 
-constexpr UINTN kKeyMax  = PIANO_BOOTARG_KEY_MAX;
+constexpr UINTN kKeyMax  = DBG_BOOTARG_KEY_MAX;
 
 BOOL ValidMod(ModuleTag mod)
 {
@@ -175,8 +175,8 @@ VOID EmitTo(DebugUtil::OutFn out, VOID *ctx, const CHAR8 *str)
     (VOID)ctx;
     fputs(str, stderr);
 #else
-    if (piano_console_log_write != nullptr) {
-        piano_console_log_write(str);
+    if (debug_console_log_write != nullptr) {
+        debug_console_log_write(str);
     }
 #endif
 }
@@ -292,8 +292,8 @@ VOID DebugUtil::ApplyBootArgs(ModuleTag mod, UINT32 levelMask)
     const CHAR8 *argName = kModuleTable[mod].argName;
     BootArgLookupFn lookup = __atomic_load_n(&g_bootArgLookup, __ATOMIC_ACQUIRE);
 #if !defined(DEBUGUTIL_HOSTED)
-    if (lookup == nullptr && piano_bootarg_u64 != nullptr) {
-        lookup = piano_bootarg_u64;
+    if (lookup == nullptr && debug_bootarg_u64 != nullptr) {
+        lookup = debug_bootarg_u64;
     }
 #endif
     if (lookup == nullptr) {
@@ -308,7 +308,7 @@ VOID DebugUtil::ApplyBootArgs(ModuleTag mod, UINT32 levelMask)
         if ((levelMask & (1u << l)) == 0u) {
             continue;
         }
-        n = snprintf(key, sizeof(key), "%s%s-%c", PIANO_BOOTARG_LOG_PREFIX, argName,
+        n = snprintf(key, sizeof(key), "%s%s-%c", DBG_BOOTARG_LOG_PREFIX, argName,
                      kLevelChars[l]);
         if (n <= 0 || static_cast<UINTN>(n) >= sizeof(key)) {
             continue;
@@ -421,8 +421,8 @@ VOID DebugUtil::panic_now(const CHAR8 *str)
 #if defined(DEBUGUTIL_HOSTED)
     abort();
 #else
-    if (piano_panic_hook != nullptr) {
-        piano_panic_hook((str != nullptr) ? str : "?");
+    if (debug_panic_hook != nullptr) {
+        debug_panic_hook((str != nullptr) ? str : "?");
     }
 #endif
 }

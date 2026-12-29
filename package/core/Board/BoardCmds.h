@@ -14,8 +14,8 @@
  * Zero IOKit, zero heap allocation, zero static constructors.
  */
 #pragma once
-#ifndef PIANO_BOARD_CMDS_H
-#define PIANO_BOARD_CMDS_H
+#ifndef BOARD_CMDS_H
+#define BOARD_CMDS_H
 
 #include "types.h"
 #include "debug/CmdRegistry.h"
@@ -24,16 +24,16 @@
 extern "C" {
 #endif
 
-#define PIANO_BOARD_CMD_FAMILY "board"
-#define PIANO_BOARD_CMD_PREFIX "board."
+#define BOARD_CMD_FAMILY "board"
+#define BOARD_CMD_PREFIX "board."
 
 /* Register the `board.` family into CmdRegistry. Idempotent. */
-VOID piano_board_cmds_register_all(VOID);
+VOID board_cmds_register_all(VOID);
 
 /* Read-only handler for board.info / board.pins / board.buses / board.pas / board.power /
  * board.help. Exported for direct console dispatch and host tests; returns TRUE when it
  * claimed the command, FALSE otherwise. */
-BOOL piano_board_handle_command(const CHAR8 *cmd, PianoCmdEmitFn emit, VOID *ctx);
+BOOL board_handle_command(const CHAR8 *cmd, CmdEmitFn emit, VOID *ctx);
 
 #ifdef __cplusplus
 } /* extern "C" */

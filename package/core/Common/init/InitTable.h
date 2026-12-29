@@ -22,8 +22,8 @@
  *     further entries or query the table without deadlocking.
  *   - Each registered entry runs at most once, strictly ordered by (level, priority, reg_order).
  */
-#ifndef PIANO_INIT_TABLE_H
-#define PIANO_INIT_TABLE_H
+#ifndef CORE_COMMON_INIT_TABLE_H
+#define CORE_COMMON_INIT_TABLE_H
 
 #include "types.h"
 
@@ -38,53 +38,53 @@
 extern "C" {
 #endif
 
-#define PIANO_INIT_MAX_ENTRIES 64u
-#define PIANO_INIT_NAME_MAX    64u
+#define INIT_TBL_MAX_ENTRIES 64u
+#define INIT_TBL_NAME_MAX    64u
 
-#define PIANO_INIT_FLAG_NONE     0u
+#define INIT_TBL_FLAG_NONE     0u
 /* Entry callback may be NULL (for weak-imported optional modules); skipped cleanly at register. */
-#define PIANO_INIT_FLAG_OPTIONAL (1u << 0)
+#define INIT_TBL_FLAG_OPTIONAL (1u << 0)
 
 #ifdef __cplusplus
-enum PianoInitLevel : UINT32 {
+enum InitLevel : UINT32 {
 #else
-typedef enum PianoInitLevel {
+typedef enum InitLevel {
 #endif
-    PIANO_INIT_L0_CORE           = 0,
-    PIANO_INIT_L1_SOC            = 1,
-    PIANO_INIT_L2_STORAGE        = 2,
-    PIANO_INIT_L3_EARLY_SERVICES = 3,
-    PIANO_INIT_L4_PERIPHERALS    = 4,
-    PIANO_INIT_L5_POST_PERIPH    = 5,
-    PIANO_INIT_L6_LATE_GPU       = 6,
-    PIANO_INIT_LEVEL_COUNT       = 7
+    INIT_TBL_L0_CORE           = 0,
+    INIT_TBL_L1_SOC            = 1,
+    INIT_TBL_L2_STORAGE        = 2,
+    INIT_TBL_L3_EARLY_SERVICES = 3,
+    INIT_TBL_L4_PERIPHERALS    = 4,
+    INIT_TBL_L5_POST_PERIPH    = 5,
+    INIT_TBL_L6_LATE_GPU       = 6,
+    INIT_TBL_LEVEL_COUNT       = 7
 #ifdef __cplusplus
 };
-static_assert(sizeof(PianoInitLevel) == sizeof(UINT32), "PianoInitLevel ABI mismatch");
+static_assert(sizeof(InitLevel) == sizeof(UINT32), "PianoInitLevel ABI mismatch");
 #else
-} PianoInitLevel;
-_Static_assert(sizeof(PianoInitLevel) == sizeof(UINT32), "PianoInitLevel ABI mismatch");
+} InitLevel;
+_Static_assert(sizeof(InitLevel) == sizeof(UINT32), "PianoInitLevel ABI mismatch");
 #endif
 
-typedef VOID (*PianoInitFn)(VOID);
+typedef VOID (*InitFn)(VOID);
 
-typedef struct PianoInitEntry {
+typedef struct InitEntry {
     const CHAR8   *name;
-    PianoInitLevel  level;
+    InitLevel  level;
     UINT16         priority; /* lower runs first within the same level; ties preserve registration order */
     VOID         (*fn)(VOID);
     UINT32         flags;
-} PianoInitEntry;
+} InitEntry;
 
-typedef struct PianoInitRecord {
+typedef struct InitRecord {
     const CHAR8   *name;
-    PianoInitLevel  level;
+    InitLevel  level;
     UINT16         priority;
     UINT32         flags;
     UINT32         reg_order;
     BOOL           ran;
     UINT32         run_seq; /* 1-based monotonic execution sequence; 0 if not yet executed */
-} PianoInitRecord;
+} InitRecord;
 
 /* Register one boot hook.
  * - Returns TRUE on success or idempotent re-registration (exact same name/level/priority/fn/flags).
@@ -92,40 +92,40 @@ typedef struct PianoInitRecord {
  *   with a different hook), skips cleanly without consuming a table slot and returns TRUE.
  * - Returns FALSE on NULL/empty/overlong name, out-of-range level, NULL fn without OPTIONAL,
  *   conflicting duplicate name, or full table. */
-BOOL piano_init_register(const CHAR8 *name, PianoInitLevel level, UINT16 priority,
+BOOL init_table_register(const CHAR8 *name, InitLevel level, UINT16 priority,
                         VOID (*fn)(VOID), UINT32 flags);
 
 /* Bulk-register a static const table of PianoInitEntry descriptors without static constructors.
  * Returns TRUE if every entry succeeded (or was skipped as optional+NULL), FALSE on NULL entries
  * (when count > 0) or on the first rejected entry. */
-BOOL piano_init_register_table(const PianoInitEntry *entries, UINT32 count);
+BOOL init_table_register_table(const InitEntry *entries, UINT32 count);
 
 /* Run all pending entries at `level` in ascending (priority, reg_order) order.
  * Never executes any entry twice. Releases the internal lock while calling each hook.
  * Returns the number of entries executed during this call. */
-UINT32 piano_init_run_level(PianoInitLevel level);
+UINT32 init_table_run_level(InitLevel level);
 
 /* Run levels `from_level..to_level` inclusive in strict ascending level order.
  * Returns the total number of entries executed across the range (0 on invalid/inverted range). */
-UINT32 piano_init_run_range(PianoInitLevel from_level, PianoInitLevel to_level);
+UINT32 init_table_run_range(InitLevel from_level, InitLevel to_level);
 
 /* Run all levels L0..L6 in strict order. Returns total entries executed. */
-UINT32 piano_init_run_all(VOID);
+UINT32 init_table_run_all(VOID);
 
 /* Number of active registered entries currently in the table. */
-UINT32 piano_init_entry_count(VOID);
+UINT32 init_table_entry_count(VOID);
 
 /* Copy diagnostic metadata for entry `index` (0 .. entry_count-1) into `*out`. */
-BOOL piano_init_get_record(UINT32 index, PianoInitRecord *out);
+BOOL init_table_get_record(UINT32 index, InitRecord *out);
 
 /* Returns TRUE iff an entry with exact `name` is registered and has completed execution. */
-BOOL piano_init_has_run(const CHAR8 *name);
+BOOL init_table_has_run(const CHAR8 *name);
 
 /* Human-readable static name for `level` ("L0_CORE".."L6_LATE_GPU", or "UNKNOWN"). */
-const CHAR8 *piano_init_level_name(PianoInitLevel level);
+const CHAR8 *init_table_level_name(InitLevel level);
 
 /* Clear all table state in .bss. Intended for host unit tests only. */
-VOID piano_init_reset_for_test(VOID);
+VOID init_table_reset_for_test(VOID);
 
 #ifdef __cplusplus
 } /* extern "C" */

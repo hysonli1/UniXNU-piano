@@ -54,97 +54,97 @@ void Check(bool cond, const char *expr, int line)
 
 #define CHECK(cond) Check((cond), #cond, __LINE__)
 
-const PianoBoardPin *FindPin(const CHAR8 *name)
+const BoardPin *FindPin(const CHAR8 *name)
 {
-    for (UINTN i = 0u; i < ARRAY_SIZE(kPianoBoardPins); ++i) {
-        if (std::strcmp(kPianoBoardPins[i].name, name) == 0) {
-            return &kPianoBoardPins[i];
+    for (UINTN i = 0u; i < ARRAY_SIZE(kBoardPins); ++i) {
+        if (std::strcmp(kBoardPins[i].name, name) == 0) {
+            return &kBoardPins[i];
         }
     }
     return nullptr;
 }
 
-const PianoBoardQupSe *FindSe(const CHAR8 *name)
+const BoardQupSe *FindSe(const CHAR8 *name)
 {
-    for (UINTN i = 0u; i < ARRAY_SIZE(kPianoBoardQupSe); ++i) {
-        if (std::strcmp(kPianoBoardQupSe[i].name, name) == 0) {
-            return &kPianoBoardQupSe[i];
+    for (UINTN i = 0u; i < ARRAY_SIZE(kBoardQupSe); ++i) {
+        if (std::strcmp(kBoardQupSe[i].name, name) == 0) {
+            return &kBoardQupSe[i];
         }
     }
     return nullptr;
 }
 
-const PianoBoardSmmuStream *FindAppsStream(const CHAR8 *name)
+const BoardSmmuStream *FindAppsStream(const CHAR8 *name)
 {
-    for (UINTN i = 0u; i < ARRAY_SIZE(kPianoAppsSmmuStreams); ++i) {
-        if (std::strcmp(kPianoAppsSmmuStreams[i].name, name) == 0) {
-            return &kPianoAppsSmmuStreams[i];
+    for (UINTN i = 0u; i < ARRAY_SIZE(kBoardAppsSmmuStreams); ++i) {
+        if (std::strcmp(kBoardAppsSmmuStreams[i].name, name) == 0) {
+            return &kBoardAppsSmmuStreams[i];
         }
     }
     return nullptr;
 }
 
-const PianoBoardSmmuStream *FindKgslStream(const CHAR8 *name)
+const BoardSmmuStream *FindKgslStream(const CHAR8 *name)
 {
-    for (UINTN i = 0u; i < ARRAY_SIZE(kPianoKgslSmmuStreams); ++i) {
-        if (std::strcmp(kPianoKgslSmmuStreams[i].name, name) == 0) {
-            return &kPianoKgslSmmuStreams[i];
+    for (UINTN i = 0u; i < ARRAY_SIZE(kBoardKgslSmmuStreams); ++i) {
+        if (std::strcmp(kBoardKgslSmmuStreams[i].name, name) == 0) {
+            return &kBoardKgslSmmuStreams[i];
         }
     }
     return nullptr;
 }
 
-const PianoBoardPasRegion *FindPas(const CHAR8 *name)
+const BoardPasRegion *FindPas(const CHAR8 *name)
 {
-    for (UINTN i = 0u; i < ARRAY_SIZE(kPianoPasRegions); ++i) {
-        if (std::strcmp(kPianoPasRegions[i].name, name) == 0) {
-            return &kPianoPasRegions[i];
+    for (UINTN i = 0u; i < ARRAY_SIZE(kBoardPasRegions); ++i) {
+        if (std::strcmp(kBoardPasRegions[i].name, name) == 0) {
+            return &kBoardPasRegions[i];
         }
     }
     return nullptr;
 }
 
-const PianoBoardPmic *FindPmic(const CHAR8 *name)
+const BoardPmic *FindPmic(const CHAR8 *name)
 {
-    for (UINTN i = 0u; i < ARRAY_SIZE(kPianoSpmiPmics); ++i) {
-        if (std::strcmp(kPianoSpmiPmics[i].name, name) == 0) {
-            return &kPianoSpmiPmics[i];
+    for (UINTN i = 0u; i < ARRAY_SIZE(kBoardSpmiPmics); ++i) {
+        if (std::strcmp(kBoardSpmiPmics[i].name, name) == 0) {
+            return &kBoardSpmiPmics[i];
         }
     }
     return nullptr;
 }
 
-const PianoBoardAdcChannel *FindAdc(const CHAR8 *name)
+const BoardAdcChannel *FindAdc(const CHAR8 *name)
 {
-    for (UINTN i = 0u; i < ARRAY_SIZE(kPianoBoardAdcChannels); ++i) {
-        if (std::strcmp(kPianoBoardAdcChannels[i].name, name) == 0) {
-            return &kPianoBoardAdcChannels[i];
+    for (UINTN i = 0u; i < ARRAY_SIZE(kBoardAdcChannels); ++i) {
+        if (std::strcmp(kBoardAdcChannels[i].name, name) == 0) {
+            return &kBoardAdcChannels[i];
         }
     }
     return nullptr;
 }
 
-const PianoBoardReservedMem *FindMem(const CHAR8 *name)
+const BoardReservedMem *FindMem(const CHAR8 *name)
 {
-    for (UINTN i = 0u; i < ARRAY_SIZE(kPianoReservedMemory); ++i) {
-        if (std::strcmp(kPianoReservedMemory[i].name, name) == 0) {
-            return &kPianoReservedMemory[i];
+    for (UINTN i = 0u; i < ARRAY_SIZE(kBoardReservedMemory); ++i) {
+        if (std::strcmp(kBoardReservedMemory[i].name, name) == 0) {
+            return &kBoardReservedMemory[i];
         }
     }
     return nullptr;
 }
 
-BOOL IsTopLevel(const PianoBoardReservedMem *row)
+BOOL IsTopLevel(const BoardReservedMem *row)
 {
-    return ((row->kind == PIANO_BOARD_MEM_FIRMWARE) ||
-            (row->kind == PIANO_BOARD_MEM_CONTAINER) ||
-            (row->kind == PIANO_BOARD_MEM_XNU_WINDOW)) ? TRUE : FALSE;
+    return ((row->kind == BOARD_MEM_FIRMWARE) ||
+            (row->kind == BOARD_MEM_CONTAINER) ||
+            (row->kind == BOARD_MEM_XNU_WINDOW)) ? TRUE : FALSE;
 }
 
 bool PmicHasSid(UINT32 sid)
 {
-    for (UINTN i = 0u; i < ARRAY_SIZE(kPianoSpmiPmics); ++i) {
-        if (kPianoSpmiPmics[i].sid == sid) {
+    for (UINTN i = 0u; i < ARRAY_SIZE(kBoardSpmiPmics); ++i) {
+        if (kBoardSpmiPmics[i].sid == sid) {
             return true;
         }
     }
@@ -153,7 +153,7 @@ bool PmicHasSid(UINT32 sid)
 
 #define CHECK_PIN_GPIO(pin_name, expected)                                                       \
     do {                                                                                         \
-        const PianoBoardPin *pin_ = FindPin(pin_name);                                           \
+        const BoardPin *pin_ = FindPin(pin_name);                                           \
         CHECK(pin_ != nullptr);                                                                  \
         if (pin_ != nullptr) {                                                                   \
             CHECK(pin_->gpio == (UINT32)(expected));                                             \
@@ -162,7 +162,7 @@ bool PmicHasSid(UINT32 sid)
 
 #define CHECK_APP_SID(name, sid_, mask_)                                                         \
     do {                                                                                         \
-        const PianoBoardSmmuStream *s_ = FindAppsStream(name);                                   \
+        const BoardSmmuStream *s_ = FindAppsStream(name);                                   \
         CHECK(s_ != nullptr);                                                                    \
         if (s_ != nullptr) {                                                                     \
             CHECK(s_->sid == (UINT16)(sid_));                                                    \
@@ -172,7 +172,7 @@ bool PmicHasSid(UINT32 sid)
 
 #define CHECK_KGSL_SID(name, sid_)                                                               \
     do {                                                                                         \
-        const PianoBoardSmmuStream *s_ = FindKgslStream(name);                                   \
+        const BoardSmmuStream *s_ = FindKgslStream(name);                                   \
         CHECK(s_ != nullptr);                                                                    \
         if (s_ != nullptr) {                                                                     \
             CHECK(s_->sid == (UINT16)(sid_));                                                    \
@@ -181,7 +181,7 @@ bool PmicHasSid(UINT32 sid)
 
 #define CHECK_PAS(name, id_, base_, size_, enabled_)                                             \
     do {                                                                                         \
-        const PianoBoardPasRegion *p_ = FindPas(name);                                           \
+        const BoardPasRegion *p_ = FindPas(name);                                           \
         CHECK(p_ != nullptr);                                                                    \
         if (p_ != nullptr) {                                                                     \
             CHECK(p_->pasId == (UINT32)(id_));                                                   \
@@ -193,7 +193,7 @@ bool PmicHasSid(UINT32 sid)
 
 #define CHECK_MEM(name, base_, size_, kind_)                                                     \
     do {                                                                                         \
-        const PianoBoardReservedMem *m_ = FindMem(name);                                         \
+        const BoardReservedMem *m_ = FindMem(name);                                         \
         CHECK(m_ != nullptr);                                                                    \
         if (m_ != nullptr) {                                                                     \
             CHECK(m_->physBase == (UINT64)(base_));                                              \
@@ -206,57 +206,57 @@ bool PmicHasSid(UINT32 sid)
 
 void TestIdentity()
 {
-    CHECK(std::strcmp(PIANO_BOARD_NAME, "piano") == 0);
-    CHECK(std::strcmp(PIANO_BOARD_SOC_NAME, "SM8750") == 0);
-    CHECK(std::strcmp(PIANO_BOARD_CPU_MODEL, "Oryon") == 0);
-    CHECK(std::strcmp(PIANO_BOARD_CPU_CLUSTER_LAYOUT, "6E+2P") == 0);
-    CHECK(std::strcmp(PIANO_BOARD_GPU_NAME, "Adreno 830") == 0);
-    CHECK(PIANO_BOARD_CPU_COUNT == 8u);
-    CHECK(PIANO_BOARD_CPU_E_COUNT == 6u);
-    CHECK(PIANO_BOARD_CPU_P_COUNT == 2u);
-    CHECK((PIANO_BOARD_CPU_E_COUNT + PIANO_BOARD_CPU_P_COUNT) == PIANO_BOARD_CPU_COUNT);
-    CHECK(PIANO_BOARD_RAM_GIB == 12u);
-    CHECK(PIANO_BOARD_RAM_BYTES == (12ULL * 1024ULL * 1024ULL * 1024ULL));
-    CHECK(PIANO_BOARD_STORAGE_GIB == 256u);
-    CHECK(PIANO_BOARD_DISPLAY_WIDTH == 3200u);
-    CHECK(PIANO_BOARD_DISPLAY_HEIGHT == 2136u);
-    CHECK(PIANO_BOARD_MSM_ID == 0x26au);
-    CHECK(PIANO_BOARD_MSM_REV == 0x20000u);
-    CHECK(PIANO_BOARD_BOARD_ID == 0x40008u);
-    CHECK(PIANO_BOARD_BOARD_ID_REV == 0u);
-    CHECK(std::strcmp(PIANO_BOARD_PANEL_PRIMARY, "p81_35_02_0b") == 0);
-    CHECK(std::strcmp(PIANO_BOARD_PANEL_SECONDARY, "p81_42_02_0a") == 0);
-    CHECK(std::strcmp(PIANO_BOARD_FIRMWARE_BASELINE, "OS4.0.5.0.XPYCNXM") == 0);
-    CHECK(std::strcmp(PIANO_BOARD_OS_PROFILE, "macos-27.3-26C5035r") == 0);
-    CHECK(std::strcmp(PIANO_BOARD_ATT_MACHINE_MODEL, "Mac17,11") == 0);
-    CHECK(std::strcmp(PIANO_BOARD_ATT_CHIP_ID, "T6050") == 0);
+    CHECK(std::strcmp(BOARD_NAME, "piano") == 0);
+    CHECK(std::strcmp(BOARD_SOC_NAME, "SM8750") == 0);
+    CHECK(std::strcmp(BOARD_CPU_MODEL, "Oryon") == 0);
+    CHECK(std::strcmp(BOARD_CPU_CLUSTER_LAYOUT, "6E+2P") == 0);
+    CHECK(std::strcmp(BOARD_GPU_NAME, "Adreno 830") == 0);
+    CHECK(BOARD_CPU_COUNT == 8u);
+    CHECK(BOARD_CPU_E_COUNT == 6u);
+    CHECK(BOARD_CPU_P_COUNT == 2u);
+    CHECK((BOARD_CPU_E_COUNT + BOARD_CPU_P_COUNT) == BOARD_CPU_COUNT);
+    CHECK(BOARD_RAM_GIB == 12u);
+    CHECK(BOARD_RAM_BYTES == (12ULL * 1024ULL * 1024ULL * 1024ULL));
+    CHECK(BOARD_STORAGE_GIB == 256u);
+    CHECK(BOARD_DISPLAY_WIDTH == 3200u);
+    CHECK(BOARD_DISPLAY_HEIGHT == 2136u);
+    CHECK(BOARD_MSM_ID == 0x26au);
+    CHECK(BOARD_MSM_REV == 0x20000u);
+    CHECK(BOARD_BOARD_ID == 0x40008u);
+    CHECK(BOARD_BOARD_ID_REV == 0u);
+    CHECK(std::strcmp(BOARD_PANEL_PRIMARY, "p81_35_02_0b") == 0);
+    CHECK(std::strcmp(BOARD_PANEL_SECONDARY, "p81_42_02_0a") == 0);
+    CHECK(std::strcmp(BOARD_FIRMWARE_BASELINE, "OS4.0.5.0.XPYCNXM") == 0);
+    CHECK(std::strcmp(BOARD_OS_PROFILE, "macos-27.3-26C5035r") == 0);
+    CHECK(std::strcmp(BOARD_ATT_MACHINE_MODEL, "Mac17,11") == 0);
+    CHECK(std::strcmp(BOARD_ATT_CHIP_ID, "T6050") == 0);
 }
 
 /* ============================ 2. Pin map ================================================== */
 
 void TestPins()
 {
-    CHECK(PIANO_BOARD_TLMM_BASE == 0x0F000000ULL);
-    CHECK(PIANO_BOARD_TLMM_SIZE == 0x01000000u);
-    CHECK(PIANO_BOARD_TLMM_GPIO_BASE == 0x0F100000ULL);
-    CHECK(PIANO_BOARD_TLMM_GPIO_STRIDE == 0x1000u);
-    CHECK(PIANO_BOARD_TLMM_GPIO_COUNT == 216u);
-    CHECK(ARRAY_SIZE(kPianoBoardPins) == PIANO_BOARD_PIN_COUNT);
-    CHECK(PIANO_BOARD_PIN_COUNT == 30u);
-    CHECK(pianoBoardPinPhys(0u) == 0x0F100000ULL);
-    CHECK(pianoBoardPinPhys(98u) == (0x0F100000ULL + 98ULL * 0x1000ULL));
-    CHECK(pianoBoardPinPhys(209u) == (0x0F100000ULL + 209ULL * 0x1000ULL));
+    CHECK(BOARD_TLMM_BASE == 0x0F000000ULL);
+    CHECK(BOARD_TLMM_SIZE == 0x01000000u);
+    CHECK(BOARD_TLMM_GPIO_BASE == 0x0F100000ULL);
+    CHECK(BOARD_TLMM_GPIO_STRIDE == 0x1000u);
+    CHECK(BOARD_TLMM_GPIO_COUNT == 216u);
+    CHECK(ARRAY_SIZE(kBoardPins) == BOARD_PIN_COUNT);
+    CHECK(BOARD_PIN_COUNT == 30u);
+    CHECK(boardPinPhys(0u) == 0x0F100000ULL);
+    CHECK(boardPinPhys(98u) == (0x0F100000ULL + 98ULL * 0x1000ULL));
+    CHECK(boardPinPhys(209u) == (0x0F100000ULL + 209ULL * 0x1000ULL));
 
-    for (UINTN i = 0u; i < ARRAY_SIZE(kPianoBoardPins); ++i) {
-        const PianoBoardPin *pin = &kPianoBoardPins[i];
+    for (UINTN i = 0u; i < ARRAY_SIZE(kBoardPins); ++i) {
+        const BoardPin *pin = &kBoardPins[i];
         CHECK(pin->name != nullptr);
         CHECK(pin->name[0] != '\0');
         CHECK(pin->subsystem != nullptr);
         CHECK(pin->role != nullptr);
-        CHECK(pin->gpio < PIANO_BOARD_TLMM_GPIO_COUNT);
-        CHECK(pianoBoardGpioIsReserved(pin->gpio) == FALSE);
+        CHECK(pin->gpio < BOARD_TLMM_GPIO_COUNT);
+        CHECK(boardGpioIsReserved(pin->gpio) == FALSE);
         for (UINTN j = 0u; j < i; ++j) {
-            const PianoBoardPin *other = &kPianoBoardPins[j];
+            const BoardPin *other = &kBoardPins[j];
             CHECK(std::strcmp(pin->name, other->name) != 0);
             if (pin->gpio == other->gpio) {
                 /* Only the documented shared hall/pogo pads may repeat, and both must say so. */
@@ -297,84 +297,84 @@ void TestPins()
     CHECK_PIN_GPIO("dev_sol", 203u);
     CHECK_PIN_GPIO("pcie0_clkreq", 103u);
 
-    CHECK(PIANO_BOARD_PIN_PANEL_RESET_GPIO == 98u);
-    CHECK(PIANO_BOARD_PIN_LCD_ID_GPIO == 100u);
-    CHECK(PIANO_BOARD_LCD_VENDOR_BOE == 1u);
-    CHECK(PIANO_BOARD_PIN_TOUCH_IRQ_GPIO == 162u);
-    CHECK(PIANO_BOARD_PIN_BL_HWEN_GPIO == 2u);
-    CHECK(PIANO_BOARD_PIN_FS19XX_RST0_GPIO == 107u);
-    CHECK(PIANO_BOARD_PIN_FS19XX_RST1_GPIO == 108u);
-    CHECK(PIANO_BOARD_PIN_FS19XX_RST2_GPIO == 128u);
-    CHECK(PIANO_BOARD_PIN_FS19XX_RST3_GPIO == 129u);
-    CHECK(PIANO_BOARD_PIN_FS19XX_IRQ0_GPIO == 66u);
-    CHECK(PIANO_BOARD_PIN_FS19XX_IRQ1_GPIO == 67u);
-    CHECK(PIANO_BOARD_PIN_FS19XX_IRQ2_GPIO == 81u);
-    CHECK(PIANO_BOARD_PIN_FS19XX_IRQ3_GPIO == 84u);
-    CHECK(PIANO_BOARD_PIN_NANOSIC_STATUS_GPIO == 95u);
-    CHECK(PIANO_BOARD_PIN_NANOSIC_IRQ_GPIO == 97u);
-    CHECK(PIANO_BOARD_PIN_NANOSIC_RST_GPIO == 188u);
-    CHECK(PIANO_BOARD_PIN_POGO_KB_BACK_GPIO == 11u);
-    CHECK(PIANO_BOARD_PIN_POGO_KB_FRONT_GPIO == 80u);
-    CHECK(PIANO_BOARD_PIN_POGO_LP_NEN_GPIO == 99u);
-    CHECK(PIANO_BOARD_PIN_POGO_REV_BOOST_GPIO == 120u);
-    CHECK(PIANO_BOARD_PIN_POGO_REV_TXON_GPIO == 14u);
-    CHECK(PIANO_BOARD_PIN_HALL_TABLE_GPIO == 11u);
-    CHECK(PIANO_BOARD_PIN_HALL_LID_GPIO == 80u);
-    CHECK(PIANO_BOARD_PIN_FP_IRQ_GPIO == 85u);
-    CHECK(PIANO_BOARD_PIN_NTAG_IRQ_GPIO == 209u);
-    CHECK(PIANO_BOARD_PIN_WLAN_EN_GPIO == 16u);
-    CHECK(PIANO_BOARD_PIN_BT_SW_GPIO == 18u);
-    CHECK(PIANO_BOARD_PIN_WLAN_SW_GPIO == 19u);
-    CHECK(PIANO_BOARD_PIN_HOST_SOL_GPIO == 202u);
-    CHECK(PIANO_BOARD_PIN_DEV_SOL_GPIO == 203u);
-    CHECK(PIANO_BOARD_PIN_PCIE0_CLKREQ_GPIO == 103u);
+    CHECK(BOARD_PIN_PANEL_RESET_GPIO == 98u);
+    CHECK(BOARD_PIN_LCD_ID_GPIO == 100u);
+    CHECK(BOARD_LCD_VENDOR_BOE == 1u);
+    CHECK(BOARD_PIN_TOUCH_IRQ_GPIO == 162u);
+    CHECK(BOARD_PIN_BL_HWEN_GPIO == 2u);
+    CHECK(BOARD_PIN_FS19XX_RST0_GPIO == 107u);
+    CHECK(BOARD_PIN_FS19XX_RST1_GPIO == 108u);
+    CHECK(BOARD_PIN_FS19XX_RST2_GPIO == 128u);
+    CHECK(BOARD_PIN_FS19XX_RST3_GPIO == 129u);
+    CHECK(BOARD_PIN_FS19XX_IRQ0_GPIO == 66u);
+    CHECK(BOARD_PIN_FS19XX_IRQ1_GPIO == 67u);
+    CHECK(BOARD_PIN_FS19XX_IRQ2_GPIO == 81u);
+    CHECK(BOARD_PIN_FS19XX_IRQ3_GPIO == 84u);
+    CHECK(BOARD_PIN_NANOSIC_STATUS_GPIO == 95u);
+    CHECK(BOARD_PIN_NANOSIC_IRQ_GPIO == 97u);
+    CHECK(BOARD_PIN_NANOSIC_RST_GPIO == 188u);
+    CHECK(BOARD_PIN_POGO_KB_BACK_GPIO == 11u);
+    CHECK(BOARD_PIN_POGO_KB_FRONT_GPIO == 80u);
+    CHECK(BOARD_PIN_POGO_LP_NEN_GPIO == 99u);
+    CHECK(BOARD_PIN_POGO_REV_BOOST_GPIO == 120u);
+    CHECK(BOARD_PIN_POGO_REV_TXON_GPIO == 14u);
+    CHECK(BOARD_PIN_HALL_TABLE_GPIO == 11u);
+    CHECK(BOARD_PIN_HALL_LID_GPIO == 80u);
+    CHECK(BOARD_PIN_FP_IRQ_GPIO == 85u);
+    CHECK(BOARD_PIN_NTAG_IRQ_GPIO == 209u);
+    CHECK(BOARD_PIN_WLAN_EN_GPIO == 16u);
+    CHECK(BOARD_PIN_BT_SW_GPIO == 18u);
+    CHECK(BOARD_PIN_WLAN_SW_GPIO == 19u);
+    CHECK(BOARD_PIN_HOST_SOL_GPIO == 202u);
+    CHECK(BOARD_PIN_DEV_SOL_GPIO == 203u);
+    CHECK(BOARD_PIN_PCIE0_CLKREQ_GPIO == 103u);
 
-    CHECK(ARRAY_SIZE(kPianoReservedGpioRanges) == PIANO_BOARD_RESERVED_GPIO_RANGE_COUNT);
-    CHECK(ARRAY_SIZE(kPianoReservedGpios) == PIANO_BOARD_RESERVED_GPIO_COUNT);
-    CHECK(PIANO_BOARD_RESERVED_GPIO_COUNT == 9u);
+    CHECK(ARRAY_SIZE(kBoardReservedGpioRanges) == BOARD_RESERVED_GPIO_RANGE_COUNT);
+    CHECK(ARRAY_SIZE(kBoardReservedGpios) == BOARD_RESERVED_GPIO_COUNT);
+    CHECK(BOARD_RESERVED_GPIO_COUNT == 9u);
 
     /* Flatten the ranges and compare with the flat list. */
     UINT32 flatIndex = 0u;
-    for (UINTN r = 0u; r < ARRAY_SIZE(kPianoReservedGpioRanges); ++r) {
-        const UINT32 first = kPianoReservedGpioRanges[r].first;
-        const UINT32 count = kPianoReservedGpioRanges[r].count;
+    for (UINTN r = 0u; r < ARRAY_SIZE(kBoardReservedGpioRanges); ++r) {
+        const UINT32 first = kBoardReservedGpioRanges[r].first;
+        const UINT32 count = kBoardReservedGpioRanges[r].count;
         CHECK(count > 0u);
         for (UINT32 g = first; g < (first + count); ++g) {
-            CHECK(flatIndex < ARRAY_SIZE(kPianoReservedGpios));
-            if (flatIndex < ARRAY_SIZE(kPianoReservedGpios)) {
-                CHECK(kPianoReservedGpios[flatIndex] == g);
+            CHECK(flatIndex < ARRAY_SIZE(kBoardReservedGpios));
+            if (flatIndex < ARRAY_SIZE(kBoardReservedGpios)) {
+                CHECK(kBoardReservedGpios[flatIndex] == g);
             }
-            CHECK(g < PIANO_BOARD_TLMM_GPIO_COUNT);
-            CHECK(pianoBoardGpioIsReserved(g) != FALSE);
+            CHECK(g < BOARD_TLMM_GPIO_COUNT);
+            CHECK(boardGpioIsReserved(g) != FALSE);
             ++flatIndex;
         }
     }
-    CHECK(flatIndex == PIANO_BOARD_RESERVED_GPIO_COUNT);
-    CHECK(pianoBoardGpioIsReserved(35u) == FALSE);
-    CHECK(pianoBoardGpioIsReserved(36u) != FALSE);
-    CHECK(pianoBoardGpioIsReserved(39u) != FALSE);
-    CHECK(pianoBoardGpioIsReserved(40u) == FALSE);
-    CHECK(pianoBoardGpioIsReserved(47u) == FALSE);
-    CHECK(pianoBoardGpioIsReserved(48u) != FALSE);
-    CHECK(pianoBoardGpioIsReserved(51u) != FALSE);
-    CHECK(pianoBoardGpioIsReserved(52u) == FALSE);
-    CHECK(pianoBoardGpioIsReserved(74u) != FALSE);
-    CHECK(pianoBoardGpioIsReserved(75u) == FALSE);
+    CHECK(flatIndex == BOARD_RESERVED_GPIO_COUNT);
+    CHECK(boardGpioIsReserved(35u) == FALSE);
+    CHECK(boardGpioIsReserved(36u) != FALSE);
+    CHECK(boardGpioIsReserved(39u) != FALSE);
+    CHECK(boardGpioIsReserved(40u) == FALSE);
+    CHECK(boardGpioIsReserved(47u) == FALSE);
+    CHECK(boardGpioIsReserved(48u) != FALSE);
+    CHECK(boardGpioIsReserved(51u) != FALSE);
+    CHECK(boardGpioIsReserved(52u) == FALSE);
+    CHECK(boardGpioIsReserved(74u) != FALSE);
+    CHECK(boardGpioIsReserved(75u) == FALSE);
 }
 
 /* ============================ 3. Bus map ================================================== */
 
 void TestBuses()
 {
-    CHECK(ARRAY_SIZE(kPianoBoardQupSe) == PIANO_BOARD_QUP_SE_COUNT);
-    CHECK(PIANO_BOARD_QUP_SE_COUNT == 14u);
-    CHECK(PIANO_BOARD_BUS_QUP_SE_SIZE == 0x4000u);
-    CHECK(PIANO_BOARD_BUS_QUP_WRAP1_BASE == 0x00AC0000ULL);
-    CHECK(PIANO_BOARD_BUS_QUP_WRAP2_BASE == 0x008C0000ULL);
-    CHECK(PIANO_BOARD_BUS_QUP_HUB_BASE == 0x009C0000ULL);
+    CHECK(ARRAY_SIZE(kBoardQupSe) == BOARD_QUP_SE_COUNT);
+    CHECK(BOARD_QUP_SE_COUNT == 14u);
+    CHECK(BOARD_BUS_QUP_SE_SIZE == 0x4000u);
+    CHECK(BOARD_BUS_QUP_WRAP1_BASE == 0x00AC0000ULL);
+    CHECK(BOARD_BUS_QUP_WRAP2_BASE == 0x008C0000ULL);
+    CHECK(BOARD_BUS_QUP_HUB_BASE == 0x009C0000ULL);
 
-    for (UINTN i = 0u; i < ARRAY_SIZE(kPianoBoardQupSe); ++i) {
-        const PianoBoardQupSe *se = &kPianoBoardQupSe[i];
+    for (UINTN i = 0u; i < ARRAY_SIZE(kBoardQupSe); ++i) {
+        const BoardQupSe *se = &kBoardQupSe[i];
         CHECK(se->name != nullptr);
         CHECK(se->owner != nullptr);
         CHECK(se->device != nullptr);
@@ -384,67 +384,67 @@ void TestBuses()
         CHECK(se->base >= 0x00800000ULL);
         CHECK(se->base < 0x00B00000ULL);
         if (se->wrapper == 1u) {
-            CHECK(se->wrapperBase == PIANO_BOARD_BUS_QUP_WRAP1_BASE);
+            CHECK(se->wrapperBase == BOARD_BUS_QUP_WRAP1_BASE);
         } else if (se->wrapper == 2u) {
-            CHECK(se->wrapperBase == PIANO_BOARD_BUS_QUP_WRAP2_BASE);
+            CHECK(se->wrapperBase == BOARD_BUS_QUP_WRAP2_BASE);
         } else {
             CHECK(se->wrapper == 0u);
-            CHECK(se->wrapperBase == PIANO_BOARD_BUS_QUP_HUB_BASE);
+            CHECK(se->wrapperBase == BOARD_BUS_QUP_HUB_BASE);
         }
         for (UINTN j = 0u; j < i; ++j) {
-            const PianoBoardQupSe *other = &kPianoBoardQupSe[j];
+            const BoardQupSe *other = &kBoardQupSe[j];
             CHECK(std::strcmp(se->name, other->name) != 0);
             CHECK(se->base != other->base);
             CHECK(se->gicSpi != other->gicSpi);
-            CHECK(pianoBoardBusRangesOverlap(se->base, se->size, other->base, other->size) ==
+            CHECK(boardBusRangesOverlap(se->base, se->size, other->base, other->size) ==
                   FALSE);
         }
     }
 
-    const PianoBoardQupSe *se2 = FindSe("qupv3_se2_spi");
+    const BoardQupSe *se2 = FindSe("qupv3_se2_spi");
     CHECK(se2 != nullptr);
     if (se2 != nullptr) {
         CHECK(se2->base == 0x00A88000ULL);
         CHECK(se2->gicSpi == 0x163u);
-        CHECK(se2->protocol == PIANO_BOARD_BUS_PROTO_SPI);
+        CHECK(se2->protocol == BOARD_BUS_PROTO_SPI);
         CHECK(se2->wrapper == 1u);
     }
-    const PianoBoardQupSe *se3 = FindSe("qupv3_se3_i2c");
+    const BoardQupSe *se3 = FindSe("qupv3_se3_i2c");
     CHECK(se3 != nullptr);
     if (se3 != nullptr) {
         CHECK(se3->base == 0x00A8C000ULL);
         CHECK(se3->gicSpi == 0x164u);
-        CHECK(se3->protocol == PIANO_BOARD_BUS_PROTO_I2C);
+        CHECK(se3->protocol == BOARD_BUS_PROTO_I2C);
     }
-    CHECK(PIANO_BOARD_BUS_SE2_SPI_GIC_SPI == 0x163u);
-    CHECK(PIANO_BOARD_BUS_SE3_I2C_GIC_SPI == 0x164u);
-    CHECK(PIANO_BOARD_BUS_SE5_I2C_GIC_SPI == 0x166u);
-    CHECK(PIANO_BOARD_BUS_SE6_I2C_GIC_SPI == 0x16Bu);
-    CHECK(PIANO_BOARD_BUS_SE7_2UART_GIC_SPI == 0x243u);
-    CHECK(PIANO_BOARD_BUS_SE8_I2C_GIC_SPI == 0x175u);
-    CHECK(PIANO_BOARD_BUS_SE9_I2C_GIC_SPI == 0x247u);
-    CHECK(PIANO_BOARD_BUS_SE10_I2C_GIC_SPI == 0x248u);
-    CHECK(PIANO_BOARD_BUS_SE11_I2C_GIC_SPI == 0x249u);
-    CHECK(PIANO_BOARD_BUS_SE13_I2C_GIC_SPI == 0x24Bu);
-    CHECK(PIANO_BOARD_BUS_SE14_4UART_GIC_SPI == 0x1CDu);
-    CHECK(PIANO_BOARD_BUS_SE15_SPI_GIC_SPI == 0x1CEu);
-    CHECK(PIANO_BOARD_BUS_HUB_I2C0_GIC_SPI == 0x1D0u);
-    CHECK(PIANO_BOARD_BUS_HUB_I2C3_GIC_SPI == 0x1D3u);
+    CHECK(BOARD_BUS_SE2_SPI_GIC_SPI == 0x163u);
+    CHECK(BOARD_BUS_SE3_I2C_GIC_SPI == 0x164u);
+    CHECK(BOARD_BUS_SE5_I2C_GIC_SPI == 0x166u);
+    CHECK(BOARD_BUS_SE6_I2C_GIC_SPI == 0x16Bu);
+    CHECK(BOARD_BUS_SE7_2UART_GIC_SPI == 0x243u);
+    CHECK(BOARD_BUS_SE8_I2C_GIC_SPI == 0x175u);
+    CHECK(BOARD_BUS_SE9_I2C_GIC_SPI == 0x247u);
+    CHECK(BOARD_BUS_SE10_I2C_GIC_SPI == 0x248u);
+    CHECK(BOARD_BUS_SE11_I2C_GIC_SPI == 0x249u);
+    CHECK(BOARD_BUS_SE13_I2C_GIC_SPI == 0x24Bu);
+    CHECK(BOARD_BUS_SE14_4UART_GIC_SPI == 0x1CDu);
+    CHECK(BOARD_BUS_SE15_SPI_GIC_SPI == 0x1CEu);
+    CHECK(BOARD_BUS_HUB_I2C0_GIC_SPI == 0x1D0u);
+    CHECK(BOARD_BUS_HUB_I2C3_GIC_SPI == 0x1D3u);
 
     /* I2C slave devices. */
-    CHECK(ARRAY_SIZE(kPianoBoardI2cDevices) == PIANO_BOARD_I2C_DEVICE_COUNT);
-    CHECK(PIANO_BOARD_I2C_DEVICE_COUNT == 15u);
-    for (UINTN i = 0u; i < ARRAY_SIZE(kPianoBoardI2cDevices); ++i) {
-        const PianoBoardI2cDevice *dev = &kPianoBoardI2cDevices[i];
+    CHECK(ARRAY_SIZE(kBoardI2cDevices) == BOARD_I2C_DEVICE_COUNT);
+    CHECK(BOARD_I2C_DEVICE_COUNT == 15u);
+    for (UINTN i = 0u; i < ARRAY_SIZE(kBoardI2cDevices); ++i) {
+        const BoardI2cDevice *dev = &kBoardI2cDevices[i];
         CHECK(dev->name != nullptr);
         CHECK(dev->subsystem != nullptr);
         CHECK(dev->addr7 != 0u);
         CHECK(dev->addr7 <= 0x7Fu);
 
         BOOL found = FALSE;
-        for (UINTN s = 0u; s < ARRAY_SIZE(kPianoBoardQupSe); ++s) {
-            const PianoBoardQupSe *se = &kPianoBoardQupSe[s];
-            if ((se->base == dev->seBase) && (se->protocol == PIANO_BOARD_BUS_PROTO_I2C) &&
+        for (UINTN s = 0u; s < ARRAY_SIZE(kBoardQupSe); ++s) {
+            const BoardQupSe *se = &kBoardQupSe[s];
+            if ((se->base == dev->seBase) && (se->protocol == BOARD_BUS_PROTO_I2C) &&
                 (se->seIndex == dev->seIndex)) {
                 found = TRUE;
                 break;
@@ -452,117 +452,117 @@ void TestBuses()
         }
         CHECK(found != FALSE);
         for (UINTN j = 0u; j < i; ++j) {
-            const PianoBoardI2cDevice *other = &kPianoBoardI2cDevices[j];
+            const BoardI2cDevice *other = &kBoardI2cDevices[j];
             CHECK(std::strcmp(dev->name, other->name) != 0);
             CHECK((dev->seBase != other->seBase) || (dev->addr7 != other->addr7));
         }
     }
 
-    const PianoBoardI2cDevice *wcd = nullptr;
-    for (UINTN i = 0u; i < ARRAY_SIZE(kPianoBoardI2cDevices); ++i) {
-        if (std::strcmp(kPianoBoardI2cDevices[i].name, "wcd939x") == 0) {
-            wcd = &kPianoBoardI2cDevices[i];
+    const BoardI2cDevice *wcd = nullptr;
+    for (UINTN i = 0u; i < ARRAY_SIZE(kBoardI2cDevices); ++i) {
+        if (std::strcmp(kBoardI2cDevices[i].name, "wcd939x") == 0) {
+            wcd = &kBoardI2cDevices[i];
         }
     }
     CHECK(wcd != nullptr);
     if (wcd != nullptr) {
-        CHECK(wcd->seBase == PIANO_BOARD_BUS_SE3_I2C_BASE);
+        CHECK(wcd->seBase == BOARD_BUS_SE3_I2C_BASE);
         CHECK(wcd->addr7 == 0x0Eu);
     }
-    CHECK(PIANO_BOARD_I2C_ADDR_WCD939X == 0x0Eu);
-    CHECK(PIANO_BOARD_I2C_ADDR_FSA4480 == 0x42u);
-    CHECK(PIANO_BOARD_I2C_ADDR_SC8541 == 0x6Au);
-    CHECK(PIANO_BOARD_I2C_ADDR_BQ27Z561 == 0x55u);
-    CHECK(PIANO_BOARD_I2C_ADDR_NANOSIC803 == 0x4Cu);
-    CHECK(PIANO_BOARD_I2C_ADDR_KTZ8866 == 0x11u);
-    CHECK(PIANO_BOARD_I2C_ADDR_FRONT_CAM == 0x10u);
-    CHECK(PIANO_BOARD_I2C_ADDR_CAM_EEPROM == 0x51u);
-    CHECK(PIANO_BOARD_I2C_ADDR_FM19511_NTAG == 0x57u);
-    CHECK(PIANO_BOARD_I2C_ADDR_FS19XX_FIRST == 0x34u);
-    CHECK(PIANO_BOARD_I2C_ADDR_FS19XX_LAST == 0x37u);
+    CHECK(BOARD_I2C_ADDR_WCD939X == 0x0Eu);
+    CHECK(BOARD_I2C_ADDR_FSA4480 == 0x42u);
+    CHECK(BOARD_I2C_ADDR_SC8541 == 0x6Au);
+    CHECK(BOARD_I2C_ADDR_BQ27Z561 == 0x55u);
+    CHECK(BOARD_I2C_ADDR_NANOSIC803 == 0x4Cu);
+    CHECK(BOARD_I2C_ADDR_KTZ8866 == 0x11u);
+    CHECK(BOARD_I2C_ADDR_FRONT_CAM == 0x10u);
+    CHECK(BOARD_I2C_ADDR_CAM_EEPROM == 0x51u);
+    CHECK(BOARD_I2C_ADDR_FM19511_NTAG == 0x57u);
+    CHECK(BOARD_I2C_ADDR_FS19XX_FIRST == 0x34u);
+    CHECK(BOARD_I2C_ADDR_FS19XX_LAST == 0x37u);
 
     /* SPI devices. */
-    CHECK(ARRAY_SIZE(kPianoBoardSpiDevices) == PIANO_BOARD_SPI_DEVICE_COUNT);
-    CHECK(PIANO_BOARD_SPI_DEVICE_COUNT == 2u);
-    CHECK(kPianoBoardSpiDevices[0].chipSelect == 0u);
-    CHECK(kPianoBoardSpiDevices[0].seBase == PIANO_BOARD_BUS_SE2_SPI_BASE);
-    CHECK(kPianoBoardSpiDevices[1].seBase == PIANO_BOARD_BUS_SE15_SPI_BASE);
+    CHECK(ARRAY_SIZE(kBoardSpiDevices) == BOARD_SPI_DEVICE_COUNT);
+    CHECK(BOARD_SPI_DEVICE_COUNT == 2u);
+    CHECK(kBoardSpiDevices[0].chipSelect == 0u);
+    CHECK(kBoardSpiDevices[0].seBase == BOARD_BUS_SE2_SPI_BASE);
+    CHECK(kBoardSpiDevices[1].seBase == BOARD_BUS_SE15_SPI_BASE);
 
     /* Non-QUP windows: PCIe0 + SoundWire. */
-    CHECK(ARRAY_SIZE(kPianoBoardBusWindows) == PIANO_BOARD_BUS_WINDOW_COUNT);
-    CHECK(PIANO_BOARD_BUS_WINDOW_COUNT == 10u);
-    for (UINTN i = 0u; i < ARRAY_SIZE(kPianoBoardBusWindows); ++i) {
-        const PianoBoardBusWindow *win = &kPianoBoardBusWindows[i];
+    CHECK(ARRAY_SIZE(kBoardBusWindows) == BOARD_BUS_WINDOW_COUNT);
+    CHECK(BOARD_BUS_WINDOW_COUNT == 10u);
+    for (UINTN i = 0u; i < ARRAY_SIZE(kBoardBusWindows); ++i) {
+        const BoardBusWindow *win = &kBoardBusWindows[i];
         CHECK(win->name != nullptr);
         CHECK(win->size > 0u);
         CHECK((win->base + win->size) > win->base);
-        CHECK(pianoBoardBusRangesOverlap(win->base, win->size, win->base, win->size) != FALSE);
-        CHECK(pianoBoardBusRangesOverlap(win->base, win->size, win->base + win->size, 1u) ==
+        CHECK(boardBusRangesOverlap(win->base, win->size, win->base, win->size) != FALSE);
+        CHECK(boardBusRangesOverlap(win->base, win->size, win->base + win->size, 1u) ==
               FALSE);
         for (UINTN j = 0u; j < i; ++j) {
-            const PianoBoardBusWindow *other = &kPianoBoardBusWindows[j];
+            const BoardBusWindow *other = &kBoardBusWindows[j];
             CHECK(std::strcmp(win->name, other->name) != 0);
-            CHECK(pianoBoardBusRangesOverlap(win->base, win->size, other->base, other->size) ==
+            CHECK(boardBusRangesOverlap(win->base, win->size, other->base, other->size) ==
                   FALSE);
         }
-        for (UINTN s = 0u; s < ARRAY_SIZE(kPianoBoardQupSe); ++s) {
-            const PianoBoardQupSe *se = &kPianoBoardQupSe[s];
-            CHECK(pianoBoardBusRangesOverlap(win->base, win->size, se->base, se->size) == FALSE);
+        for (UINTN s = 0u; s < ARRAY_SIZE(kBoardQupSe); ++s) {
+            const BoardQupSe *se = &kBoardQupSe[s];
+            CHECK(boardBusRangesOverlap(win->base, win->size, se->base, se->size) == FALSE);
         }
     }
-    CHECK(PIANO_BOARD_PCIE0_PARF_BASE == 0x01C00000ULL);
-    CHECK(PIANO_BOARD_PCIE0_PARF_SIZE == 0x3000u);
-    CHECK(PIANO_BOARD_SWR_RX_BASE == 0x06AD0000ULL);
-    CHECK(PIANO_BOARD_SWR_RX_SIZE == 0x10000u);
-    CHECK(PIANO_BOARD_SWR_RX_GIC_SPI == 155u);
-    CHECK(PIANO_BOARD_SWR_BT_BASE == 0x06CA0000ULL);
-    CHECK(PIANO_BOARD_SWR_BT_SIZE == 0x10000u);
-    CHECK(PIANO_BOARD_SWR_BT_GIC_SPI == 138u);
+    CHECK(BOARD_PCIE0_PARF_BASE == 0x01C00000ULL);
+    CHECK(BOARD_PCIE0_PARF_SIZE == 0x3000u);
+    CHECK(BOARD_SWR_RX_BASE == 0x06AD0000ULL);
+    CHECK(BOARD_SWR_RX_SIZE == 0x10000u);
+    CHECK(BOARD_SWR_RX_GIC_SPI == 155u);
+    CHECK(BOARD_SWR_BT_BASE == 0x06CA0000ULL);
+    CHECK(BOARD_SWR_BT_SIZE == 0x10000u);
+    CHECK(BOARD_SWR_BT_GIC_SPI == 138u);
 }
 
 /* ============================ 4. SMMU map ================================================= */
 
 void TestSmmu()
 {
-    CHECK(PIANO_BOARD_APPS_SMMU_BASE == 0x15000000ULL);
-    CHECK(PIANO_BOARD_APPS_SMMU_SIZE == 0x00100000u);
-    CHECK(PIANO_BOARD_APPS_SMMU_SID_MASK == 0x7FFFu);
-    CHECK(PIANO_BOARD_KGSL_SMMU_BASE == 0x03DA0000ULL);
-    CHECK(PIANO_BOARD_KGSL_SMMU_SIZE == 0x00040000u);
-    CHECK(ARRAY_SIZE(kPianoAppsSmmuStreams) == PIANO_BOARD_APPS_SMMU_STREAM_COUNT);
-    CHECK(PIANO_BOARD_APPS_SMMU_STREAM_COUNT == 22u);
-    CHECK(ARRAY_SIZE(kPianoKgslSmmuStreams) == PIANO_BOARD_KGSL_SMMU_STREAM_COUNT);
-    CHECK(PIANO_BOARD_KGSL_SMMU_STREAM_COUNT == 4u);
+    CHECK(BOARD_APPS_SMMU_BASE == 0x15000000ULL);
+    CHECK(BOARD_APPS_SMMU_SIZE == 0x00100000u);
+    CHECK(BOARD_APPS_SMMU_SID_MASK == 0x7FFFu);
+    CHECK(BOARD_KGSL_SMMU_BASE == 0x03DA0000ULL);
+    CHECK(BOARD_KGSL_SMMU_SIZE == 0x00040000u);
+    CHECK(ARRAY_SIZE(kBoardAppsSmmuStreams) == BOARD_APPS_SMMU_STREAM_COUNT);
+    CHECK(BOARD_APPS_SMMU_STREAM_COUNT == 22u);
+    CHECK(ARRAY_SIZE(kBoardKgslSmmuStreams) == BOARD_KGSL_SMMU_STREAM_COUNT);
+    CHECK(BOARD_KGSL_SMMU_STREAM_COUNT == 4u);
 
-    for (UINTN i = 0u; i < ARRAY_SIZE(kPianoAppsSmmuStreams); ++i) {
-        const PianoBoardSmmuStream *a = &kPianoAppsSmmuStreams[i];
+    for (UINTN i = 0u; i < ARRAY_SIZE(kBoardAppsSmmuStreams); ++i) {
+        const BoardSmmuStream *a = &kBoardAppsSmmuStreams[i];
         CHECK(a->name != nullptr);
         CHECK(a->subsystem != nullptr);
-        CHECK(a->sid <= PIANO_BOARD_APPS_SMMU_SID_MASK);
-        CHECK(a->mask <= PIANO_BOARD_APPS_SMMU_SID_MASK);
+        CHECK(a->sid <= BOARD_APPS_SMMU_SID_MASK);
+        CHECK(a->mask <= BOARD_APPS_SMMU_SID_MASK);
         for (UINTN j = 0u; j < i; ++j) {
-            const PianoBoardSmmuStream *b = &kPianoAppsSmmuStreams[j];
+            const BoardSmmuStream *b = &kBoardAppsSmmuStreams[j];
             CHECK(std::strcmp(a->name, b->name) != 0);
-            CHECK(pianoBoardSmmuStreamsOverlap(a->sid, a->mask, b->sid, b->mask) == FALSE);
+            CHECK(boardSmmuStreamsOverlap(a->sid, a->mask, b->sid, b->mask) == FALSE);
         }
     }
-    for (UINTN i = 0u; i < ARRAY_SIZE(kPianoKgslSmmuStreams); ++i) {
-        const PianoBoardSmmuStream *a = &kPianoKgslSmmuStreams[i];
+    for (UINTN i = 0u; i < ARRAY_SIZE(kBoardKgslSmmuStreams); ++i) {
+        const BoardSmmuStream *a = &kBoardKgslSmmuStreams[i];
         CHECK(a->name != nullptr);
         CHECK(a->subsystem != nullptr);
-        CHECK(a->sid <= PIANO_BOARD_KGSL_SMMU_SID_MASK);
+        CHECK(a->sid <= BOARD_KGSL_SMMU_SID_MASK);
         for (UINTN j = 0u; j < i; ++j) {
-            const PianoBoardSmmuStream *b = &kPianoKgslSmmuStreams[j];
+            const BoardSmmuStream *b = &kBoardKgslSmmuStreams[j];
             CHECK(std::strcmp(a->name, b->name) != 0);
-            CHECK(pianoBoardSmmuStreamsOverlap(a->sid, a->mask, b->sid, b->mask) == FALSE);
+            CHECK(boardSmmuStreamsOverlap(a->sid, a->mask, b->sid, b->mask) == FALSE);
         }
     }
 
     /* The overlap helper itself: 0x800/0x02 matches 0x800 and 0x802, not 0x801. */
-    CHECK(pianoBoardSmmuStreamsOverlap(0x0800u, 0x0002u, 0x0801u, 0u) == FALSE);
-    CHECK(pianoBoardSmmuStreamsOverlap(0x0800u, 0x0002u, 0x0802u, 0u) != FALSE);
-    CHECK(pianoBoardSmmuStreamsOverlap(0x0801u, 0u, 0x0801u, 0u) != FALSE);
-    CHECK(pianoBoardSmmuStreamsOverlap(0x1001u, 0u, 0x1041u, 0u) == FALSE);
+    CHECK(boardSmmuStreamsOverlap(0x0800u, 0x0002u, 0x0801u, 0u) == FALSE);
+    CHECK(boardSmmuStreamsOverlap(0x0800u, 0x0002u, 0x0802u, 0u) != FALSE);
+    CHECK(boardSmmuStreamsOverlap(0x0801u, 0u, 0x0801u, 0u) != FALSE);
+    CHECK(boardSmmuStreamsOverlap(0x1001u, 0u, 0x1041u, 0u) == FALSE);
 
     CHECK_APP_SID("sde_unsec", 0x0800u, 0x0002u);
     CHECK_APP_SID("sde_sec", 0x0801u, 0x0000u);
@@ -597,25 +597,25 @@ void TestSmmu()
 
 void TestPas()
 {
-    CHECK(ARRAY_SIZE(kPianoPasRegions) == PIANO_BOARD_PAS_REGION_COUNT);
-    CHECK(PIANO_BOARD_PAS_REGION_COUNT == 7u);
+    CHECK(ARRAY_SIZE(kBoardPasRegions) == BOARD_PAS_REGION_COUNT);
+    CHECK(BOARD_PAS_REGION_COUNT == 7u);
 
-    for (UINTN i = 0u; i < ARRAY_SIZE(kPianoPasRegions); ++i) {
-        const PianoBoardPasRegion *a = &kPianoPasRegions[i];
+    for (UINTN i = 0u; i < ARRAY_SIZE(kBoardPasRegions); ++i) {
+        const BoardPasRegion *a = &kBoardPasRegions[i];
         CHECK(a->name != nullptr);
         CHECK(a->subsystem != nullptr);
         CHECK(a->carveoutSize > 0u);
         CHECK((a->carveoutPhys % 0x1000ULL) == 0u);
         CHECK((a->carveoutSize % 0x1000ULL) == 0u);
         for (UINTN j = 0u; j < i; ++j) {
-            const PianoBoardPasRegion *b = &kPianoPasRegions[j];
+            const BoardPasRegion *b = &kBoardPasRegions[j];
             CHECK(std::strcmp(a->name, b->name) != 0);
             CHECK(a->pasId != b->pasId);
-            CHECK(pianoBoardMemRangesOverlap(a->carveoutPhys, a->carveoutSize, b->carveoutPhys,
+            CHECK(boardMemRangesOverlap(a->carveoutPhys, a->carveoutSize, b->carveoutPhys,
                                              b->carveoutSize) == FALSE);
         }
         /* Every PAS carveout must be wholly inside the firmware PIL_Reserved window. */
-        CHECK(pianoBoardMemContains(0x89E00000ULL, 0x19700000ULL, a->carveoutPhys,
+        CHECK(boardMemContains(0x89E00000ULL, 0x19700000ULL, a->carveoutPhys,
                                     a->carveoutSize) != FALSE);
     }
 
@@ -628,12 +628,12 @@ void TestPas()
     CHECK_PAS("adsp", 1u, 0x9EE00000ULL, 0x04580000ULL, TRUE);
 
     /* Cross-check each PAS carveout against its CHILD row in the reserved-memory table. */
-    for (UINTN i = 0u; i < ARRAY_SIZE(kPianoPasRegions); ++i) {
-        const PianoBoardPasRegion *pas = &kPianoPasRegions[i];
-        const PianoBoardReservedMem *mem = FindMem(pas->name);
+    for (UINTN i = 0u; i < ARRAY_SIZE(kBoardPasRegions); ++i) {
+        const BoardPasRegion *pas = &kBoardPasRegions[i];
+        const BoardReservedMem *mem = FindMem(pas->name);
         CHECK(mem != nullptr);
         if (mem != nullptr) {
-            CHECK(mem->kind == PIANO_BOARD_MEM_CHILD);
+            CHECK(mem->kind == BOARD_MEM_CHILD);
             CHECK(mem->physBase == pas->carveoutPhys);
             CHECK(mem->size == pas->carveoutSize);
             CHECK(mem->parent != nullptr);
@@ -648,16 +648,16 @@ void TestPas()
 
 void TestPower()
 {
-    CHECK(ARRAY_SIZE(kPianoSpmiPmics) == PIANO_BOARD_SPMI_PMIC_COUNT);
-    CHECK(PIANO_BOARD_SPMI_PMIC_COUNT == 17u);
-    CHECK(PIANO_BOARD_SPMI_SID_MAX == 15u);
-    for (UINTN i = 0u; i < ARRAY_SIZE(kPianoSpmiPmics); ++i) {
-        const PianoBoardPmic *pmic = &kPianoSpmiPmics[i];
+    CHECK(ARRAY_SIZE(kBoardSpmiPmics) == BOARD_SPMI_PMIC_COUNT);
+    CHECK(BOARD_SPMI_PMIC_COUNT == 17u);
+    CHECK(BOARD_SPMI_SID_MAX == 15u);
+    for (UINTN i = 0u; i < ARRAY_SIZE(kBoardSpmiPmics); ++i) {
+        const BoardPmic *pmic = &kBoardSpmiPmics[i];
         CHECK(pmic->name != nullptr);
         CHECK(pmic->role != nullptr);
-        CHECK(pmic->sid <= PIANO_BOARD_SPMI_SID_MAX);
+        CHECK(pmic->sid <= BOARD_SPMI_SID_MAX);
         for (UINTN j = 0u; j < i; ++j) {
-            CHECK(std::strcmp(pmic->name, kPianoSpmiPmics[j].name) != 0);
+            CHECK(std::strcmp(pmic->name, kBoardSpmiPmics[j].name) != 0);
         }
     }
     struct PmicExpect {
@@ -673,33 +673,33 @@ void TestPower()
         { "pm8010_m", 12u },    { "pm8010_n", 13u },
     };
     for (UINTN i = 0u; i < ARRAY_SIZE(kPmicExpect); ++i) {
-        const PianoBoardPmic *pmic = FindPmic(kPmicExpect[i].name);
+        const BoardPmic *pmic = FindPmic(kPmicExpect[i].name);
         CHECK(pmic != nullptr);
         if (pmic != nullptr) {
             CHECK(pmic->sid == kPmicExpect[i].sid);
         }
     }
 
-    CHECK(ARRAY_SIZE(kPianoBoardAdcChannels) == PIANO_BOARD_ADC_CHANNEL_COUNT);
-    CHECK(PIANO_BOARD_ADC_CHANNEL_COUNT == 21u);
-    CHECK(PIANO_BOARD_ADC_CORE_THERM_COUNT == 11u);
+    CHECK(ARRAY_SIZE(kBoardAdcChannels) == BOARD_ADC_CHANNEL_COUNT);
+    CHECK(BOARD_ADC_CHANNEL_COUNT == 21u);
+    CHECK(BOARD_ADC_CORE_THERM_COUNT == 11u);
     UINT32 thermCount = 0u;
-    for (UINTN i = 0u; i < ARRAY_SIZE(kPianoBoardAdcChannels); ++i) {
-        const PianoBoardAdcChannel *adc = &kPianoBoardAdcChannels[i];
+    for (UINTN i = 0u; i < ARRAY_SIZE(kBoardAdcChannels); ++i) {
+        const BoardAdcChannel *adc = &kBoardAdcChannels[i];
         CHECK(adc->name != nullptr);
         CHECK(adc->code < 0x1000u);
         CHECK(PmicHasSid((UINT32)(adc->code >> 8)));
-        if (adc->kind == PIANO_BOARD_ADC_THERMISTOR) {
+        if (adc->kind == BOARD_ADC_THERMISTOR) {
             ++thermCount;
         }
         for (UINTN j = 0u; j < i; ++j) {
-            CHECK(std::strcmp(adc->name, kPianoBoardAdcChannels[j].name) != 0);
-            CHECK(adc->code != kPianoBoardAdcChannels[j].code);
+            CHECK(std::strcmp(adc->name, kBoardAdcChannels[j].name) != 0);
+            CHECK(adc->code != kBoardAdcChannels[j].code);
         }
     }
-    CHECK(thermCount == PIANO_BOARD_ADC_CORE_THERM_COUNT);
-    for (UINTN i = 0u; i < PIANO_BOARD_ADC_CORE_THERM_COUNT; ++i) {
-        CHECK(kPianoBoardAdcChannels[i].kind == PIANO_BOARD_ADC_THERMISTOR);
+    CHECK(thermCount == BOARD_ADC_CORE_THERM_COUNT);
+    for (UINTN i = 0u; i < BOARD_ADC_CORE_THERM_COUNT; ++i) {
+        CHECK(kBoardAdcChannels[i].kind == BOARD_ADC_THERMISTOR);
     }
 
     struct AdcExpect {
@@ -720,37 +720,37 @@ void TestPower()
         { "pmih010x_die_temp", 0x703u },
     };
     for (UINTN i = 0u; i < ARRAY_SIZE(kAdcExpect); ++i) {
-        const PianoBoardAdcChannel *adc = FindAdc(kAdcExpect[i].name);
+        const BoardAdcChannel *adc = FindAdc(kAdcExpect[i].name);
         CHECK(adc != nullptr);
         if (adc != nullptr) {
             CHECK(adc->code == kAdcExpect[i].code);
         }
     }
 
-    CHECK(ARRAY_SIZE(kPianoRpmhResources) == PIANO_BOARD_RPMH_RESOURCE_COUNT);
-    CHECK(PIANO_BOARD_RPMH_RESOURCE_COUNT == 6u);
-    for (UINTN i = 0u; i < ARRAY_SIZE(kPianoRpmhResources); ++i) {
-        const PianoBoardRpmhResource *r = &kPianoRpmhResources[i];
+    CHECK(ARRAY_SIZE(kBoardRpmhResources) == BOARD_RPMH_RESOURCE_COUNT);
+    CHECK(BOARD_RPMH_RESOURCE_COUNT == 6u);
+    for (UINTN i = 0u; i < ARRAY_SIZE(kBoardRpmhResources); ++i) {
+        const BoardRpmhResource *r = &kBoardRpmhResources[i];
         CHECK(r->name != nullptr);
         CHECK(std::strlen(r->name) <= 8u);
         for (UINTN j = 0u; j < i; ++j) {
-            CHECK(std::strcmp(r->name, kPianoRpmhResources[j].name) != 0);
+            CHECK(std::strcmp(r->name, kBoardRpmhResources[j].name) != 0);
         }
     }
     struct RpmhExpect {
         const CHAR8      *name;
-        PianoBoardRpmhKind kind;
+        BoardRpmhKind kind;
     };
     static const RpmhExpect kRpmhExpect[] = {
-        { "gfx.lvl", PIANO_BOARD_RPMH_ARC },  { "cx.lvl", PIANO_BOARD_RPMH_ARC },
-        { "mx.lvl", PIANO_BOARD_RPMH_ARC },   { "mmcx.lvl", PIANO_BOARD_RPMH_ARC },
-        { "MC4", PIANO_BOARD_RPMH_BCM },      { "SH5", PIANO_BOARD_RPMH_BCM },
+        { "gfx.lvl", BOARD_RPMH_ARC },  { "cx.lvl", BOARD_RPMH_ARC },
+        { "mx.lvl", BOARD_RPMH_ARC },   { "mmcx.lvl", BOARD_RPMH_ARC },
+        { "MC4", BOARD_RPMH_BCM },      { "SH5", BOARD_RPMH_BCM },
     };
     for (UINTN i = 0u; i < ARRAY_SIZE(kRpmhExpect); ++i) {
         bool found = false;
-        for (UINTN j = 0u; j < ARRAY_SIZE(kPianoRpmhResources); ++j) {
-            if (std::strcmp(kPianoRpmhResources[j].name, kRpmhExpect[i].name) == 0) {
-                CHECK(kPianoRpmhResources[j].kind == kRpmhExpect[i].kind);
+        for (UINTN j = 0u; j < ARRAY_SIZE(kBoardRpmhResources); ++j) {
+            if (std::strcmp(kBoardRpmhResources[j].name, kRpmhExpect[i].name) == 0) {
+                CHECK(kBoardRpmhResources[j].kind == kRpmhExpect[i].kind);
                 found = true;
             }
         }
@@ -758,61 +758,61 @@ void TestPower()
     }
 
     /* 12G SKU DRAM and XNU window geometry. */
-    CHECK(PIANO_BOARD_DDR_TOP == 0xB00000000ULL);
-    CHECK(PIANO_BOARD_DDR_CLASS_BYTES == (12ULL * 1024ULL * 1024ULL * 1024ULL));
-    CHECK(PIANO_BOARD_HIGH_DRAM_BASE == 0x800000000ULL);
-    CHECK((PIANO_BOARD_HIGH_DRAM_BASE + PIANO_BOARD_DDR_CLASS_BYTES) == PIANO_BOARD_DDR_TOP);
-    CHECK(PIANO_BOARD_LOW_DRAM_BASE == 0x80000000ULL);
-    CHECK(PIANO_BOARD_LOW4G_TOP == 0x100000000ULL);
-    CHECK(PIANO_BOARD_XNU_WINDOW_BASE == 0x8C0000000ULL);
-    CHECK(PIANO_BOARD_XNU_WINDOW_SIZE == 0x240000000ULL);
-    CHECK(PIANO_BOARD_XNU_WINDOW_SIZE == (9ULL * 1024ULL * 1024ULL * 1024ULL));
-    CHECK((PIANO_BOARD_XNU_WINDOW_BASE + PIANO_BOARD_XNU_WINDOW_SIZE) == PIANO_BOARD_DDR_TOP);
-    CHECK(PIANO_BOARD_XNU_WINDOW_BASE >= PIANO_BOARD_HIGH_DRAM_BASE);
-    CHECK(PIANO_BOARD_XNU_DARWINBOOT_SIZE_MIB == 9212u);
-    CHECK(PIANO_BOARD_XNU_DARWINBOOT_BYTES == (9212ULL * 1024ULL * 1024ULL));
-    CHECK(PIANO_BOARD_XNU_DARWINBOOT_BYTES <= PIANO_BOARD_XNU_WINDOW_SIZE);
-    CHECK(PIANO_BOARD_PRAM_BASE == 0xAFFE00000ULL);
-    CHECK(PIANO_BOARD_PRAM_SIZE == 0x100000ULL);
-    CHECK(pianoBoardMemContains(PIANO_BOARD_XNU_WINDOW_BASE, PIANO_BOARD_XNU_WINDOW_SIZE,
-                                PIANO_BOARD_PRAM_BASE, PIANO_BOARD_PRAM_SIZE) != FALSE);
-    CHECK((PIANO_BOARD_PRAM_BASE + PIANO_BOARD_PRAM_SIZE) <= PIANO_BOARD_DDR_TOP);
+    CHECK(BOARD_DDR_TOP == 0xB00000000ULL);
+    CHECK(BOARD_DDR_CLASS_BYTES == (12ULL * 1024ULL * 1024ULL * 1024ULL));
+    CHECK(BOARD_HIGH_DRAM_BASE == 0x800000000ULL);
+    CHECK((BOARD_HIGH_DRAM_BASE + BOARD_DDR_CLASS_BYTES) == BOARD_DDR_TOP);
+    CHECK(BOARD_LOW_DRAM_BASE == 0x80000000ULL);
+    CHECK(BOARD_LOW4G_TOP == 0x100000000ULL);
+    CHECK(BOARD_XNU_WINDOW_BASE == 0x8C0000000ULL);
+    CHECK(BOARD_XNU_WINDOW_SIZE == 0x240000000ULL);
+    CHECK(BOARD_XNU_WINDOW_SIZE == (9ULL * 1024ULL * 1024ULL * 1024ULL));
+    CHECK((BOARD_XNU_WINDOW_BASE + BOARD_XNU_WINDOW_SIZE) == BOARD_DDR_TOP);
+    CHECK(BOARD_XNU_WINDOW_BASE >= BOARD_HIGH_DRAM_BASE);
+    CHECK(BOARD_XNU_DARWINBOOT_SIZE_MIB == 9212u);
+    CHECK(BOARD_XNU_DARWINBOOT_BYTES == (9212ULL * 1024ULL * 1024ULL));
+    CHECK(BOARD_XNU_DARWINBOOT_BYTES <= BOARD_XNU_WINDOW_SIZE);
+    CHECK(BOARD_PRAM_BASE == 0xAFFE00000ULL);
+    CHECK(BOARD_PRAM_SIZE == 0x100000ULL);
+    CHECK(boardMemContains(BOARD_XNU_WINDOW_BASE, BOARD_XNU_WINDOW_SIZE,
+                                BOARD_PRAM_BASE, BOARD_PRAM_SIZE) != FALSE);
+    CHECK((BOARD_PRAM_BASE + BOARD_PRAM_SIZE) <= BOARD_DDR_TOP);
 
     /* Reserved memory table invariants. */
-    CHECK(ARRAY_SIZE(kPianoReservedMemory) == PIANO_BOARD_RESERVED_MEM_COUNT);
-    CHECK(PIANO_BOARD_RESERVED_MEM_COUNT == 39u);
-    for (UINTN i = 0u; i < ARRAY_SIZE(kPianoReservedMemory); ++i) {
-        const PianoBoardReservedMem *a = &kPianoReservedMemory[i];
+    CHECK(ARRAY_SIZE(kBoardReservedMemory) == BOARD_RESERVED_MEM_COUNT);
+    CHECK(BOARD_RESERVED_MEM_COUNT == 39u);
+    for (UINTN i = 0u; i < ARRAY_SIZE(kBoardReservedMemory); ++i) {
+        const BoardReservedMem *a = &kBoardReservedMemory[i];
         CHECK(a->name != nullptr);
         CHECK(a->subsystem != nullptr);
         CHECK(a->size > 0u);
         CHECK((a->physBase + a->size) > a->physBase);
         for (UINTN j = 0u; j < i; ++j) {
-            const PianoBoardReservedMem *b = &kPianoReservedMemory[j];
+            const BoardReservedMem *b = &kBoardReservedMemory[j];
             CHECK(std::strcmp(a->name, b->name) != 0);
             if ((IsTopLevel(a) != FALSE) && (IsTopLevel(b) != FALSE)) {
-                CHECK(pianoBoardMemRangesOverlap(a->physBase, a->size, b->physBase, b->size) ==
+                CHECK(boardMemRangesOverlap(a->physBase, a->size, b->physBase, b->size) ==
                       FALSE);
             }
         }
 
-        if ((a->kind == PIANO_BOARD_MEM_CHILD) || (a->kind == PIANO_BOARD_MEM_PRAM)) {
+        if ((a->kind == BOARD_MEM_CHILD) || (a->kind == BOARD_MEM_PRAM)) {
             CHECK(a->parent != nullptr);
-            const PianoBoardReservedMem *parent =
+            const BoardReservedMem *parent =
                 (a->parent != nullptr) ? FindMem(a->parent) : nullptr;
             CHECK(parent != nullptr);
             if (parent != nullptr) {
-                CHECK(pianoBoardMemContains(parent->physBase, parent->size, a->physBase,
+                CHECK(boardMemContains(parent->physBase, parent->size, a->physBase,
                                             a->size) != FALSE);
-                if (a->kind == PIANO_BOARD_MEM_CHILD) {
-                    CHECK(parent->kind == PIANO_BOARD_MEM_CONTAINER);
+                if (a->kind == BOARD_MEM_CHILD) {
+                    CHECK(parent->kind == BOARD_MEM_CONTAINER);
                 } else {
-                    CHECK(parent->kind == PIANO_BOARD_MEM_XNU_WINDOW);
+                    CHECK(parent->kind == BOARD_MEM_XNU_WINDOW);
                 }
             }
             /* A child may only overlap its own parent, never another top-level window. */
-            for (UINTN j = 0u; j < ARRAY_SIZE(kPianoReservedMemory); ++j) {
-                const PianoBoardReservedMem *b = &kPianoReservedMemory[j];
+            for (UINTN j = 0u; j < ARRAY_SIZE(kBoardReservedMemory); ++j) {
+                const BoardReservedMem *b = &kBoardReservedMemory[j];
                 if ((j == i) || (IsTopLevel(b) == FALSE)) {
                     continue;
                 }
@@ -820,49 +820,49 @@ void TestPower()
                                       (std::strcmp(a->parent, b->name) == 0))) {
                     continue;
                 }
-                CHECK(pianoBoardMemRangesOverlap(a->physBase, a->size, b->physBase, b->size) ==
+                CHECK(boardMemRangesOverlap(a->physBase, a->size, b->physBase, b->size) ==
                       FALSE);
             }
         } else if (a->parent != nullptr) {
             CHECK(a->parent == nullptr);
         }
 
-        if ((a->kind == PIANO_BOARD_MEM_FIRMWARE) || (a->kind == PIANO_BOARD_MEM_CONTAINER) ||
-            (a->kind == PIANO_BOARD_MEM_CHILD)) {
+        if ((a->kind == BOARD_MEM_FIRMWARE) || (a->kind == BOARD_MEM_CONTAINER) ||
+            (a->kind == BOARD_MEM_CHILD)) {
             /* Every low-4G row is below 4 GiB (and therefore below the XNU window). */
-            CHECK(a->physBase >= PIANO_BOARD_LOW_DRAM_BASE);
-            CHECK(a->physBase < PIANO_BOARD_LOW4G_TOP);
-            CHECK((a->physBase + a->size) <= PIANO_BOARD_LOW4G_TOP);
-            CHECK((a->physBase + a->size) <= PIANO_BOARD_XNU_WINDOW_BASE);
+            CHECK(a->physBase >= BOARD_LOW_DRAM_BASE);
+            CHECK(a->physBase < BOARD_LOW4G_TOP);
+            CHECK((a->physBase + a->size) <= BOARD_LOW4G_TOP);
+            CHECK((a->physBase + a->size) <= BOARD_XNU_WINDOW_BASE);
         }
     }
 
-    CHECK_MEM("gunyah_hyp", 0x80000000ULL, 0x01200000ULL, PIANO_BOARD_MEM_FIRMWARE);
-    CHECK_MEM("aop_cmd_db_mem", 0x81C60000ULL, 0x00020000ULL, PIANO_BOARD_MEM_CHILD);
-    CHECK_MEM("smem_mem", 0x81D00000ULL, 0x00200000ULL, PIANO_BOARD_MEM_FIRMWARE);
-    CHECK_MEM("splash_region", 0xFC800000ULL, 0x02B00000ULL, PIANO_BOARD_MEM_FIRMWARE);
-    CHECK_MEM("Piano_Log", 0xD7F00000ULL, 0x00100000ULL, PIANO_BOARD_MEM_FIRMWARE);
-    CHECK_MEM("pil_reserved", 0x89E00000ULL, 0x19700000ULL, PIANO_BOARD_MEM_CONTAINER);
-    CHECK_MEM("xnu_window", 0x8C0000000ULL, 0x240000000ULL, PIANO_BOARD_MEM_XNU_WINDOW);
-    CHECK_MEM("pram", 0xAFFE00000ULL, 0x00100000ULL, PIANO_BOARD_MEM_PRAM);
+    CHECK_MEM("gunyah_hyp", 0x80000000ULL, 0x01200000ULL, BOARD_MEM_FIRMWARE);
+    CHECK_MEM("aop_cmd_db_mem", 0x81C60000ULL, 0x00020000ULL, BOARD_MEM_CHILD);
+    CHECK_MEM("smem_mem", 0x81D00000ULL, 0x00200000ULL, BOARD_MEM_FIRMWARE);
+    CHECK_MEM("splash_region", 0xFC800000ULL, 0x02B00000ULL, BOARD_MEM_FIRMWARE);
+    CHECK_MEM("Piano_Log", 0xD7F00000ULL, 0x00100000ULL, BOARD_MEM_FIRMWARE);
+    CHECK_MEM("pil_reserved", 0x89E00000ULL, 0x19700000ULL, BOARD_MEM_CONTAINER);
+    CHECK_MEM("xnu_window", 0x8C0000000ULL, 0x240000000ULL, BOARD_MEM_XNU_WINDOW);
+    CHECK_MEM("pram", 0xAFFE00000ULL, 0x00100000ULL, BOARD_MEM_PRAM);
 
-    const PianoBoardReservedMem *pil = FindMem("pil_reserved");
+    const BoardReservedMem *pil = FindMem("pil_reserved");
     CHECK(pil != nullptr);
     if (pil != nullptr) {
         CHECK((pil->physBase + pil->size) == 0xA3500000ULL);
     }
-    const PianoBoardReservedMem *adsp = FindMem("adsp");
+    const BoardReservedMem *adsp = FindMem("adsp");
     CHECK(adsp != nullptr);
     if (adsp != nullptr) {
         CHECK((adsp->physBase + adsp->size) == 0xA3380000ULL);
     }
 
     /* Boundary helper sanity. */
-    CHECK(pianoBoardMemRangesOverlap(0x1000ULL, 0x1000ULL, 0x2000ULL, 0x1000ULL) == FALSE);
-    CHECK(pianoBoardMemRangesOverlap(0x1000ULL, 0x1000ULL, 0x1FFFULL, 0x2ULL) != FALSE);
-    CHECK(pianoBoardMemContains(0x1000ULL, 0x1000ULL, 0x1000ULL, 0x1000ULL) != FALSE);
-    CHECK(pianoBoardMemContains(0x1000ULL, 0x1000ULL, 0x1800ULL, 0x800ULL) != FALSE);
-    CHECK(pianoBoardMemContains(0x1000ULL, 0x1000ULL, 0x1800ULL, 0x801ULL) == FALSE);
+    CHECK(boardMemRangesOverlap(0x1000ULL, 0x1000ULL, 0x2000ULL, 0x1000ULL) == FALSE);
+    CHECK(boardMemRangesOverlap(0x1000ULL, 0x1000ULL, 0x1FFFULL, 0x2ULL) != FALSE);
+    CHECK(boardMemContains(0x1000ULL, 0x1000ULL, 0x1000ULL, 0x1000ULL) != FALSE);
+    CHECK(boardMemContains(0x1000ULL, 0x1000ULL, 0x1800ULL, 0x800ULL) != FALSE);
+    CHECK(boardMemContains(0x1000ULL, 0x1000ULL, 0x1800ULL, 0x801ULL) == FALSE);
 }
 
 /* ============================ 7. Board init =============================================== */
@@ -883,20 +883,20 @@ DEFINE_FAKE_HOOK(FakeAppsSmmu, 2u)
 DEFINE_FAKE_HOOK(FakeUfs, 3u)
 DEFINE_FAKE_HOOK(FakeLateInit, 4u)
 
-PianoBoardInitHooks MakeFullHooks()
+BoardInitHooks MakeFullHooks()
 {
-    PianoBoardInitHooks hooks = {
+    BoardInitHooks hooks = {
         FakeHwmon, FakeAppsSmmu, FakeUfs, FakeLateInit,
     };
     return hooks;
 }
 
-bool HasRecord(const CHAR8 *name, PianoInitLevel *level, UINT16 *priority, BOOL *ran)
+bool HasRecord(const CHAR8 *name, InitLevel *level, UINT16 *priority, BOOL *ran)
 {
-    const UINT32 count = piano_init_entry_count();
+    const UINT32 count = init_table_entry_count();
     for (UINT32 i = 0u; i < count; ++i) {
-        PianoInitRecord record;
-        if (piano_init_get_record(i, &record) == FALSE) {
+        InitRecord record;
+        if (init_table_get_record(i, &record) == FALSE) {
             continue;
         }
         if (std::strcmp(record.name, name) == 0) {
@@ -917,88 +917,88 @@ bool HasRecord(const CHAR8 *name, PianoInitLevel *level, UINT16 *priority, BOOL 
 
 void TestBoardInit()
 {
-    CHECK(piano_board_init_hook_count() == PIANO_BOARD_INIT_HOOK_COUNT);
-    CHECK(PIANO_BOARD_INIT_HOOK_COUNT == 4u);
+    CHECK(board_init_hook_count() == BOARD_INIT_HOOK_COUNT);
+    CHECK(BOARD_INIT_HOOK_COUNT == 4u);
 
-    piano_init_reset_for_test();
+    init_table_reset_for_test();
     gHookOrderCount = 0u;
-    PianoBoardInitHooks full = MakeFullHooks();
-    piano_board_init_set_hooks_for_test(&full);
-    piano_board_init_register_all();
-    CHECK(piano_init_entry_count() == 4u);
+    BoardInitHooks full = MakeFullHooks();
+    board_init_set_hooks_for_test(&full);
+    board_init_register_all();
+    CHECK(init_table_entry_count() == 4u);
 
-    PianoInitLevel level = PIANO_INIT_L0_CORE;
+    InitLevel level = INIT_TBL_L0_CORE;
     UINT16 priority = 0u;
     BOOL ran = FALSE;
     CHECK(HasRecord("hwmon", &level, &priority, &ran));
-    CHECK(level == PIANO_INIT_L0_CORE);
+    CHECK(level == INIT_TBL_L0_CORE);
     CHECK(priority == 10u);
     CHECK(ran == FALSE);
     CHECK(HasRecord("apps_smmu_adopt", &level, &priority, &ran));
-    CHECK(level == PIANO_INIT_L1_SOC);
+    CHECK(level == INIT_TBL_L1_SOC);
     CHECK(HasRecord("ufs_storage", &level, &priority, &ran));
-    CHECK(level == PIANO_INIT_L2_STORAGE);
+    CHECK(level == INIT_TBL_L2_STORAGE);
     CHECK(HasRecord("late_init", &level, &priority, &ran));
-    CHECK(level == PIANO_INIT_L5_POST_PERIPH);
+    CHECK(level == INIT_TBL_L5_POST_PERIPH);
     CHECK(priority == 10u);
 
-    piano_board_init_run_early();
+    board_init_run_early();
     CHECK(gHookOrderCount == 2u);
     CHECK(gHookOrder[0] == 1u);
     CHECK(gHookOrder[1] == 2u);
 
-    piano_board_init_run_storage();
+    board_init_run_storage();
     CHECK(gHookOrderCount == 3u);
     CHECK(gHookOrder[2] == 3u);
 
-    piano_board_init_run_late();
+    board_init_run_late();
     CHECK(gHookOrderCount == 4u);
     CHECK(gHookOrder[3] == 4u);
 
     /* Idempotency: re-registering and re-running must not add executions. */
-    piano_board_init_run_all();
+    board_init_run_all();
     CHECK(gHookOrderCount == 4u);
-    piano_board_init_run_early();
-    piano_board_init_run_storage();
+    board_init_run_early();
+    board_init_run_storage();
     CHECK(gHookOrderCount == 4u);
-    CHECK(piano_board_init_executed_count() == 4u);
+    CHECK(board_init_executed_count() == 4u);
 
     for (UINT32 i = 0u; i < 4u; ++i) {
         CHECK(gHookOrder[i] == (i + 1u));
     }
-    CHECK(piano_init_has_run("hwmon") != FALSE);
-    CHECK(piano_init_has_run("late_init") != FALSE);
-    CHECK(piano_init_has_run("no_such_hook") == FALSE);
+    CHECK(init_table_has_run("hwmon") != FALSE);
+    CHECK(init_table_has_run("late_init") != FALSE);
+    CHECK(init_table_has_run("no_such_hook") == FALSE);
 
     /* Optional NULL: hwmon missing -> skipped, everything else still runs. */
-    piano_init_reset_for_test();
+    init_table_reset_for_test();
     gHookOrderCount = 0u;
-    PianoBoardInitHooks partial = MakeFullHooks();
+    BoardInitHooks partial = MakeFullHooks();
     partial.hwmon = nullptr;
-    piano_board_init_set_hooks_for_test(&partial);
-    piano_board_init_run_all();
-    CHECK(piano_init_entry_count() == 3u);
+    board_init_set_hooks_for_test(&partial);
+    board_init_run_all();
+    CHECK(init_table_entry_count() == 3u);
     CHECK(gHookOrderCount == 3u);
     CHECK(gHookOrder[0] == 2u);
-    CHECK(piano_init_has_run("hwmon") == FALSE);
-    CHECK(piano_init_has_run("apps_smmu_adopt") != FALSE);
-    CHECK(piano_init_has_run("late_init") != FALSE);
+    CHECK(init_table_has_run("hwmon") == FALSE);
+    CHECK(init_table_has_run("apps_smmu_adopt") != FALSE);
+    CHECK(init_table_has_run("late_init") != FALSE);
 
     /* All hooks absent: registration succeeds with zero entries and run is a no-op. */
-    piano_init_reset_for_test();
+    init_table_reset_for_test();
     gHookOrderCount = 0u;
-    piano_board_init_set_hooks_for_test(nullptr);
-    piano_board_init_register_all();
-    CHECK(piano_init_entry_count() == 0u);
-    piano_board_init_run_all();
+    board_init_set_hooks_for_test(nullptr);
+    board_init_register_all();
+    CHECK(init_table_entry_count() == 0u);
+    board_init_run_all();
     CHECK(gHookOrderCount == 0u);
-    CHECK(piano_board_init_executed_count() == 0u);
+    CHECK(board_init_executed_count() == 0u);
 
     /* Direct L0 telemetry wiring helper resets the slot and populates platform identity. */
-    pianoTelemetryPublishThermal(1000, TRUE, 2000, TRUE, 3000, TRUE, 4000, TRUE, 1u);
-    piano_board_hwmon_init();
-    PianoTelemetrySnapshot snapshot;
-    CHECK(pianoTelemetryReadSnapshot(&snapshot) != FALSE);
+    telemetryPublishThermal(1000, TRUE, 2000, TRUE, 3000, TRUE, 4000, TRUE, 1u);
+    board_hwmon_init();
+    TelemetrySnapshot snapshot;
+    CHECK(telemetryReadSnapshot(&snapshot) != FALSE);
     CHECK(snapshot.identityValid == TRUE);
     CHECK(std::strcmp(snapshot.board, "piano") == 0);
     CHECK(std::strcmp(snapshot.soc, "SM8750") == 0);
@@ -1025,12 +1025,12 @@ bool Contains(const std::string &haystack, const CHAR8 *needle)
 
 void TestBoardCmds()
 {
-    piano_cmd_reset_for_test();
-    piano_board_cmds_register_all();
-    CHECK(piano_cmd_count() == 1u);
+    cmd_reg_reset_for_test();
+    board_cmds_register_all();
+    CHECK(cmd_reg_count() == 1u);
 
     std::string info;
-    CHECK(piano_board_handle_command("board.info", CaptureEmit, &info) != FALSE);
+    CHECK(board_handle_command("board.info", CaptureEmit, &info) != FALSE);
     CHECK(Contains(info, "Xiaomi Pad 8 Pro"));
     CHECK(Contains(info, "SM8750"));
     CHECK(Contains(info, "Oryon 6E+2P"));
@@ -1041,7 +1041,7 @@ void TestBoardCmds()
     CHECK(Contains(info, "Mac17,11"));
 
     std::string pins;
-    CHECK(piano_board_handle_command("board.pins", CaptureEmit, &pins) != FALSE);
+    CHECK(board_handle_command("board.pins", CaptureEmit, &pins) != FALSE);
     CHECK(Contains(pins, "panel_reset"));
     CHECK(Contains(pins, "gpio=98"));
     CHECK(Contains(pins, "touch_irq"));
@@ -1052,7 +1052,7 @@ void TestBoardCmds()
     CHECK(Contains(pins, "  reserved 74\r\n"));
 
     std::string buses;
-    CHECK(piano_board_handle_command("board.buses", CaptureEmit, &buses) != FALSE);
+    CHECK(board_handle_command("board.buses", CaptureEmit, &buses) != FALSE);
     CHECK(Contains(buses, "qupv3_se2_spi"));
     CHECK(Contains(buses, "0x00A88000"));
     CHECK(Contains(buses, "0x163"));
@@ -1063,7 +1063,7 @@ void TestBoardCmds()
     CHECK(Contains(buses, "0x06CA0000"));
 
     std::string pas;
-    CHECK(piano_board_handle_command("board.pas", CaptureEmit, &pas) != FALSE);
+    CHECK(board_handle_command("board.pas", CaptureEmit, &pas) != FALSE);
     CHECK(Contains(pas, "  pas adsp"));
     CHECK(Contains(pas, "0x9EE00000"));
     CHECK(Contains(pas, "0x4580000"));
@@ -1072,7 +1072,7 @@ void TestBoardCmds()
     CHECK(Contains(pas, "enabled=0"));
 
     std::string power;
-    CHECK(piano_board_handle_command("board.power", CaptureEmit, &power) != FALSE);
+    CHECK(board_handle_command("board.power", CaptureEmit, &power) != FALSE);
     CHECK(Contains(power, "pmih010x_batt_therm"));
     CHECK(Contains(power, "0x744"));
     CHECK(Contains(power, "gfx.lvl"));
@@ -1084,23 +1084,23 @@ void TestBoardCmds()
     CHECK(Contains(power, "Piano_Log"));
 
     std::string help;
-    CHECK(piano_board_handle_command("board.help", CaptureEmit, &help) != FALSE);
+    CHECK(board_handle_command("board.help", CaptureEmit, &help) != FALSE);
     CHECK(Contains(help, "board.info"));
     CHECK(Contains(help, "board.power"));
 
     /* Bare `board` and leading whitespace are accepted; unknown subcommands are declined. */
     std::string bare;
-    CHECK(piano_board_handle_command("  board", CaptureEmit, &bare) != FALSE);
+    CHECK(board_handle_command("  board", CaptureEmit, &bare) != FALSE);
     CHECK(Contains(bare, "board.help"));
-    CHECK(piano_board_handle_command("board.nope", CaptureEmit, &bare) == FALSE);
-    CHECK(piano_board_handle_command("board", nullptr, &bare) == FALSE);
-    CHECK(piano_board_handle_command(nullptr, CaptureEmit, &bare) == FALSE);
+    CHECK(board_handle_command("board.nope", CaptureEmit, &bare) == FALSE);
+    CHECK(board_handle_command("board", nullptr, &bare) == FALSE);
+    CHECK(board_handle_command(nullptr, CaptureEmit, &bare) == FALSE);
 
     /* Dispatch through the Layer 0 registry. */
     std::string dispatched;
-    CHECK(piano_cmd_dispatch("board.info", CaptureEmit, &dispatched) != FALSE);
+    CHECK(cmd_reg_dispatch("board.info", CaptureEmit, &dispatched) != FALSE);
     CHECK(Contains(dispatched, "SM8750"));
-    CHECK(piano_cmd_dispatch("board.unknown", CaptureEmit, &dispatched) == FALSE);
+    CHECK(cmd_reg_dispatch("board.unknown", CaptureEmit, &dispatched) == FALSE);
 }
 
 } /* namespace */

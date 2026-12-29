@@ -81,7 +81,7 @@ static VOID Sha256Compress(UINT32 state[8], const UINT8 block[64])
     state[7] += h;
 }
 
-VOID piano_sha256_init(PianoSha256Ctx *ctx)
+VOID sha256_init(Sha256Ctx *ctx)
 {
     if (ctx == 0) {
         return;
@@ -98,7 +98,7 @@ VOID piano_sha256_init(PianoSha256Ctx *ctx)
     ctx->bufLen = 0u;
 }
 
-VOID piano_sha256_update(PianoSha256Ctx *ctx, const VOID *data, BYTES len)
+VOID sha256_update(Sha256Ctx *ctx, const VOID *data, BYTES len)
 {
     const UINT8 *src = (const UINT8 *)data;
     BYTES pos = 0u;
@@ -108,7 +108,7 @@ VOID piano_sha256_update(PianoSha256Ctx *ctx, const VOID *data, BYTES len)
     }
     ctx->totalBits += (UINT64)len * 8u;
     while (pos < len) {
-        const UINT32 space = PIANO_SHA256_BLOCK - ctx->bufLen;
+        const UINT32 space = SHA256_BLOCK - ctx->bufLen;
         const UINT32 take = ((len - pos) < (BYTES)space) ? (UINT32)(len - pos) : space;
         UINT32 i;
         for (i = 0u; i < take; ++i) {
@@ -116,22 +116,22 @@ VOID piano_sha256_update(PianoSha256Ctx *ctx, const VOID *data, BYTES len)
         }
         ctx->bufLen += take;
         pos += take;
-        if (ctx->bufLen == PIANO_SHA256_BLOCK) {
+        if (ctx->bufLen == SHA256_BLOCK) {
             Sha256Compress(ctx->state, ctx->buf);
             ctx->bufLen = 0u;
         }
     }
 }
 
-VOID piano_sha256_final(PianoSha256Ctx *ctx, UINT8 out[PIANO_SHA256_BYTES])
+VOID sha256_final(Sha256Ctx *ctx, UINT8 out[SHA256_BYTES])
 {
     UINT32 i;
-    if (ctx == 0 || out == 0 || ctx->bufLen >= PIANO_SHA256_BLOCK) {
+    if (ctx == 0 || out == 0 || ctx->bufLen >= SHA256_BLOCK) {
         return;
     }
     ctx->buf[ctx->bufLen++] = 0x80u;
     if (ctx->bufLen > 56u) {
-        while (ctx->bufLen < PIANO_SHA256_BLOCK) {
+        while (ctx->bufLen < SHA256_BLOCK) {
             ctx->buf[ctx->bufLen++] = 0u;
         }
         Sha256Compress(ctx->state, ctx->buf);
@@ -148,23 +148,23 @@ VOID piano_sha256_final(PianoSha256Ctx *ctx, UINT8 out[PIANO_SHA256_BYTES])
     }
 }
 
-VOID piano_sha256_buffer(const VOID *data, BYTES len, UINT8 out[PIANO_SHA256_BYTES])
+VOID sha256_buffer(const VOID *data, BYTES len, UINT8 out[SHA256_BYTES])
 {
-    PianoSha256Ctx ctx;
-    piano_sha256_init(&ctx);
-    piano_sha256_update(&ctx, data, len);
-    piano_sha256_final(&ctx, out);
+    Sha256Ctx ctx;
+    sha256_init(&ctx);
+    sha256_update(&ctx, data, len);
+    sha256_final(&ctx, out);
 }
 
-BOOL piano_sha256_equals(const UINT8 a[PIANO_SHA256_BYTES],
-                         const UINT8 b[PIANO_SHA256_BYTES])
+BOOL sha256_equals(const UINT8 a[SHA256_BYTES],
+                         const UINT8 b[SHA256_BYTES])
 {
     UINT8 diff = 0u;
     UINT32 i;
     if (a == 0 || b == 0) {
         return (BOOL)0;
     }
-    for (i = 0u; i < PIANO_SHA256_BYTES; ++i) {
+    for (i = 0u; i < SHA256_BYTES; ++i) {
         diff |= (UINT8)(a[i] ^ b[i]);
     }
     return (diff == 0u) ? (BOOL)1 : (BOOL)0;

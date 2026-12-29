@@ -6,8 +6,8 @@
  *
  * Pure header, C11/C++20 compatible, only depends on types.h.
  */
-#ifndef PIANO_OS_PROFILE_MACOS_27_3_26C5035R_OS_ABI_OFFSETS_H
-#define PIANO_OS_PROFILE_MACOS_27_3_26C5035R_OS_ABI_OFFSETS_H
+#ifndef CORE_OS_PROFILE_MACOS_27_3_26C5035R_OS_ABI_OFFSETS_H
+#define CORE_OS_PROFILE_MACOS_27_3_26C5035R_OS_ABI_OFFSETS_H
 
 #include "types.h"
 
@@ -28,16 +28,16 @@
 #define OS_ABI_OFFSETS_VERIFIED        0
 
 /* Contract for a KC-extracted Apple base-class ABI fixture (verified against OS_ABI_KC_SHA256). */
-typedef struct PianoKcAbiFixture {
+typedef struct KcAbiFixture {
     const CHAR8 *className;
     const CHAR8 *baseKext;
     const CHAR8 *kcSha256;
     UINT32       vtableSlotCount;
     UINT32       instanceSize;
     BOOL         pacVerified;
-} PianoKcAbiFixture;
+} KcAbiFixture;
 
-static inline BOOL pianoOsAbiFixtureReady(const PianoKcAbiFixture *f)
+static inline BOOL osAbiFixtureReady(const KcAbiFixture *f)
 {
     if (f == 0) {
         return (BOOL)0;

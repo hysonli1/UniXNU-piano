@@ -42,8 +42,8 @@ constexpr UINT32 kMatrixMaxCandidates = 64u;
 constexpr UINT32 kMatrixBlobPoints   = 4u;
 constexpr UINT32 kMatrixQuietFrames  = 4u;   /* matrixSettle: fewest frames for type/ref */
 constexpr UINT32 kMatrixMaxBlobs     = 254u; /* labels 1..254; 255 collects the overflow */
-constexpr INT32 kMatrixPanelW        = (INT32)PIANO_BOARD_DISPLAY_WIDTH;  /* 3200 */
-constexpr INT32 kMatrixPanelH        = (INT32)PIANO_BOARD_DISPLAY_HEIGHT; /* 2136 */
+constexpr INT32 kMatrixPanelW        = (INT32)BOARD_DISPLAY_WIDTH;  /* 3200 */
+constexpr INT32 kMatrixPanelH        = (INT32)BOARD_DISPLAY_HEIGHT; /* 2136 */
 
 struct TouchMatrixConfig {
     INT32 threshold;

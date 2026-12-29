@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: BSD-2-Clause-Patent */
 /* BootArgsContract.h — legacy 1023B vs 4 KiB ADT tail boot-args & L3 stage ladder (L2.5). */
 #pragma once
-#ifndef PIANO_BOOT_ARGS_CONTRACT_H
-#define PIANO_BOOT_ARGS_CONTRACT_H
+#ifndef CORE_CONTRACTS_BOOT_ARGS_CONTRACT_H
+#define CORE_CONTRACTS_BOOT_ARGS_CONTRACT_H
 
 #include "types.h"
 
@@ -10,17 +10,17 @@
 extern "C" {
 #endif
 
-#define PIANO_LEGACY_BOOTARGS_CAP      ((UINT32)896u)
-#define PIANO_LEGACY_BOOTARGS_HARD_MAX ((UINT32)1023u)
-#define PIANO_EXTENDED_BOOTARGS_MAX    ((UINT32)4096u)
-#define PIANO_ADT_BOOTARGS_PROP        "piano-boot-args"
+#define BOOTARGS_LEGACY_CAP      ((UINT32)896u)
+#define BOOTARGS_LEGACY_HARD_MAX ((UINT32)1023u)
+#define BOOTARGS_EXTENDED_MAX    ((UINT32)4096u)
+#define BOOTARGS_ADT_PROP        "piano-boot-args"
 
-typedef enum PianoDriverStage {
-    PIANO_DRV_STAGE_INERT  = 0, /* default: decline in probe() */
-    PIANO_DRV_STAGE_SURVEY = 1, /* read-only hardware survey */
-    PIANO_DRV_STAGE_INIT   = 2, /* power/clock/controller init */
-    PIANO_DRV_STAGE_ACTIVE = 3, /* full runtime service */
-} PianoDriverStage;
+typedef enum DriverStage {
+    DRV_STAGE_INERT  = 0, /* default: decline in probe() */
+    DRV_STAGE_SURVEY = 1, /* read-only hardware survey */
+    DRV_STAGE_INIT   = 2, /* power/clock/controller init */
+    DRV_STAGE_ACTIVE = 3, /* full runtime service */
+} DriverStage;
 
 /* ---------------------------------------------------------------------------------------
  * Plan A feature switches: stage switches and bounded parameter switches.
@@ -28,21 +28,21 @@ typedef enum PianoDriverStage {
  * module names and defaults/ranges. All stage switches default to 0
  * (PIANO_DRV_STAGE_INERT); U32 switch/param values are parsed as pure decimal only.
  * --------------------------------------------------------------------------------------- */
-typedef enum PianoFeatureSwitchId {
-#define PIANO_STAGE_SWITCH(enum_id, bootarg_key, module_name, default_stage) enum_id,
+typedef enum FeatureSwitchId {
+#define FEATURE_STAGE_SWITCH(enum_id, bootarg_key, module_name, default_stage) enum_id,
 #include "FeatureSwitches.def"
-#undef PIANO_STAGE_SWITCH
-    PIANO_SW_COUNT
-} PianoFeatureSwitchId;
+#undef FEATURE_STAGE_SWITCH
+    FEATURE_SW_COUNT
+} FeatureSwitchId;
 
-typedef enum PianoFeatureParamId {
-#define PIANO_PARAM_SWITCH(enum_id, bootarg_key, default_u32, min_u32, max_u32) enum_id,
+typedef enum FeatureParamId {
+#define FEATURE_PARAM_SWITCH(enum_id, bootarg_key, default_u32, min_u32, max_u32) enum_id,
 #include "FeatureSwitches.def"
-#undef PIANO_PARAM_SWITCH
-    PIANO_PARAM_COUNT
-} PianoFeatureParamId;
+#undef FEATURE_PARAM_SWITCH
+    FEATURE_PARAM_COUNT
+} FeatureParamId;
 
-static inline UINT32 pianoBaStrLen(const CHAR8 *s)
+static inline UINT32 bootArgsStrLen(const CHAR8 *s)
 {
     UINT32 n = 0u;
     if (s == 0) {
@@ -54,20 +54,20 @@ static inline UINT32 pianoBaStrLen(const CHAR8 *s)
     return n;
 }
 
-static inline BOOL pianoBaIsSpace(CHAR8 c)
+static inline BOOL bootArgsIsSpace(CHAR8 c)
 {
     return (c == ' ' || c == '\t' || c == '\r' || c == '\n') ? (BOOL)1 : (BOOL)0;
 }
 
-static inline BOOL pianoBootArgsMerge(const CHAR8 *legacyArgs, const CHAR8 *adtTail,
+static inline BOOL bootArgsMerge(const CHAR8 *legacyArgs, const CHAR8 *adtTail,
                                       CHAR8 *outBuf, UINT32 outCap)
 {
     UINT32 pos = 0u;
     UINT32 i;
     const CHAR8 *a = (legacyArgs != 0) ? legacyArgs : "";
     const CHAR8 *b = (adtTail != 0) ? adtTail : "";
-    const UINT32 la = pianoBaStrLen(a);
-    const UINT32 lb = pianoBaStrLen(b);
+    const UINT32 la = bootArgsStrLen(a);
+    const UINT32 lb = bootArgsStrLen(b);
     const BOOL needSep = (la > 0u && lb > 0u) ? (BOOL)1 : (BOOL)0;
     const UINT32 total = la + (needSep ? 1u : 0u) + lb;
 
@@ -95,10 +95,10 @@ static inline BOOL pianoBootArgsMerge(const CHAR8 *legacyArgs, const CHAR8 *adtT
  * "0x2", a bare "key=", overflow and trailing non-whitespace characters are rejected.
  * Invalid matching tokens are skipped; the first valid matching occurrence wins.
  */
-static inline BOOL pianoBootArgsParseU32Found(const CHAR8 *line, const CHAR8 *key,
+static inline BOOL bootArgsParseU32Found(const CHAR8 *line, const CHAR8 *key,
                                               UINT32 *outVal)
 {
-    const UINT32 klen = pianoBaStrLen(key);
+    const UINT32 klen = bootArgsStrLen(key);
     const CHAR8 *p = line;
 
     if (line == 0 || key == 0 || klen == 0u || outVal == 0) {
@@ -106,7 +106,7 @@ static inline BOOL pianoBootArgsParseU32Found(const CHAR8 *line, const CHAR8 *ke
     }
     for (;;) {
         UINT32 j = 0u;
-        while (pianoBaIsSpace(*p) != (BOOL)0) {
+        while (bootArgsIsSpace(*p) != (BOOL)0) {
             ++p;
         }
         if (*p == 0) {
@@ -132,23 +132,23 @@ static inline BOOL pianoBootArgsParseU32Found(const CHAR8 *line, const CHAR8 *ke
                 ++q;
             }
             if (overflow == (BOOL)0 && any != (BOOL)0 &&
-                (*q == 0 || pianoBaIsSpace(*q) != (BOOL)0)) {
+                (*q == 0 || bootArgsIsSpace(*q) != (BOOL)0)) {
                 *outVal = (UINT32)value;
                 return (BOOL)1;
             }
         }
-        while (*p != 0 && pianoBaIsSpace(*p) == (BOOL)0) {
+        while (*p != 0 && bootArgsIsSpace(*p) == (BOOL)0) {
             ++p;
         }
     }
     return (BOOL)0;
 }
 
-static inline UINT32 pianoBootArgsParseU32(const CHAR8 *line, const CHAR8 *key,
+static inline UINT32 bootArgsParseU32(const CHAR8 *line, const CHAR8 *key,
                                            UINT32 defaultVal)
 {
     UINT32 value = 0u;
-    if (pianoBootArgsParseU32Found(line, key, &value) != (BOOL)0) {
+    if (bootArgsParseU32Found(line, key, &value) != (BOOL)0) {
         return value;
     }
     return defaultVal;
@@ -162,10 +162,10 @@ static inline UINT32 pianoBootArgsParseU32(const CHAR8 *line, const CHAR8 *key,
  * therefore overrides the ADT default. A matching token with an invalid value is
  * skipped, so a later valid occurrence still applies.
  */
-static inline BOOL pianoBootArgsParseU64Found(const CHAR8 *line, const CHAR8 *key,
+static inline BOOL bootArgsParseU64Found(const CHAR8 *line, const CHAR8 *key,
                                               UINT64 *outVal)
 {
-    const UINT32 klen = pianoBaStrLen(key);
+    const UINT32 klen = bootArgsStrLen(key);
     const CHAR8 *p = line;
 
     if (line == 0 || key == 0 || klen == 0u || outVal == 0) {
@@ -173,7 +173,7 @@ static inline BOOL pianoBootArgsParseU64Found(const CHAR8 *line, const CHAR8 *ke
     }
     for (;;) {
         UINT32 j = 0u;
-        while (pianoBaIsSpace(*p) != (BOOL)0) {
+        while (bootArgsIsSpace(*p) != (BOOL)0) {
             ++p;
         }
         if (*p == 0) {
@@ -222,22 +222,22 @@ static inline BOOL pianoBootArgsParseU64Found(const CHAR8 *line, const CHAR8 *ke
                 }
             }
             if (overflow == (BOOL)0 && any != (BOOL)0 &&
-                (*q == 0 || pianoBaIsSpace(*q) != (BOOL)0)) {
+                (*q == 0 || bootArgsIsSpace(*q) != (BOOL)0)) {
                 *outVal = value;
                 return (BOOL)1;
             }
         }
-        while (*p != 0 && pianoBaIsSpace(*p) == (BOOL)0) {
+        while (*p != 0 && bootArgsIsSpace(*p) == (BOOL)0) {
             ++p;
         }
     }
     return (BOOL)0;
 }
 
-static inline PianoDriverStage pianoDriverDefaultStage(const CHAR8 *driverName)
+static inline DriverStage driverDefaultStage(const CHAR8 *driverName)
 {
     (VOID)driverName;
-    return PIANO_DRV_STAGE_INERT;
+    return DRV_STAGE_INERT;
 }
 
 /* ---------------------------------------------------------------------------------------
@@ -248,21 +248,21 @@ static inline PianoDriverStage pianoDriverDefaultStage(const CHAR8 *driverName)
 /* Merge legacyArgs + " " + adtTail into the store. Returns TRUE on success. On failure
  * (merged length >= PIANO_EXTENDED_BOOTARGS_MAX + 1) the store is cleared, so every
  * switch safely falls back to its default. */
-BOOL pianoBootArgsStoreInit(const CHAR8 *legacyArgs, const CHAR8 *adtTail);
+BOOL bootArgsStoreInit(const CHAR8 *legacyArgs, const CHAR8 *adtTail);
 /* Clear the store: the merged line becomes "" and every switch returns its default. */
-VOID pianoBootArgsStoreReset(VOID);
+VOID bootArgsStoreReset(VOID);
 /* NUL-terminated merged line; "" before init and after reset. */
-const CHAR8 *pianoBootArgsStoreLine(VOID);
+const CHAR8 *bootArgsStoreLine(VOID);
 /* Plan A U64 lookup (decimal or 0x/0X hex) over the merged store. */
-BOOL pianoBootArgsLookupU64(const CHAR8 *key, UINT64 *outVal);
+BOOL bootArgsLookupU64(const CHAR8 *key, UINT64 *outVal);
 
 /* Stage switch value; absent, invalid or out-of-range -> PIANO_DRV_STAGE_INERT (0). */
-PianoDriverStage pianoFeatureGetStage(PianoFeatureSwitchId id);
+DriverStage featureGetStage(FeatureSwitchId id);
 /* Bounded parameter value; absent or outside [min,max] -> the .def default. */
-UINT32 pianoFeatureGetParam(PianoFeatureParamId id);
+UINT32 featureGetParam(FeatureParamId id);
 /* Boot-arg key for an id; "" for an invalid id. */
-const CHAR8 *pianoFeatureSwitchKey(PianoFeatureSwitchId id);
-const CHAR8 *pianoFeatureParamKey(PianoFeatureParamId id);
+const CHAR8 *featureSwitchKey(FeatureSwitchId id);
+const CHAR8 *featureParamKey(FeatureParamId id);
 
 #ifdef __cplusplus
 }

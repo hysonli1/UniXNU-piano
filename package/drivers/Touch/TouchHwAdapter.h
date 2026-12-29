@@ -25,15 +25,15 @@
 #include "fs/FirmwareLoader.h"
 
 /* Canonical external firmware locations on the ESP FAT32 volume (never embedded). */
-#define PIANO_TOUCH_FW_BOE_PATH    PIANO_FW_ESP_DIR "/nt36532_boe.bin"
-#define PIANO_TOUCH_FW_CSOT_PATH   PIANO_FW_ESP_DIR "/nt36532_csot.bin"
+#define PIANO_TOUCH_FW_BOE_PATH    FW_LDR_ESP_DIR "/nt36532_boe.bin"
+#define PIANO_TOUCH_FW_CSOT_PATH   FW_LDR_ESP_DIR "/nt36532_csot.bin"
 #define PIANO_TOUCH_FW_BOE_NAME    "nt36532_boe.bin"
 #define PIANO_TOUCH_FW_CSOT_NAME   "nt36532_csot.bin"
 #define PIANO_TOUCH_FW_MAX_BYTES   ((UINT32)0x00100000u) /* NT36532E image ceiling */
 
 /* QUPv3 SE2 SPI facts (same values as Nt36532Protocol.h's kTouchSpi*). */
-#define PIANO_TOUCH_SPI_SE_BASE        ((UINT32)PIANO_BOARD_BUS_SE2_SPI_BASE)
-#define PIANO_TOUCH_SPI_WINDOW_BYTES   ((UINT32)PIANO_BOARD_BUS_QUP_SE_SIZE)
+#define PIANO_TOUCH_SPI_SE_BASE        ((UINT32)BOARD_BUS_SE2_SPI_BASE)
+#define PIANO_TOUCH_SPI_WINDOW_BYTES   ((UINT32)BOARD_BUS_QUP_SE_SIZE)
 #define PIANO_TOUCH_SPI_SPEED_HZ       ((UINT32)19200000u)
 #define PIANO_TOUCH_SPI_SRC_HZ         ((UINT32)100000000u)
 #define PIANO_TOUCH_SPI_CLK_SEL        ((UINT32)0u)
@@ -43,8 +43,8 @@
 /* The Board TLMM window starts at the controller (0x0F000000); QcomTlmm pad offsets
  * start at the GPIO control block (0x0F100000).  A full-window mapping is shifted by
  * this amount before it is handed to QcomTlmm. */
-#define PIANO_TOUCH_TLMM_GPIO_OFFSET   ((UINT32)(PIANO_BOARD_TLMM_GPIO_BASE - PIANO_BOARD_TLMM_BASE))
-#define PIANO_TOUCH_TLMM_GPIO_COUNT    ((UINT32)PIANO_BOARD_TLMM_GPIO_COUNT)
+#define PIANO_TOUCH_TLMM_GPIO_OFFSET   ((UINT32)(BOARD_TLMM_GPIO_BASE - BOARD_TLMM_BASE))
+#define PIANO_TOUCH_TLMM_GPIO_COUNT    ((UINT32)BOARD_TLMM_GPIO_COUNT)
 
 typedef VOID (*TouchHwSleepFn)(VOID *ctx, UINT32 ms);
 
@@ -96,7 +96,7 @@ const CHAR8 *touchHwFirmwarePath(TouchHwAdapter *hw);
  * properties); NULL selects the canonical bare names.  expectedSha256, when non-NULL,
  * must match the streamed file (pianoFirmwareVerifySha256).  On success *outBytes is
  * the image size; on failure it is 0.  No allocation happens here. */
-INT32 touchHwLoadFirmware(TouchHwAdapter *hw, const PianoFirmwareReader *reader,
+INT32 touchHwLoadFirmware(TouchHwAdapter *hw, const FirmwareReader *reader,
                           const CHAR8 *boeName, const CHAR8 *csotName,
                           UINT8 *buffer, UINT32 capacity, UINT32 *outBytes,
                           const UINT8 *expectedSha256);

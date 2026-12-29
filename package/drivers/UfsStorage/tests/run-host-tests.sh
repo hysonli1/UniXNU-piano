@@ -40,16 +40,16 @@ echo "== UfsStorage C11 header probe"
 #include "UfsStorageDriver.h"
 _Static_assert(PIANO_UFS_GIC_INTID == 297u, "UFS GIC INTID 297");
 _Static_assert(PIANO_UFS_GIC_SPI == 265u, "SPI 265 = 297 - 32");
-_Static_assert(PIANO_DRV_STAGE_INERT == 0 && PIANO_DRV_STAGE_ACTIVE == 3, "stage ladder");
-_Static_assert(PIANO_STORAGE_RAM_VOLATILE == 0 && PIANO_STORAGE_SINGLE_APFS_CONTAINER == 2,
+_Static_assert(DRV_STAGE_INERT == 0 && DRV_STAGE_ACTIVE == 3, "stage ladder");
+_Static_assert(STORAGE_MODE_RAM_VOLATILE == 0 && STORAGE_MODE_SINGLE_APFS_CONTAINER == 2,
                "publish modes");
 _Static_assert(sizeof(UfsPlatformOps) > 0, "UfsPlatformOps is defined");
 BOOL (*const probe_init)(VOID) = piano_ufs_storage_init;
-VOID (*const probe_start)(VOID) = piano_ufs_storage_start;
+VOID (*const probe_start)(VOID) = board_ufs_storage_start;
 VOID (*const probe_reset)(VOID) = piano_ufs_storage_reset;
 VOID (*const probe_bind)(const UfsPlatformOps *) = piano_ufs_storage_bind_ops;
-PianoDriverStage (*const probe_stage)(VOID) = piano_ufs_storage_stage;
-PianoStoragePublishMode (*const probe_mode)(VOID) = piano_ufs_storage_publish_mode;
+DriverStage (*const probe_stage)(VOID) = piano_ufs_storage_stage;
+StoragePublishMode (*const probe_mode)(VOID) = piano_ufs_storage_publish_mode;
 BOOL (*const probe_write_enabled)(VOID) = piano_ufs_storage_write_enabled;
 BOOL (*const probe_check_write)(UINT32, UINT64, UINT32) = piano_ufs_storage_check_write;
 int ufs_storage_c11_probe(void) {
@@ -116,7 +116,7 @@ done
 AR="${AR:-ar}"
 "$AR" rcs "$WORK/libUfsStorage.a" "$WORK/prod_UfsStorageDriver.o" "$WORK/prod_UfsHwAdapter.o"
 
-EXPORTS=(piano_ufs_storage_init piano_ufs_storage_start piano_ufs_storage_reset \
+EXPORTS=(piano_ufs_storage_init board_ufs_storage_start piano_ufs_storage_reset \
     piano_ufs_storage_bind_ops piano_ufs_storage_stage piano_ufs_storage_publish_mode \
     piano_ufs_storage_write_enabled piano_ufs_storage_check_write)
 

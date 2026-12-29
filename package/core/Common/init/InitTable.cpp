@@ -15,19 +15,19 @@ constexpr UINT8 kStateRunning = 1u;
 constexpr UINT8 kStateRan     = 2u;
 
 struct InitSlot {
-    CHAR8         name[PIANO_INIT_NAME_MAX];
-    PianoInitLevel level;
+    CHAR8         name[INIT_TBL_NAME_MAX];
+    InitLevel level;
     UINT16        priority;
     UINT8         state;
     UINT32        flags;
     UINT32        regOrder;
     UINT32        runSeq;
-    PianoInitFn    fn;
+    InitFn    fn;
 };
 
 /* All file-scope state lives in zero-initialised .bss (0 __mod_init_func slots). */
 volatile UINT8 gLock;
-InitSlot       gSlots[PIANO_INIT_MAX_ENTRIES];
+InitSlot       gSlots[INIT_TBL_MAX_ENTRIES];
 UINT32         gCount;
 UINT32         gNextRegOrder;
 UINT32         gRunSeq;
@@ -53,9 +53,9 @@ inline VOID LockRelease(VOID)
     __atomic_clear(&gLock, __ATOMIC_RELEASE);
 }
 
-inline BOOL ValidLevel(PianoInitLevel level)
+inline BOOL ValidLevel(InitLevel level)
 {
-    return (static_cast<UINT32>(level) < static_cast<UINT32>(PIANO_INIT_LEVEL_COUNT)) ? TRUE : FALSE;
+    return (static_cast<UINT32>(level) < static_cast<UINT32>(INIT_TBL_LEVEL_COUNT)) ? TRUE : FALSE;
 }
 
 UINTN StrLenBounded(const CHAR8 *s, UINTN limit)
@@ -101,19 +101,19 @@ VOID ZeroBytes(VOID *ptr, UINTN bytes)
 
 } /* namespace */
 
-extern "C" BOOL piano_init_register(const CHAR8 *name, PianoInitLevel level, UINT16 priority,
+extern "C" BOOL init_table_register(const CHAR8 *name, InitLevel level, UINT16 priority,
                                    VOID (*fn)(VOID), UINT32 flags)
 {
     if (name == nullptr || name[0] == '\0') {
         return FALSE;
     }
-    if (StrLenBounded(name, PIANO_INIT_NAME_MAX) >= PIANO_INIT_NAME_MAX) {
+    if (StrLenBounded(name, INIT_TBL_NAME_MAX) >= INIT_TBL_NAME_MAX) {
         return FALSE;
     }
     if (ValidLevel(level) == FALSE) {
         return FALSE;
     }
-    if (fn == nullptr && (flags & PIANO_INIT_FLAG_OPTIONAL) == 0u) {
+    if (fn == nullptr && (flags & INIT_TBL_FLAG_OPTIONAL) == 0u) {
         return FALSE;
     }
 
@@ -138,7 +138,7 @@ extern "C" BOOL piano_init_register(const CHAR8 *name, PianoInitLevel level, UIN
         return TRUE;
     }
 
-    if (gCount >= PIANO_INIT_MAX_ENTRIES) {
+    if (gCount >= INIT_TBL_MAX_ENTRIES) {
         LockRelease();
         return FALSE;
     }
@@ -158,7 +158,7 @@ extern "C" BOOL piano_init_register(const CHAR8 *name, PianoInitLevel level, UIN
     return TRUE;
 }
 
-extern "C" BOOL piano_init_register_table(const PianoInitEntry *entries, UINT32 count)
+extern "C" BOOL init_table_register_table(const InitEntry *entries, UINT32 count)
 {
     if (count == 0u) {
         return TRUE;
@@ -167,15 +167,15 @@ extern "C" BOOL piano_init_register_table(const PianoInitEntry *entries, UINT32 
         return FALSE;
     }
     for (UINT32 i = 0u; i < count; ++i) {
-        const PianoInitEntry &e = entries[i];
-        if (piano_init_register(e.name, e.level, e.priority, e.fn, e.flags) == FALSE) {
+        const InitEntry &e = entries[i];
+        if (init_table_register(e.name, e.level, e.priority, e.fn, e.flags) == FALSE) {
             return FALSE;
         }
     }
     return TRUE;
 }
 
-extern "C" UINT32 piano_init_run_level(PianoInitLevel level)
+extern "C" UINT32 init_table_run_level(InitLevel level)
 {
     if (ValidLevel(level) == FALSE) {
         return 0u;
@@ -185,13 +185,13 @@ extern "C" UINT32 piano_init_run_level(PianoInitLevel level)
     LockAcquire();
 
     for (;;) {
-        UINT32 bestIdx = PIANO_INIT_MAX_ENTRIES;
+        UINT32 bestIdx = INIT_TBL_MAX_ENTRIES;
         for (UINT32 i = 0u; i < gCount; ++i) {
             const InitSlot &s = gSlots[i];
             if (s.level != level || s.state != kStatePending) {
                 continue;
             }
-            if (bestIdx == PIANO_INIT_MAX_ENTRIES ||
+            if (bestIdx == INIT_TBL_MAX_ENTRIES ||
                 s.priority < gSlots[bestIdx].priority ||
                 (s.priority == gSlots[bestIdx].priority &&
                  s.regOrder < gSlots[bestIdx].regOrder)) {
@@ -199,7 +199,7 @@ extern "C" UINT32 piano_init_run_level(PianoInitLevel level)
             }
         }
 
-        if (bestIdx == PIANO_INIT_MAX_ENTRIES) {
+        if (bestIdx == INIT_TBL_MAX_ENTRIES) {
             break;
         }
 
@@ -207,7 +207,7 @@ extern "C" UINT32 piano_init_run_level(PianoInitLevel level)
         chosen.state     = kStateRunning;
         chosen.runSeq    = ++gRunSeq;
         const UINT32 seq = chosen.runSeq;
-        PianoInitFn fn    = chosen.fn;
+        InitFn fn    = chosen.fn;
         LockRelease();
 
         fn();
@@ -224,7 +224,7 @@ extern "C" UINT32 piano_init_run_level(PianoInitLevel level)
     return executed;
 }
 
-extern "C" UINT32 piano_init_run_range(PianoInitLevel from_level, PianoInitLevel to_level)
+extern "C" UINT32 init_table_run_range(InitLevel from_level, InitLevel to_level)
 {
     if (ValidLevel(from_level) == FALSE || ValidLevel(to_level) == FALSE) {
         return 0u;
@@ -237,17 +237,17 @@ extern "C" UINT32 piano_init_run_range(PianoInitLevel from_level, PianoInitLevel
 
     UINT32 total = 0u;
     for (UINT32 lvl = first; lvl <= last; ++lvl) {
-        total += piano_init_run_level(static_cast<PianoInitLevel>(lvl));
+        total += init_table_run_level(static_cast<InitLevel>(lvl));
     }
     return total;
 }
 
-extern "C" UINT32 piano_init_run_all(VOID)
+extern "C" UINT32 init_table_run_all(VOID)
 {
-    return piano_init_run_range(PIANO_INIT_L0_CORE, PIANO_INIT_L6_LATE_GPU);
+    return init_table_run_range(INIT_TBL_L0_CORE, INIT_TBL_L6_LATE_GPU);
 }
 
-extern "C" UINT32 piano_init_entry_count(VOID)
+extern "C" UINT32 init_table_entry_count(VOID)
 {
     LockAcquire();
     const UINT32 count = gCount;
@@ -255,7 +255,7 @@ extern "C" UINT32 piano_init_entry_count(VOID)
     return count;
 }
 
-extern "C" BOOL piano_init_get_record(UINT32 index, PianoInitRecord *out)
+extern "C" BOOL init_table_get_record(UINT32 index, InitRecord *out)
 {
     if (out == nullptr) {
         return FALSE;
@@ -278,7 +278,7 @@ extern "C" BOOL piano_init_get_record(UINT32 index, PianoInitRecord *out)
     return TRUE;
 }
 
-extern "C" BOOL piano_init_has_run(const CHAR8 *name)
+extern "C" BOOL init_table_has_run(const CHAR8 *name)
 {
     if (name == nullptr || name[0] == '\0') {
         return FALSE;
@@ -296,9 +296,9 @@ extern "C" BOOL piano_init_has_run(const CHAR8 *name)
     return result;
 }
 
-extern "C" const CHAR8 *piano_init_level_name(PianoInitLevel level)
+extern "C" const CHAR8 *init_table_level_name(InitLevel level)
 {
-    static const CHAR8 *const kLevelNames[PIANO_INIT_LEVEL_COUNT] = {
+    static const CHAR8 *const kLevelNames[INIT_TBL_LEVEL_COUNT] = {
         "L0_CORE",
         "L1_SOC",
         "L2_STORAGE",
@@ -308,10 +308,10 @@ extern "C" const CHAR8 *piano_init_level_name(PianoInitLevel level)
         "L6_LATE_GPU",
     };
     const UINT32 idx = static_cast<UINT32>(level);
-    return (idx < static_cast<UINT32>(PIANO_INIT_LEVEL_COUNT)) ? kLevelNames[idx] : "UNKNOWN";
+    return (idx < static_cast<UINT32>(INIT_TBL_LEVEL_COUNT)) ? kLevelNames[idx] : "UNKNOWN";
 }
 
-extern "C" VOID piano_init_reset_for_test(VOID)
+extern "C" VOID init_table_reset_for_test(VOID)
 {
     LockAcquire();
     ZeroBytes(gSlots, sizeof(gSlots));

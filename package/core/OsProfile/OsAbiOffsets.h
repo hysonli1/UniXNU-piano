@@ -7,8 +7,8 @@
  * Adding a profile: add profiles/<profile-id>/OsAbiOffsets.h and one branch below.
  */
 #include "types.h"
-#ifndef PIANO_OS_PROFILE_OS_ABI_OFFSETS_H
-#define PIANO_OS_PROFILE_OS_ABI_OFFSETS_H
+#ifndef CORE_OS_PROFILE_OS_ABI_OFFSETS_H
+#define CORE_OS_PROFILE_OS_ABI_OFFSETS_H
 
 #if defined(OS_PROFILE_SELECT_MACOS_27_3_26C5035R) || !defined(OS_PROFILE_SELECT_CUSTOM)
 #  include "profiles/macos-27.3-26C5035r/OsAbiOffsets.h"

@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: BSD-2-Clause-Patent */
 /* ObserveSysctlContract.h — root-only read-only 64 KiB bounded snapshot formatter (L2.5). */
 #pragma once
-#ifndef PIANO_OBSERVE_SYSCTL_CONTRACT_H
-#define PIANO_OBSERVE_SYSCTL_CONTRACT_H
+#ifndef CORE_CONTRACTS_OBSERVE_SYSCTL_CONTRACT_H
+#define CORE_CONTRACTS_OBSERVE_SYSCTL_CONTRACT_H
 
 #include "types.h"
 
@@ -10,16 +10,16 @@
 extern "C" {
 #endif
 
-#define PIANO_OBSERVE_MAX_BYTES ((UINT32)65536u)
+#define OBSERVE_TEXT_MAX_BYTES ((UINT32)65536u)
 
-typedef struct PianoObserveText {
+typedef struct ObserveText {
     CHAR8 *buf;
     UINT32 cap;
     UINT32 len;
     BOOL   overflowed;
-} PianoObserveText;
+} ObserveText;
 
-static inline VOID pianoObserveInit(PianoObserveText *t, CHAR8 *buf, UINT32 cap)
+static inline VOID observeTextInit(ObserveText *t, CHAR8 *buf, UINT32 cap)
 {
     if (t == 0) {
         return;
@@ -33,12 +33,12 @@ static inline VOID pianoObserveInit(PianoObserveText *t, CHAR8 *buf, UINT32 cap)
     }
 }
 
-static inline BOOL pianoObserveOverflowed(const PianoObserveText *t)
+static inline BOOL observeTextOverflowed(const ObserveText *t)
 {
     return (t != 0 && t->overflowed) ? (BOOL)1 : (BOOL)0;
 }
 
-static inline BOOL pianoObserveAccessAllowed(BOOL isRoot, BOOL isWrite)
+static inline BOOL observeTextAccessAllowed(BOOL isRoot, BOOL isWrite)
 {
     if (isWrite) {
         return (BOOL)0;
@@ -46,7 +46,7 @@ static inline BOOL pianoObserveAccessAllowed(BOOL isRoot, BOOL isWrite)
     return isRoot ? (BOOL)1 : (BOOL)0;
 }
 
-static inline VOID pianoObserveAppendChar(PianoObserveText *t, CHAR8 ch)
+static inline VOID observeTextAppendChar(ObserveText *t, CHAR8 ch)
 {
     if (t == 0 || t->buf == 0 || t->cap == 0u) {
         return;
@@ -59,23 +59,23 @@ static inline VOID pianoObserveAppendChar(PianoObserveText *t, CHAR8 ch)
     t->buf[t->len] = 0;
 }
 
-static inline VOID pianoObserveAppendStr(PianoObserveText *t, const CHAR8 *s)
+static inline VOID observeTextAppendStr(ObserveText *t, const CHAR8 *s)
 {
     UINT32 i = 0u;
     if (t == 0 || s == 0) {
         return;
     }
     while (s[i] != 0) {
-        pianoObserveAppendChar(t, s[i++]);
+        observeTextAppendChar(t, s[i++]);
     }
 }
 
-static inline VOID pianoObserveAppendU64(PianoObserveText *t, UINT64 v)
+static inline VOID observeTextAppendU64(ObserveText *t, UINT64 v)
 {
     CHAR8 digits[24];
     UINT32 n = 0u;
     if (v == 0u) {
-        pianoObserveAppendChar(t, '0');
+        observeTextAppendChar(t, '0');
         return;
     }
     while (v != 0u && n < 24u) {
@@ -83,28 +83,28 @@ static inline VOID pianoObserveAppendU64(PianoObserveText *t, UINT64 v)
         v /= 10u;
     }
     while (n > 0u) {
-        pianoObserveAppendChar(t, digits[--n]);
+        observeTextAppendChar(t, digits[--n]);
     }
 }
 
-static inline VOID pianoObserveAppendI64(PianoObserveText *t, INT64 v)
+static inline VOID observeTextAppendI64(ObserveText *t, INT64 v)
 {
     UINT64 mag;
     if (v < 0) {
-        pianoObserveAppendChar(t, '-');
+        observeTextAppendChar(t, '-');
         mag = (UINT64)(-(v + 1)) + 1u;
     } else {
         mag = (UINT64)v;
     }
-    pianoObserveAppendU64(t, mag);
+    observeTextAppendU64(t, mag);
 }
 
-static inline VOID pianoObserveAppendKv(PianoObserveText *t, const CHAR8 *key, INT64 val)
+static inline VOID observeTextAppendKv(ObserveText *t, const CHAR8 *key, INT64 val)
 {
-    pianoObserveAppendStr(t, key);
-    pianoObserveAppendChar(t, '=');
-    pianoObserveAppendI64(t, val);
-    pianoObserveAppendChar(t, '\n');
+    observeTextAppendStr(t, key);
+    observeTextAppendChar(t, '=');
+    observeTextAppendI64(t, val);
+    observeTextAppendChar(t, '\n');
 }
 
 #ifdef __cplusplus

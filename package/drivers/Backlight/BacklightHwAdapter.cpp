@@ -73,10 +73,10 @@ BOOL HwAdapter::bind(const HwAdapterConfig &config)
     HwAdapterIo io = {};
 
     reset();
-    if (config.primaryBase == 0 || config.primarySize < PIANO_BOARD_BUS_QUP_SE_SIZE) {
+    if (config.primaryBase == 0 || config.primarySize < BOARD_BUS_QUP_SE_SIZE) {
         return FALSE;
     }
-    if (config.secondaryBase == 0 || config.secondarySize < PIANO_BOARD_BUS_QUP_SE_SIZE) {
+    if (config.secondaryBase == 0 || config.secondarySize < BOARD_BUS_QUP_SE_SIZE) {
         return FALSE;
     }
 
@@ -126,13 +126,13 @@ BOOL HwAdapter::bindCommon(const HwAdapterIo &io)
 
     seIo_[0] = io.primary;
     seIo_[1] = io.secondary;
-    if (qcom_geni_i2c_init(&i2c_[0], &seIo_[0], PIANO_BOARD_I2C_ADDR_KTZ8866,
+    if (qcom_geni_i2c_init(&i2c_[0], &seIo_[0], BOARD_I2C_ADDR_KTZ8866,
                            io.delayUs, io.delayCtx) != QCOM_OK) {
         reset();
         return FALSE;
     }
     i2cReady_[0] = TRUE;
-    if (qcom_geni_i2c_init(&i2c_[1], &seIo_[1], PIANO_BOARD_I2C_ADDR_KTZ8866,
+    if (qcom_geni_i2c_init(&i2c_[1], &seIo_[1], BOARD_I2C_ADDR_KTZ8866,
                            io.delayUs, io.delayCtx) != QCOM_OK) {
         reset();
         return FALSE;
@@ -141,17 +141,17 @@ BOOL HwAdapter::bindCommon(const HwAdapterIo &io)
 
     /* Optional read-only TLMM: enough pads to reach GPIO 100 and both register callbacks. */
     if (io.tlmm.rd32 != 0 && io.tlmm.wr32 != 0 &&
-        io.tlmmSize >= (PIANO_BOARD_PIN_LCD_ID_GPIO + 1u) * PIANO_BOARD_TLMM_GPIO_STRIDE) {
-        UINT32 gpioCount = io.tlmmSize / PIANO_BOARD_TLMM_GPIO_STRIDE;
-        if (gpioCount > PIANO_BOARD_TLMM_GPIO_COUNT) {
-            gpioCount = PIANO_BOARD_TLMM_GPIO_COUNT;
+        io.tlmmSize >= (BOARD_PIN_LCD_ID_GPIO + 1u) * BOARD_TLMM_GPIO_STRIDE) {
+        UINT32 gpioCount = io.tlmmSize / BOARD_TLMM_GPIO_STRIDE;
+        if (gpioCount > BOARD_TLMM_GPIO_COUNT) {
+            gpioCount = BOARD_TLMM_GPIO_COUNT;
         }
         tlmmIo_ = io.tlmm;
-        if (qcomTlmmInit(&tlmm_, &tlmmIo_, (UINT32)PIANO_BOARD_TLMM_GPIO_BASE,
+        if (qcomTlmmInit(&tlmm_, &tlmmIo_, (UINT32)BOARD_TLMM_GPIO_BASE,
                          io.tlmmSize, gpioCount) == QCOM_OK) {
             BOOL ok = TRUE;
-            for (UINT32 i = 0u; i < PIANO_BOARD_RESERVED_GPIO_COUNT; ++i) {
-                if (qcomTlmmReserve(&tlmm_, kPianoReservedGpios[i]) != QCOM_OK) {
+            for (UINT32 i = 0u; i < BOARD_RESERVED_GPIO_COUNT; ++i) {
+                if (qcomTlmmReserve(&tlmm_, kBoardReservedGpios[i]) != QCOM_OK) {
                     ok = FALSE;
                     break;
                 }
@@ -213,7 +213,7 @@ INT32 HwAdapter::ReadGpio100Callback(VOID *ctx)
     if (self == 0 || self->tlmmReady_ == FALSE) {
         return -1;
     }
-    if (qcomTlmmGetInput(&self->tlmm_, PIANO_BOARD_PIN_LCD_ID_GPIO, &level) != QCOM_OK) {
+    if (qcomTlmmGetInput(&self->tlmm_, BOARD_PIN_LCD_ID_GPIO, &level) != QCOM_OK) {
         return -1;
     }
     return (level != FALSE) ? 1 : 0;

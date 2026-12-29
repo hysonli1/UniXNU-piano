@@ -18,7 +18,7 @@
 #include <string>
 #include <thread>
 
-extern "C" UINT32 piano_contracts_abi_version(VOID);
+extern "C" UINT32 contracts_abi_version(VOID);
 
 static int gChecks = 0;
 static int gFailures = 0;
@@ -36,43 +36,43 @@ static VOID Check(BOOL ok, const CHAR8 *expr)
 
 static void TestDma(void)
 {
-    CHECK(PIANO_CPU_PAGE_SIZE == 16384u);
-    CHECK(PIANO_DEV_PAGE_SIZE == 4096u);
-    CHECK(PIANO_DEV_PAGES_PER_CPU_PAGE == 4u);
-    CHECK(pianoDmaCpuAlignUp(1u) == 16384u);
-    CHECK(pianoDmaDevAlignUp(1u) == 4096u);
-    CHECK(pianoDmaDevPageCount(4097u) == 2u);
-    PianoDmaSpan sp = { 0x10000u, 0x20000u, 0x4000u, PIANO_DMA_COHERENT_SMMU };
-    CHECK(pianoDmaSpanValid(&sp) != 0);
+    CHECK(DMA_CPU_PAGE_SIZE == 16384u);
+    CHECK(DMA_DEV_PAGE_SIZE == 4096u);
+    CHECK(DMA_DEV_PAGES_PER_CPU_PAGE == 4u);
+    CHECK(dmaContractCpuAlignUp(1u) == 16384u);
+    CHECK(dmaContractDevAlignUp(1u) == 4096u);
+    CHECK(dmaContractDevPageCount(4097u) == 2u);
+    DmaSpan sp = { 0x10000u, 0x20000u, 0x4000u, DMA_CONTRACT_COHERENT_SMMU };
+    CHECK(dmaContractSpanValid(&sp) != 0);
     sp.physAddr = 0x10001u;
-    CHECK(pianoDmaSpanValid(&sp) == 0);
-    CHECK(pianoDmaSpanValid(nullptr) == 0);
+    CHECK(dmaContractSpanValid(&sp) == 0);
+    CHECK(dmaContractSpanValid(nullptr) == 0);
 }
 
 static void TestTimeAndContext(void)
 {
-    CHECK(pianoTimeIsFresh(100u, 150u, 60u) != 0);
-    CHECK(pianoTimeIsFresh(100u, 170u, 60u) == 0);
-    CHECK(pianoTimeIsFresh(200u, 100u, 60u) == 0);
-    CHECK(pianoExecMayBlock(PIANO_CTX_NORMAL) != 0);
-    CHECK(pianoExecMayBlock(PIANO_CTX_IRQ) == 0);
-    CHECK(pianoExecMayBlock(PIANO_CTX_PANIC) == 0);
-    CHECK(pianoExecMayAlloc(PIANO_CTX_PANIC) == 0);
+    CHECK(timeContractIsFresh(100u, 150u, 60u) != 0);
+    CHECK(timeContractIsFresh(100u, 170u, 60u) == 0);
+    CHECK(timeContractIsFresh(200u, 100u, 60u) == 0);
+    CHECK(execCtxMayBlock(EXEC_CTX_NORMAL) != 0);
+    CHECK(execCtxMayBlock(EXEC_CTX_IRQ) == 0);
+    CHECK(execCtxMayBlock(EXEC_CTX_PANIC) == 0);
+    CHECK(execCtxMayAlloc(EXEC_CTX_PANIC) == 0);
 }
 
 static void TestBootArgs(void)
 {
     CHAR8 buf[64];
-    CHECK(PIANO_LEGACY_BOOTARGS_CAP == 896u);
-    CHECK(PIANO_LEGACY_BOOTARGS_HARD_MAX == 1023u);
-    CHECK(PIANO_EXTENDED_BOOTARGS_MAX == 4096u);
-    CHECK(pianoBootArgsMerge("-v serial=3", "piano-ufs=2", buf, sizeof(buf)) != 0);
+    CHECK(BOOTARGS_LEGACY_CAP == 896u);
+    CHECK(BOOTARGS_LEGACY_HARD_MAX == 1023u);
+    CHECK(BOOTARGS_EXTENDED_MAX == 4096u);
+    CHECK(bootArgsMerge("-v serial=3", "piano-ufs=2", buf, sizeof(buf)) != 0);
     CHECK(std::strcmp(buf, "-v serial=3 piano-ufs=2") == 0);
-    CHECK(pianoBootArgsMerge("abcdef", "ghijkl", buf, 10u) == 0);
-    CHECK(pianoBootArgsParseU32(buf, "piano-ufs", 99u) == 2u);
-    CHECK(pianoBootArgsParseU32("xpiano-ufs=5 piano-ufs=3", "piano-ufs", 0u) == 3u);
-    CHECK(pianoBootArgsParseU32("piano-ufs=abc", "piano-ufs", 7u) == 7u);
-    CHECK(pianoDriverDefaultStage("Touch") == PIANO_DRV_STAGE_INERT);
+    CHECK(bootArgsMerge("abcdef", "ghijkl", buf, 10u) == 0);
+    CHECK(bootArgsParseU32(buf, "piano-ufs", 99u) == 2u);
+    CHECK(bootArgsParseU32("xpiano-ufs=5 piano-ufs=3", "piano-ufs", 0u) == 3u);
+    CHECK(bootArgsParseU32("piano-ufs=abc", "piano-ufs", 7u) == 7u);
+    CHECK(driverDefaultStage("Touch") == DRV_STAGE_INERT);
 }
 
 /* ==========================================================================================
@@ -80,21 +80,21 @@ static void TestBootArgs(void)
  * log masks, and the end-to-end DebugUtil ApplyAllBootArgs path.
  * ========================================================================================== */
 struct ExpectedStageSwitch {
-    PianoFeatureSwitchId id;
+    FeatureSwitchId id;
     const CHAR8         *key;
     const CHAR8         *moduleName;
     UINT32               defaultStage;
 };
 
 static const ExpectedStageSwitch kExpectedStageSwitches[] = {
-#define PIANO_STAGE_SWITCH(enum_id, bootarg_key, module_name, default_stage) \
+#define FEATURE_STAGE_SWITCH(enum_id, bootarg_key, module_name, default_stage) \
     { enum_id, bootarg_key, module_name, default_stage },
 #include "FeatureSwitches.def"
-#undef PIANO_STAGE_SWITCH
+#undef FEATURE_STAGE_SWITCH
 };
 
 struct ExpectedParamSwitch {
-    PianoFeatureParamId id;
+    FeatureParamId id;
     const CHAR8        *key;
     UINT32              defaultVal;
     UINT32              minVal;
@@ -102,10 +102,10 @@ struct ExpectedParamSwitch {
 };
 
 static const ExpectedParamSwitch kExpectedParamSwitches[] = {
-#define PIANO_PARAM_SWITCH(enum_id, bootarg_key, default_u32, min_u32, max_u32) \
+#define FEATURE_PARAM_SWITCH(enum_id, bootarg_key, default_u32, min_u32, max_u32) \
     { enum_id, bootarg_key, default_u32, min_u32, max_u32 },
 #include "FeatureSwitches.def"
-#undef PIANO_PARAM_SWITCH
+#undef FEATURE_PARAM_SWITCH
 };
 
 static void TestPlanASwitchFoundation(void)
@@ -114,119 +114,119 @@ static void TestPlanASwitchFoundation(void)
     UINT64 u64 = 0u;
     UINTN i;
 
-    CHECK(PIANO_SW_COUNT == 14);
-    CHECK(PIANO_PARAM_COUNT == 7);
-    CHECK(ARRAY_SIZE(kExpectedStageSwitches) == (UINTN)PIANO_SW_COUNT);
-    CHECK(ARRAY_SIZE(kExpectedParamSwitches) == (UINTN)PIANO_PARAM_COUNT);
+    CHECK(FEATURE_SW_COUNT == 14);
+    CHECK(FEATURE_PARAM_COUNT == 7);
+    CHECK(ARRAY_SIZE(kExpectedStageSwitches) == (UINTN)FEATURE_SW_COUNT);
+    CHECK(ARRAY_SIZE(kExpectedParamSwitches) == (UINTN)FEATURE_PARAM_COUNT);
 
     /* Reset store: every stage switch defaults to INERT and every param to its default. */
-    pianoBootArgsStoreReset();
-    CHECK(pianoBootArgsStoreLine() != nullptr);
-    CHECK(pianoBootArgsStoreLine()[0] == '\0');
+    bootArgsStoreReset();
+    CHECK(bootArgsStoreLine() != nullptr);
+    CHECK(bootArgsStoreLine()[0] == '\0');
     for (i = 0u; i < ARRAY_SIZE(kExpectedStageSwitches); ++i) {
         CHECK((UINT32)kExpectedStageSwitches[i].id == (UINT32)i);
         CHECK(kExpectedStageSwitches[i].key != nullptr && kExpectedStageSwitches[i].key[0] != '\0');
         CHECK(kExpectedStageSwitches[i].moduleName != nullptr &&
               kExpectedStageSwitches[i].moduleName[0] != '\0');
-        CHECK(std::strcmp(pianoFeatureSwitchKey(kExpectedStageSwitches[i].id),
+        CHECK(std::strcmp(featureSwitchKey(kExpectedStageSwitches[i].id),
                           kExpectedStageSwitches[i].key) == 0);
-        CHECK(pianoFeatureGetStage(kExpectedStageSwitches[i].id) == PIANO_DRV_STAGE_INERT);
+        CHECK(featureGetStage(kExpectedStageSwitches[i].id) == DRV_STAGE_INERT);
         CHECK(kExpectedStageSwitches[i].defaultStage == 0u);
     }
     for (i = 0u; i < ARRAY_SIZE(kExpectedParamSwitches); ++i) {
         CHECK((UINT32)kExpectedParamSwitches[i].id == (UINT32)i);
         CHECK(kExpectedParamSwitches[i].key != nullptr && kExpectedParamSwitches[i].key[0] != '\0');
-        CHECK(std::strcmp(pianoFeatureParamKey(kExpectedParamSwitches[i].id),
+        CHECK(std::strcmp(featureParamKey(kExpectedParamSwitches[i].id),
                           kExpectedParamSwitches[i].key) == 0);
-        CHECK(pianoFeatureGetParam(kExpectedParamSwitches[i].id) ==
+        CHECK(featureGetParam(kExpectedParamSwitches[i].id) ==
               kExpectedParamSwitches[i].defaultVal);
     }
 
     /* Invalid ids never index the tables and return safe fallbacks / "". */
-    CHECK(pianoFeatureGetStage(static_cast<PianoFeatureSwitchId>(PIANO_SW_COUNT)) ==
-          PIANO_DRV_STAGE_INERT);
-    CHECK(pianoFeatureGetParam(static_cast<PianoFeatureParamId>(PIANO_PARAM_COUNT)) == 0u);
-    CHECK(std::strcmp(pianoFeatureSwitchKey(static_cast<PianoFeatureSwitchId>(PIANO_SW_COUNT)),
+    CHECK(featureGetStage(static_cast<FeatureSwitchId>(FEATURE_SW_COUNT)) ==
+          DRV_STAGE_INERT);
+    CHECK(featureGetParam(static_cast<FeatureParamId>(FEATURE_PARAM_COUNT)) == 0u);
+    CHECK(std::strcmp(featureSwitchKey(static_cast<FeatureSwitchId>(FEATURE_SW_COUNT)),
                       "") == 0);
-    CHECK(std::strcmp(pianoFeatureParamKey(static_cast<PianoFeatureParamId>(PIANO_PARAM_COUNT)),
+    CHECK(std::strcmp(featureParamKey(static_cast<FeatureParamId>(FEATURE_PARAM_COUNT)),
                       "") == 0);
 
     /* U32 parsing is pure decimal: hex, bare key=, trailing junk, overflow, and a key
      * embedded as a suffix of another token are all rejected. */
-    CHECK(pianoBootArgsParseU32Found("piano-ufs=2", "piano-ufs", &u32) != FALSE && u32 == 2u);
+    CHECK(bootArgsParseU32Found("piano-ufs=2", "piano-ufs", &u32) != FALSE && u32 == 2u);
     u32 = 99u;
-    CHECK(pianoBootArgsParseU32Found("piano-ufs=0x2", "piano-ufs", &u32) == FALSE && u32 == 99u);
-    CHECK(pianoBootArgsParseU32("piano-ufs=0x2", "piano-ufs", 77u) == 77u);
-    CHECK(pianoBootArgsParseU32Found("piano-ufs=", "piano-ufs", &u32) == FALSE);
-    CHECK(pianoBootArgsParseU32Found("piano-ufs=2x", "piano-ufs", &u32) == FALSE);
-    CHECK(pianoBootArgsParseU32Found("piano-ufs=4294967296", "piano-ufs", &u32) == FALSE);
-    CHECK(pianoBootArgsParseU32Found("xpiano-ufs=5", "piano-ufs", &u32) == FALSE);
-    CHECK(pianoBootArgsParseU32Found("xpiano-ufs=5 piano-ufs=3", "piano-ufs", &u32) != FALSE &&
+    CHECK(bootArgsParseU32Found("piano-ufs=0x2", "piano-ufs", &u32) == FALSE && u32 == 99u);
+    CHECK(bootArgsParseU32("piano-ufs=0x2", "piano-ufs", 77u) == 77u);
+    CHECK(bootArgsParseU32Found("piano-ufs=", "piano-ufs", &u32) == FALSE);
+    CHECK(bootArgsParseU32Found("piano-ufs=2x", "piano-ufs", &u32) == FALSE);
+    CHECK(bootArgsParseU32Found("piano-ufs=4294967296", "piano-ufs", &u32) == FALSE);
+    CHECK(bootArgsParseU32Found("xpiano-ufs=5", "piano-ufs", &u32) == FALSE);
+    CHECK(bootArgsParseU32Found("xpiano-ufs=5 piano-ufs=3", "piano-ufs", &u32) != FALSE &&
           u32 == 3u);
-    CHECK(pianoBootArgsParseU32Found("piano-ufs=4294967295", "piano-ufs", &u32) != FALSE &&
+    CHECK(bootArgsParseU32Found("piano-ufs=4294967295", "piano-ufs", &u32) != FALSE &&
           u32 == 0xFFFFFFFFu);
-    CHECK(pianoBootArgsParseU32Found("piano-ufs=1 piano-ufs=2", "piano-ufs", &u32) != FALSE &&
+    CHECK(bootArgsParseU32Found("piano-ufs=1 piano-ufs=2", "piano-ufs", &u32) != FALSE &&
           u32 == 1u);
-    CHECK(pianoBootArgsParseU32Found("piano-ufs=0x2 piano-ufs=2", "piano-ufs", &u32) != FALSE &&
+    CHECK(bootArgsParseU32Found("piano-ufs=0x2 piano-ufs=2", "piano-ufs", &u32) != FALSE &&
           u32 == 2u);
-    CHECK(pianoBootArgsParseU32Found(nullptr, "piano-ufs", &u32) == FALSE);
-    CHECK(pianoBootArgsParseU32Found("piano-ufs=2", nullptr, &u32) == FALSE);
-    CHECK(pianoBootArgsParseU32Found("piano-ufs=2", "piano-ufs", nullptr) == FALSE);
-    CHECK(pianoBootArgsParseU32(nullptr, "piano-ufs", 5u) == 5u);
+    CHECK(bootArgsParseU32Found(nullptr, "piano-ufs", &u32) == FALSE);
+    CHECK(bootArgsParseU32Found("piano-ufs=2", nullptr, &u32) == FALSE);
+    CHECK(bootArgsParseU32Found("piano-ufs=2", "piano-ufs", nullptr) == FALSE);
+    CHECK(bootArgsParseU32(nullptr, "piano-ufs", 5u) == 5u);
 
     /* piano-ufs=0x2 is rejected by the pure-decimal U32 path and stays INERT. */
-    CHECK(pianoBootArgsStoreInit("piano-ufs=0x2", "") != FALSE);
-    CHECK(pianoFeatureGetStage(PIANO_SW_UFS) == PIANO_DRV_STAGE_INERT);
-    CHECK(pianoBootArgsStoreInit("piano-ufs=2", "") != FALSE);
-    CHECK(pianoFeatureGetStage(PIANO_SW_UFS) == PIANO_DRV_STAGE_INIT);
-    CHECK(pianoBootArgsStoreInit("piano-ufs=9", "") != FALSE);
-    CHECK(pianoFeatureGetStage(PIANO_SW_UFS) == PIANO_DRV_STAGE_INERT);
+    CHECK(bootArgsStoreInit("piano-ufs=0x2", "") != FALSE);
+    CHECK(featureGetStage(FEATURE_SW_UFS) == DRV_STAGE_INERT);
+    CHECK(bootArgsStoreInit("piano-ufs=2", "") != FALSE);
+    CHECK(featureGetStage(FEATURE_SW_UFS) == DRV_STAGE_INIT);
+    CHECK(bootArgsStoreInit("piano-ufs=9", "") != FALSE);
+    CHECK(featureGetStage(FEATURE_SW_UFS) == DRV_STAGE_INERT);
     /* An invalid legacy token is skipped, so a later valid ADT token still applies. */
-    CHECK(pianoBootArgsStoreInit("piano-ufs=0x2", "piano-ufs=2") != FALSE);
-    CHECK(pianoFeatureGetStage(PIANO_SW_UFS) == PIANO_DRV_STAGE_INIT);
+    CHECK(bootArgsStoreInit("piano-ufs=0x2", "piano-ufs=2") != FALSE);
+    CHECK(featureGetStage(FEATURE_SW_UFS) == DRV_STAGE_INIT);
 
     /* legacyArgs precedes adtTail: the ESP (unixnu.toml) value overrides the ADT default. */
-    CHECK(pianoBootArgsStoreInit("piano-touch=0 piano-log-gpu-d=0x10",
+    CHECK(bootArgsStoreInit("piano-touch=0 piano-log-gpu-d=0x10",
                                  "piano-touch=3 piano-log-gpu-d=0x220") != FALSE);
-    CHECK(pianoFeatureGetStage(PIANO_SW_TOUCH) == PIANO_DRV_STAGE_INERT);
-    CHECK(pianoBootArgsLookupU64("piano-log-gpu-d", &u64) != FALSE);
+    CHECK(featureGetStage(FEATURE_SW_TOUCH) == DRV_STAGE_INERT);
+    CHECK(bootArgsLookupU64("piano-log-gpu-d", &u64) != FALSE);
     CHECK(u64 == 0x10ull);
-    CHECK(pianoBootArgsLookupU64("piano-log-gpu-i", &u64) == FALSE);
+    CHECK(bootArgsLookupU64("piano-log-gpu-i", &u64) == FALSE);
 
     /* Plan A U64 parser: decimal or 0x/0X hex, overflow checked, first valid token wins. */
     u64 = 0xDEADBEEFull;
-    CHECK(pianoBootArgsParseU64Found("piano-log-ufs-d=0x", "piano-log-ufs-d", &u64) == FALSE);
+    CHECK(bootArgsParseU64Found("piano-log-ufs-d=0x", "piano-log-ufs-d", &u64) == FALSE);
     CHECK(u64 == 0xDEADBEEFull); /* rejected lookup leaves the output untouched */
-    CHECK(pianoBootArgsParseU64Found("piano-log-ufs-d=0x10000000000000000",
+    CHECK(bootArgsParseU64Found("piano-log-ufs-d=0x10000000000000000",
                                      "piano-log-ufs-d", &u64) == FALSE);
-    CHECK(pianoBootArgsParseU64Found("piano-log-ufs-d=0x12g",
+    CHECK(bootArgsParseU64Found("piano-log-ufs-d=0x12g",
                                      "piano-log-ufs-d", &u64) == FALSE);
-    CHECK(pianoBootArgsParseU64Found("piano-log-ufs-d=18446744073709551616",
+    CHECK(bootArgsParseU64Found("piano-log-ufs-d=18446744073709551616",
                                      "piano-log-ufs-d", &u64) == FALSE);
-    CHECK(pianoBootArgsParseU64Found("xpiano-log-ufs-d=7",
+    CHECK(bootArgsParseU64Found("xpiano-log-ufs-d=7",
                                      "piano-log-ufs-d", &u64) == FALSE);
-    CHECK(pianoBootArgsParseU64Found("piano-log-ufs-d=", "piano-log-ufs-d", &u64) == FALSE);
-    CHECK(pianoBootArgsParseU64Found("piano-log-ufs-d=0xFFFFFFFFFFFFFFFF",
+    CHECK(bootArgsParseU64Found("piano-log-ufs-d=", "piano-log-ufs-d", &u64) == FALSE);
+    CHECK(bootArgsParseU64Found("piano-log-ufs-d=0xFFFFFFFFFFFFFFFF",
                                      "piano-log-ufs-d", &u64) != FALSE);
     CHECK(u64 == 0xFFFFFFFFFFFFFFFFull);
-    CHECK(pianoBootArgsParseU64Found("piano-log-ufs-d=18446744073709551615",
+    CHECK(bootArgsParseU64Found("piano-log-ufs-d=18446744073709551615",
                                      "piano-log-ufs-d", &u64) != FALSE);
     CHECK(u64 == 0xFFFFFFFFFFFFFFFFull);
-    CHECK(pianoBootArgsParseU64Found("piano-log-ufs-d=0X2a",
+    CHECK(bootArgsParseU64Found("piano-log-ufs-d=0X2a",
                                      "piano-log-ufs-d", &u64) != FALSE);
     CHECK(u64 == 0x2aull);
-    CHECK(pianoBootArgsParseU64Found("piano-log-ufs-d=544",
+    CHECK(bootArgsParseU64Found("piano-log-ufs-d=544",
                                      "piano-log-ufs-d", &u64) != FALSE);
     CHECK(u64 == 544ull);
-    CHECK(pianoBootArgsParseU64Found("piano-log-ufs-d=0x220 piano-log-ufs-d=0x10",
+    CHECK(bootArgsParseU64Found("piano-log-ufs-d=0x220 piano-log-ufs-d=0x10",
                                      "piano-log-ufs-d", &u64) != FALSE);
     CHECK(u64 == 0x220ull);
-    CHECK(pianoBootArgsParseU64Found("piano-log-ufs-d=0x12g piano-log-ufs-d=7",
+    CHECK(bootArgsParseU64Found("piano-log-ufs-d=0x12g piano-log-ufs-d=7",
                                      "piano-log-ufs-d", &u64) != FALSE);
     CHECK(u64 == 7ull);
-    CHECK(pianoBootArgsParseU64Found(nullptr, "piano-log-ufs-d", &u64) == FALSE);
-    CHECK(pianoBootArgsParseU64Found("piano-log-ufs-d=7", nullptr, &u64) == FALSE);
-    CHECK(pianoBootArgsParseU64Found("piano-log-ufs-d=7", "piano-log-ufs-d", nullptr) == FALSE);
+    CHECK(bootArgsParseU64Found(nullptr, "piano-log-ufs-d", &u64) == FALSE);
+    CHECK(bootArgsParseU64Found("piano-log-ufs-d=7", nullptr, &u64) == FALSE);
+    CHECK(bootArgsParseU64Found("piano-log-ufs-d=7", "piano-log-ufs-d", nullptr) == FALSE);
 
     /* End-to-end merged >1200-byte line: both masks live strictly past byte 1024. */
     {
@@ -265,14 +265,14 @@ static void TestPlanASwitchFoundation(void)
         CHECK(merged.size() > 1200u);
         CHECK(touchPos != std::string::npos && touchPos > 1024u);
         CHECK(ufsPos != std::string::npos && ufsPos > 1024u);
-        CHECK(pianoBootArgsStoreInit(legacy.c_str(), adt.c_str()) != FALSE);
-        CHECK(std::strcmp(pianoBootArgsStoreLine(), merged.c_str()) == 0);
-        CHECK(std::strlen(pianoBootArgsStoreLine()) > 1200u);
+        CHECK(bootArgsStoreInit(legacy.c_str(), adt.c_str()) != FALSE);
+        CHECK(std::strcmp(bootArgsStoreLine(), merged.c_str()) == 0);
+        CHECK(std::strlen(bootArgsStoreLine()) > 1200u);
 
         for (UINT32 m = 0u; m < static_cast<UINT32>(MODULE_MAX); ++m) {
             DebugUtil::SetMasks(static_cast<ModuleTag>(m), MASK_ALL, 0u);
         }
-        DebugUtil::SetBootArgLookup(&pianoBootArgsLookupU64);
+        DebugUtil::SetBootArgLookup(&bootArgsLookupU64);
         DebugUtil::ApplyAllBootArgs();
         CHECK(DebugUtil::GetMask(TAG_TOUCH, LVL_I) == 0x7ull);
         CHECK(DebugUtil::GetMask(TAG_UFS, LVL_D) == 544ull);
@@ -287,142 +287,142 @@ static void TestPlanASwitchFoundation(void)
 
     /* Store length gate: 4096 bytes fits, 4097 bytes is rejected and leaves the store empty. */
     {
-        const std::string maxLine(static_cast<UINTN>(PIANO_EXTENDED_BOOTARGS_MAX), 'a');
-        const std::string tooLong(static_cast<UINTN>(PIANO_EXTENDED_BOOTARGS_MAX) + 1u, 'a');
+        const std::string maxLine(static_cast<UINTN>(BOOTARGS_EXTENDED_MAX), 'a');
+        const std::string tooLong(static_cast<UINTN>(BOOTARGS_EXTENDED_MAX) + 1u, 'a');
         const std::string halfA(2048u, 'b');
         const std::string halfB(2048u, 'c');
 
-        CHECK(pianoBootArgsStoreInit(maxLine.c_str(), "") != FALSE);
-        CHECK(std::strlen(pianoBootArgsStoreLine()) == 4096u);
-        CHECK(pianoBootArgsStoreInit(tooLong.c_str(), "") == FALSE);
-        CHECK(pianoBootArgsStoreLine()[0] == '\0');
+        CHECK(bootArgsStoreInit(maxLine.c_str(), "") != FALSE);
+        CHECK(std::strlen(bootArgsStoreLine()) == 4096u);
+        CHECK(bootArgsStoreInit(tooLong.c_str(), "") == FALSE);
+        CHECK(bootArgsStoreLine()[0] == '\0');
         /* 2048 + 1 separator + 2048 = 4097 merged bytes is rejected too. */
-        CHECK(pianoBootArgsStoreInit(halfA.c_str(), halfB.c_str()) == FALSE);
-        CHECK(pianoBootArgsStoreLine()[0] == '\0');
+        CHECK(bootArgsStoreInit(halfA.c_str(), halfB.c_str()) == FALSE);
+        CHECK(bootArgsStoreLine()[0] == '\0');
         /* NULL arguments are treated as empty strings. */
-        CHECK(pianoBootArgsStoreInit(nullptr, nullptr) != FALSE);
-        CHECK(pianoBootArgsStoreLine()[0] == '\0');
-        CHECK(pianoBootArgsStoreInit(nullptr, "piano-ufs=2") != FALSE);
-        CHECK(pianoFeatureGetStage(PIANO_SW_UFS) == PIANO_DRV_STAGE_INIT);
+        CHECK(bootArgsStoreInit(nullptr, nullptr) != FALSE);
+        CHECK(bootArgsStoreLine()[0] == '\0');
+        CHECK(bootArgsStoreInit(nullptr, "piano-ufs=2") != FALSE);
+        CHECK(featureGetStage(FEATURE_SW_UFS) == DRV_STAGE_INIT);
     }
 
     /* Reset clears the merged line and makes every switch fall back to its default. */
-    CHECK(pianoBootArgsStoreInit("piano-ufs=2", "") != FALSE);
-    CHECK(pianoFeatureGetStage(PIANO_SW_UFS) == PIANO_DRV_STAGE_INIT);
-    pianoBootArgsStoreReset();
-    CHECK(pianoBootArgsStoreLine()[0] == '\0');
-    CHECK(pianoFeatureGetStage(PIANO_SW_UFS) == PIANO_DRV_STAGE_INERT);
-    CHECK(pianoBootArgsLookupU64("piano-log-touch-i", &u64) == FALSE);
+    CHECK(bootArgsStoreInit("piano-ufs=2", "") != FALSE);
+    CHECK(featureGetStage(FEATURE_SW_UFS) == DRV_STAGE_INIT);
+    bootArgsStoreReset();
+    CHECK(bootArgsStoreLine()[0] == '\0');
+    CHECK(featureGetStage(FEATURE_SW_UFS) == DRV_STAGE_INERT);
+    CHECK(bootArgsLookupU64("piano-log-touch-i", &u64) == FALSE);
 
     /* Param switches validate [min,max] and fall back to the default outside the range. */
-    CHECK(pianoBootArgsStoreInit("piano-backlight-min=0", "") != FALSE);
-    CHECK(pianoFeatureGetParam(PIANO_PARAM_BL_MIN_CODE) == 32u);
-    CHECK(pianoBootArgsStoreInit("piano-backlight-min=2048", "") != FALSE);
-    CHECK(pianoFeatureGetParam(PIANO_PARAM_BL_MIN_CODE) == 32u);
-    CHECK(pianoBootArgsStoreInit("piano-backlight-min=128", "") != FALSE);
-    CHECK(pianoFeatureGetParam(PIANO_PARAM_BL_MIN_CODE) == 128u);
-    CHECK(pianoBootArgsStoreInit("piano-backlight-min=1", "") != FALSE);
-    CHECK(pianoFeatureGetParam(PIANO_PARAM_BL_MIN_CODE) == 1u);
-    CHECK(pianoBootArgsStoreInit("piano-backlight-min=2047", "") != FALSE);
-    CHECK(pianoFeatureGetParam(PIANO_PARAM_BL_MIN_CODE) == 2047u);
-    CHECK(pianoBootArgsStoreInit("piano-ufs-mode=2 piano-ufs-mode=3", "") != FALSE);
-    CHECK(pianoFeatureGetParam(PIANO_PARAM_UFS_MODE) == 2u);
-    CHECK(pianoBootArgsStoreInit("piano-ufs-mode=0x1", "") != FALSE);
-    CHECK(pianoFeatureGetParam(PIANO_PARAM_UFS_MODE) == 0u);
-    CHECK(pianoBootArgsStoreInit("piano-backlight-boot=100", "") != FALSE);
-    CHECK(pianoFeatureGetParam(PIANO_PARAM_BL_BOOT_PCT) == 100u);
-    CHECK(pianoBootArgsStoreInit("piano-backlight-boot=101", "") != FALSE);
-    CHECK(pianoFeatureGetParam(PIANO_PARAM_BL_BOOT_PCT) == 0u);
+    CHECK(bootArgsStoreInit("piano-backlight-min=0", "") != FALSE);
+    CHECK(featureGetParam(FEATURE_PARAM_BL_MIN_CODE) == 32u);
+    CHECK(bootArgsStoreInit("piano-backlight-min=2048", "") != FALSE);
+    CHECK(featureGetParam(FEATURE_PARAM_BL_MIN_CODE) == 32u);
+    CHECK(bootArgsStoreInit("piano-backlight-min=128", "") != FALSE);
+    CHECK(featureGetParam(FEATURE_PARAM_BL_MIN_CODE) == 128u);
+    CHECK(bootArgsStoreInit("piano-backlight-min=1", "") != FALSE);
+    CHECK(featureGetParam(FEATURE_PARAM_BL_MIN_CODE) == 1u);
+    CHECK(bootArgsStoreInit("piano-backlight-min=2047", "") != FALSE);
+    CHECK(featureGetParam(FEATURE_PARAM_BL_MIN_CODE) == 2047u);
+    CHECK(bootArgsStoreInit("piano-ufs-mode=2 piano-ufs-mode=3", "") != FALSE);
+    CHECK(featureGetParam(FEATURE_PARAM_UFS_MODE) == 2u);
+    CHECK(bootArgsStoreInit("piano-ufs-mode=0x1", "") != FALSE);
+    CHECK(featureGetParam(FEATURE_PARAM_UFS_MODE) == 0u);
+    CHECK(bootArgsStoreInit("piano-backlight-boot=100", "") != FALSE);
+    CHECK(featureGetParam(FEATURE_PARAM_BL_BOOT_PCT) == 100u);
+    CHECK(bootArgsStoreInit("piano-backlight-boot=101", "") != FALSE);
+    CHECK(featureGetParam(FEATURE_PARAM_BL_BOOT_PCT) == 0u);
 
-    pianoBootArgsStoreReset();
-    CHECK(pianoBootArgsStoreLine()[0] == '\0');
+    bootArgsStoreReset();
+    CHECK(bootArgsStoreLine()[0] == '\0');
 }
 
 static void TestPrivilegeAndCrossDriver(void)
 {
-    PianoCallerCreds c = { (BOOL)0, (BOOL)1, (BOOL)1, (BOOL)1, (BOOL)0 };
-    CHECK(pianoCallerAllowed(&c, PIANO_PRIV_ANY) != 0);
-    CHECK(pianoCallerAllowed(&c, PIANO_PRIV_CONSOLE) != 0);
-    CHECK(pianoCallerAllowed(&c, PIANO_PRIV_ROOT) == 0);
-    CHECK(pianoCallerAllowed(&c, PIANO_PRIV_PLATFORM_ENTITLED) == 0);
+    CallerCreds c = { (BOOL)0, (BOOL)1, (BOOL)1, (BOOL)1, (BOOL)0 };
+    CHECK(callerPrivAllowed(&c, CALLER_PRIV_ANY) != 0);
+    CHECK(callerPrivAllowed(&c, CALLER_PRIV_CONSOLE) != 0);
+    CHECK(callerPrivAllowed(&c, CALLER_PRIV_ROOT) == 0);
+    CHECK(callerPrivAllowed(&c, CALLER_PRIV_PLATFORM_ENTITLED) == 0);
     c.hasSmcAccessEnt = (BOOL)1;
-    CHECK(pianoCallerAllowed(&c, PIANO_PRIV_PLATFORM_ENTITLED) != 0);
+    CHECK(callerPrivAllowed(&c, CALLER_PRIV_PLATFORM_ENTITLED) != 0);
 
-    CHECK(piano_contracts_abi_version() == PIANO_CONTRACTS_ABI_VERSION);
-    PianoCeilingArbiter arb;
-    pianoCeilingInit(&arb, 1100000u);
-    CHECK(pianoCeilingEffective(&arb) == 1100000u);
-    CHECK(pianoCeilingSet(&arb, PIANO_CEILING_SLOT_THERMAL, 600000u) != 0);
-    CHECK(pianoCeilingSet(&arb, PIANO_CEILING_SLOT_POLICY_LPM, 342000u) != 0);
-    CHECK(pianoCeilingEffective(&arb) == 342000u);
-    CHECK(pianoCeilingSet(&arb, PIANO_CEILING_SLOT_POLICY_LPM, 0u) != 0);
-    CHECK(pianoCeilingEffective(&arb) == 600000u);
-    CHECK(pianoCeilingSet(&arb, PIANO_CEILING_SLOTS, 1u) == 0);
+    CHECK(contracts_abi_version() == CONTRACTS_ABI_VERSION);
+    CeilingArbiter arb;
+    ceilingArbiterInit(&arb, 1100000u);
+    CHECK(ceilingArbiterEffective(&arb) == 1100000u);
+    CHECK(ceilingArbiterSet(&arb, CEILING_SLOT_THERMAL, 600000u) != 0);
+    CHECK(ceilingArbiterSet(&arb, CEILING_SLOT_POLICY_LPM, 342000u) != 0);
+    CHECK(ceilingArbiterEffective(&arb) == 342000u);
+    CHECK(ceilingArbiterSet(&arb, CEILING_SLOT_POLICY_LPM, 0u) != 0);
+    CHECK(ceilingArbiterEffective(&arb) == 600000u);
+    CHECK(ceilingArbiterSet(&arb, CEILING_SLOTS, 1u) == 0);
 
-    CHECK(pianoPanelFromGpio100(1) == PIANO_PANEL_BOE_NT36532E);
-    CHECK(pianoPanelFromGpio100(0) == PIANO_PANEL_CSOT);
-    CHECK(pianoPanelFromGpio100(-1) == PIANO_PANEL_UNKNOWN);
-    CHECK(PIANO_STORAGE_SINGLE_APFS_CONTAINER == 2);
+    CHECK(panelVariantFromGpio100(1) == PANEL_VARIANT_BOE_NT36532E);
+    CHECK(panelVariantFromGpio100(0) == PANEL_VARIANT_CSOT);
+    CHECK(panelVariantFromGpio100(-1) == PANEL_VARIANT_UNKNOWN);
+    CHECK(STORAGE_MODE_SINGLE_APFS_CONTAINER == 2);
 }
 
 static void TestObserve(void)
 {
-    CHECK(pianoObserveAccessAllowed((BOOL)1, (BOOL)0) != 0);
-    CHECK(pianoObserveAccessAllowed((BOOL)0, (BOOL)0) == 0);
-    CHECK(pianoObserveAccessAllowed((BOOL)1, (BOOL)1) == 0);
+    CHECK(observeTextAccessAllowed((BOOL)1, (BOOL)0) != 0);
+    CHECK(observeTextAccessAllowed((BOOL)0, (BOOL)0) == 0);
+    CHECK(observeTextAccessAllowed((BOOL)1, (BOOL)1) == 0);
     CHAR8 small[16];
-    PianoObserveText t;
-    pianoObserveInit(&t, small, sizeof(small));
-    pianoObserveAppendKv(&t, "temp", -12);
-    CHECK(std::strcmp(small, "temp=-12\n") == 0 && !pianoObserveOverflowed(&t));
-    pianoObserveAppendStr(&t, "overflow-text");
-    CHECK(pianoObserveOverflowed(&t) != 0);
+    ObserveText t;
+    observeTextInit(&t, small, sizeof(small));
+    observeTextAppendKv(&t, "temp", -12);
+    CHECK(std::strcmp(small, "temp=-12\n") == 0 && !observeTextOverflowed(&t));
+    observeTextAppendStr(&t, "overflow-text");
+    CHECK(observeTextOverflowed(&t) != 0);
 }
 
 static void TestHidAndSmc(void)
 {
-    CHECK(pianoTsensRawValid(0xFFFFFFFFu) == 0);
-    CHECK(pianoTsensRawValid(BIT(21) | 450u) != 0);
-    CHECK(pianoTsensRawValid(450u) == 0);
-    PianoHidReading r;
-    pianoHidReadFresh((BOOL)1, 455, 10, 100u, 110u, 50u, &r);
+    CHECK(hidTsensRawValid(0xFFFFFFFFu) == 0);
+    CHECK(hidTsensRawValid(BIT(21) | 450u) != 0);
+    CHECK(hidTsensRawValid(450u) == 0);
+    HidReading r;
+    hidSensorReadFresh((BOOL)1, 455, 10, 100u, 110u, 50u, &r);
     CHECK(r.valid && r.fixed16_16 == 2981888); /* round(45.5 * 65536) */
-    pianoHidReadFresh((BOOL)1, 455, 10, 100u, 200u, 50u, &r);
+    hidSensorReadFresh((BOOL)1, 455, 10, 100u, 200u, 50u, &r);
     CHECK(!r.valid);
 
-    CHECK(pianoSmcShouldPublish((BOOL)1) == 0);
-    CHECK(pianoSmcShouldPublish((BOOL)0) != 0);
-    PianoCallerCreds ent = { (BOOL)1, (BOOL)0, (BOOL)1, (BOOL)1, (BOOL)1 };
-    CHECK(pianoSmcClientAllowed(1u, &ent, (BOOL)0) != 0);
-    CHECK(pianoSmcClientAllowed(0u, &ent, (BOOL)0) == 0);
-    CHECK(pianoSmcClientAllowed(0u, &ent, (BOOL)1) != 0);
+    CHECK(smcBridgeShouldPublish((BOOL)1) == 0);
+    CHECK(smcBridgeShouldPublish((BOOL)0) != 0);
+    CallerCreds ent = { (BOOL)1, (BOOL)0, (BOOL)1, (BOOL)1, (BOOL)1 };
+    CHECK(smcBridgeClientAllowed(1u, &ent, (BOOL)0) != 0);
+    CHECK(smcBridgeClientAllowed(0u, &ent, (BOOL)0) == 0);
+    CHECK(smcBridgeClientAllowed(0u, &ent, (BOOL)1) != 0);
 
-    PianoSmcState st = { (BOOL)0, 80u, 0u, 1u, 0u };
+    SmcState st = { (BOOL)0, 80u, 0u, 1u, 0u };
     UINT8 out[8] = { 0 };
     UINT32 outLen = 0u;
-    CHECK(pianoSmcHandleCall(&st, PIANO_SMC_CMD_GET_KEY_FROM_INDEX, 0u, nullptr, 0u, out, &outLen)
-          == PIANO_SMC_RES_INDEX_OUT_OF_BOUNDS);
-    CHECK(pianoSmcHandleCall(&st, PIANO_SMC_CMD_READ_BYTES, PIANO_SMC_KEY_MSHP, nullptr, 0u, out, &outLen)
-          == PIANO_SMC_RES_NOT_FOUND);
+    CHECK(smcBridgeHandleCall(&st, SMC_BRIDGE_CMD_GET_KEY_FROM_INDEX, 0u, nullptr, 0u, out, &outLen)
+          == SMC_BRIDGE_RES_INDEX_OUT_OF_BOUNDS);
+    CHECK(smcBridgeHandleCall(&st, SMC_BRIDGE_CMD_READ_BYTES, SMC_BRIDGE_KEY_MSHP, nullptr, 0u, out, &outLen)
+          == SMC_BRIDGE_RES_NOT_FOUND);
     st.hpmEnabled = (BOOL)1;
-    CHECK(pianoSmcHandleCall(&st, PIANO_SMC_CMD_READ_BYTES, PIANO_SMC_KEY_MSHP, nullptr, 0u, out, &outLen)
-          == PIANO_SMC_RES_OK && out[0] == 1u);
+    CHECK(smcBridgeHandleCall(&st, SMC_BRIDGE_CMD_READ_BYTES, SMC_BRIDGE_KEY_MSHP, nullptr, 0u, out, &outLen)
+          == SMC_BRIDGE_RES_OK && out[0] == 1u);
     UINT8 badPct = 40u;
-    CHECK(pianoSmcHandleCall(&st, PIANO_SMC_CMD_WRITE_BYTES, PIANO_SMC_KEY_CHLS, &badPct, 1u, out, &outLen)
-          == PIANO_SMC_RES_BAD_PARAM);
+    CHECK(smcBridgeHandleCall(&st, SMC_BRIDGE_CMD_WRITE_BYTES, SMC_BRIDGE_KEY_CHLS, &badPct, 1u, out, &outLen)
+          == SMC_BRIDGE_RES_BAD_PARAM);
     UINT8 goodPct[2] = { 85u, 3u };
-    CHECK(pianoSmcHandleCall(&st, PIANO_SMC_CMD_WRITE_BYTES, PIANO_SMC_KEY_BSCL, goodPct, 2u, out, &outLen)
-          == PIANO_SMC_RES_OK);
+    CHECK(smcBridgeHandleCall(&st, SMC_BRIDGE_CMD_WRITE_BYTES, SMC_BRIDGE_KEY_BSCL, goodPct, 2u, out, &outLen)
+          == SMC_BRIDGE_RES_OK);
     CHECK(st.chargeLimit == 85u && st.chargeFlags == 3u);
 }
 
 static void TestPowerTelemetry(void)
 {
-    PianoPowerDisplay d;
-    PianoPowerSample s = {};
+    PowerDisplay d;
+    PowerSample s = {};
     /* Completely unknown: never fabricates 0 W. */
-    pianoPowerCompute(&s, &d);
-    CHECK(!d.batteryKnown && d.primarySource == PIANO_POWER_SRC_UNKNOWN && !d.showSystemLoad);
+    powerSampleCompute(&s, &d);
+    CHECK(!d.batteryKnown && d.primarySource == POWER_SRC_UNKNOWN && !d.showSystemLoad);
 
     /* Online without measured IBUS: shows contract separately, hides load. */
     s.sourceKnown = (BOOL)1;
@@ -430,33 +430,33 @@ static void TestPowerTelemetry(void)
     s.pack0Valid = (BOOL)1; s.pack0Mv = 4000; s.pack0Ma = -1000;
     s.pack1Valid = (BOOL)1; s.pack1Mv = 4000; s.pack1Ma = -500;
     s.contractMv = 9000u; s.contractMa = 3000u;
-    pianoPowerCompute(&s, &d);
+    powerSampleCompute(&s, &d);
     CHECK(d.batteryKnown && d.batteryPowerMw == -6000);
     CHECK(d.systemPowerInMw == 0u && !d.showSystemLoad && d.showContract);
-    CHECK(d.primarySource == PIANO_POWER_SRC_NET && d.primaryMw == -6000);
+    CHECK(d.primarySource == POWER_SRC_NET && d.primaryMw == -6000);
 
     /* Online with measured IBUS: computes true load = input - battery. */
     s.inputMeasured = (BOOL)1; s.inputMv = 9000u; s.inputMa = 2000u;
     s.pack0Ma = 1000; s.pack1Ma = 1000;
-    pianoPowerCompute(&s, &d);
+    powerSampleCompute(&s, &d);
     CHECK(d.systemPowerInMw == 18000u && d.batteryPowerMw == 8000);
     CHECK(d.showSystemLoad && d.systemLoadMw == 10000u && !d.showContract);
-    CHECK(d.primarySource == PIANO_POWER_SRC_INPUT && d.primaryMw == 18000);
+    CHECK(d.primarySource == POWER_SRC_INPUT && d.primaryMw == 18000);
 
     /* Offline battery discharge: computes load directly from pack discharge. */
-    PianoPowerSample off = {};
+    PowerSample off = {};
     off.sourceKnown = (BOOL)1;
     off.online = (BOOL)0;
     off.inputMeasured = (BOOL)0;
     off.pack0Valid = (BOOL)1; off.pack0Mv = 4000; off.pack0Ma = -1500;
     off.pack1Valid = (BOOL)1; off.pack1Mv = 4000; off.pack1Ma = -500;
-    pianoPowerCompute(&off, &d);
+    powerSampleCompute(&off, &d);
     CHECK(d.batteryKnown && d.batteryPowerMw == -8000);
     CHECK(d.showSystemLoad && d.systemLoadMw == 8000u && !d.showContract);
-    CHECK(d.primarySource == PIANO_POWER_SRC_LOAD && d.primaryMw == 8000);
-    CHECK(pianoPowerSnapshotConsistent(5u, 5u, (BOOL)1, 200u, 250u, 100u, 100u) != 0);
-    CHECK(pianoPowerSnapshotConsistent(5u, 6u, (BOOL)1, 200u, 250u, 100u, 100u) == 0);
-    CHECK(pianoPowerSnapshotConsistent(5u, 5u, (BOOL)1, 90u, 250u, 100u, 500u) == 0);
+    CHECK(d.primarySource == POWER_SRC_LOAD && d.primaryMw == 8000);
+    CHECK(powerSampleConsistent(5u, 5u, (BOOL)1, 200u, 250u, 100u, 100u) != 0);
+    CHECK(powerSampleConsistent(5u, 6u, (BOOL)1, 200u, 250u, 100u, 100u) == 0);
+    CHECK(powerSampleConsistent(5u, 5u, (BOOL)1, 90u, 250u, 100u, 500u) == 0);
 }
 
 /* ==========================================================================================
@@ -475,8 +475,8 @@ struct TelemetryRace {
 static VOID TelemetryReaderThread(TelemetryRace *race)
 {
     for (;;) {
-        PianoTelemetrySnapshot snap;
-        if (pianoTelemetryReadSnapshot(&snap) == FALSE) {
+        TelemetrySnapshot snap;
+        if (telemetryReadSnapshot(&snap) == FALSE) {
             race->failedReads.fetch_add(1u, std::memory_order_relaxed);
         } else {
             race->reads.fetch_add(1u, std::memory_order_relaxed);
@@ -502,18 +502,18 @@ static VOID TelemetryReaderThread(TelemetryRace *race)
 
 static void TestTelemetrySlot(void)
 {
-    PianoTelemetrySnapshot snap;
-    PianoPowerSample ps;
+    TelemetrySnapshot snap;
+    PowerSample ps;
     CHAR8 buf[1024];
     BOOL ovf = FALSE;
 
     /* Layout budget: the whole slot plus the 1-byte TAS lock stays under 192 bytes .bss. */
-    CHECK(sizeof(PianoTelemetrySnapshot) + sizeof(UINT8) <= 192u);
-    CHECK(PIANO_TELEMETRY_ID_MAX == 16u);
+    CHECK(sizeof(TelemetrySnapshot) + sizeof(UINT8) <= 192u);
+    CHECK(TELEMETRY_ID_MAX == 16u);
 
     /* Reset: everything unknown, sequence even. */
-    pianoTelemetryReset();
-    CHECK(pianoTelemetryReadSnapshot(&snap) != FALSE);
+    telemetryReset();
+    CHECK(telemetryReadSnapshot(&snap) != FALSE);
     CHECK((snap.seq & 1u) == 0u);
     CHECK(snap.identityValid == FALSE);
     CHECK(snap.board[0] == '\0' && snap.soc[0] == '\0');
@@ -531,37 +531,37 @@ static void TestTelemetrySlot(void)
           snap.power.inputMv == 0u && snap.power.inputMa == 0u &&
           snap.power.contractMv == 0u && snap.power.contractMa == 0u);
     CHECK(snap.updatedContinuousUs == 0u);
-    CHECK(pianoTelemetryReadSnapshot(nullptr) == FALSE);
+    CHECK(telemetryReadSnapshot(nullptr) == FALSE);
 
     /* Identity: bounded copy, truncation, NUL termination, fail-closed validity. */
-    pianoTelemetryInitIdentity("piano", "SM8750", 8u);
-    CHECK(pianoTelemetryReadSnapshot(&snap) != FALSE);
+    telemetryInitIdentity("piano", "SM8750", 8u);
+    CHECK(telemetryReadSnapshot(&snap) != FALSE);
     CHECK(snap.identityValid != FALSE);
     CHECK(std::strcmp(snap.board, "piano") == 0);
     CHECK(std::strcmp(snap.soc, "SM8750") == 0);
     CHECK(snap.cpuCount == 8u);
-    pianoTelemetryInitIdentity("0123456789abcdefghij", "SOC-0123456789abcdef", 12u);
-    CHECK(pianoTelemetryReadSnapshot(&snap) != FALSE);
-    CHECK(std::strlen(snap.board) == PIANO_TELEMETRY_ID_MAX - 1u);
-    CHECK(std::strlen(snap.soc) == PIANO_TELEMETRY_ID_MAX - 1u);
+    telemetryInitIdentity("0123456789abcdefghij", "SOC-0123456789abcdef", 12u);
+    CHECK(telemetryReadSnapshot(&snap) != FALSE);
+    CHECK(std::strlen(snap.board) == TELEMETRY_ID_MAX - 1u);
+    CHECK(std::strlen(snap.soc) == TELEMETRY_ID_MAX - 1u);
     CHECK(std::strcmp(snap.board, "0123456789abcde") == 0);
     CHECK(std::strcmp(snap.soc, "SOC-0123456789a") == 0);
     CHECK(snap.cpuCount == 12u);
-    pianoTelemetryInitIdentity(nullptr, "SM8750", 8u);
-    CHECK(pianoTelemetryReadSnapshot(&snap) != FALSE);
+    telemetryInitIdentity(nullptr, "SM8750", 8u);
+    CHECK(telemetryReadSnapshot(&snap) != FALSE);
     CHECK(snap.identityValid == FALSE && snap.board[0] == '\0');
-    pianoTelemetryInitIdentity("piano", "", 8u);
-    CHECK(pianoTelemetryReadSnapshot(&snap) != FALSE);
+    telemetryInitIdentity("piano", "", 8u);
+    CHECK(telemetryReadSnapshot(&snap) != FALSE);
     CHECK(snap.identityValid == FALSE && snap.soc[0] == '\0');
-    pianoTelemetryInitIdentity("piano", "SM8750", 8u);
-    CHECK(pianoTelemetryReadSnapshot(&snap) != FALSE);
+    telemetryInitIdentity("piano", "SM8750", 8u);
+    CHECK(telemetryReadSnapshot(&snap) != FALSE);
     CHECK(snap.identityValid != FALSE);
 
     /* Every writer bumps the sequence by exactly 2 (odd publish, then even stable). */
     {
         UINT32 seqBefore = snap.seq;
-        pianoTelemetryPublishThermal(41000, TRUE, 44500, TRUE, 39000, TRUE, 31200, TRUE, 12345u);
-        CHECK(pianoTelemetryReadSnapshot(&snap) != FALSE);
+        telemetryPublishThermal(41000, TRUE, 44500, TRUE, 39000, TRUE, 31200, TRUE, 12345u);
+        CHECK(telemetryReadSnapshot(&snap) != FALSE);
         CHECK(snap.seq == seqBefore + 2u);
         CHECK((snap.seq & 1u) == 0u);
         CHECK(snap.hasEaccTemp && snap.tempEaccMc == 41000);
@@ -572,8 +572,8 @@ static void TestTelemetrySlot(void)
 
         /* Invalid channels clear both the has flag and the stale value. */
         seqBefore = snap.seq;
-        pianoTelemetryPublishThermal(999, FALSE, 44500, TRUE, 999, FALSE, 999, FALSE, 22222u);
-        CHECK(pianoTelemetryReadSnapshot(&snap) != FALSE);
+        telemetryPublishThermal(999, FALSE, 44500, TRUE, 999, FALSE, 999, FALSE, 22222u);
+        CHECK(telemetryReadSnapshot(&snap) != FALSE);
         CHECK(snap.seq == seqBefore + 2u);
         CHECK(snap.hasEaccTemp == FALSE && snap.tempEaccMc == 0);
         CHECK(snap.hasPaccTemp != FALSE && snap.tempPaccMc == 44500);
@@ -582,17 +582,17 @@ static void TestTelemetrySlot(void)
         CHECK(snap.updatedContinuousUs == 22222u);
 
         /* GPU frequency: valid publish then explicit invalidation clears the value. */
-        pianoTelemetryPublishGpuFreq(600000u, TRUE, 33333u);
-        CHECK(pianoTelemetryReadSnapshot(&snap) != FALSE);
+        telemetryPublishGpuFreq(600000u, TRUE, 33333u);
+        CHECK(telemetryReadSnapshot(&snap) != FALSE);
         CHECK(snap.hasGpuFreq && snap.freqGpuKhz == 600000u);
         CHECK(snap.updatedContinuousUs == 33333u);
-        pianoTelemetryPublishGpuFreq(600000u, FALSE, 44444u);
-        CHECK(pianoTelemetryReadSnapshot(&snap) != FALSE);
+        telemetryPublishGpuFreq(600000u, FALSE, 44444u);
+        CHECK(telemetryReadSnapshot(&snap) != FALSE);
         CHECK(snap.hasGpuFreq == FALSE && snap.freqGpuKhz == 0u);
         CHECK(snap.updatedContinuousUs == 44444u);
 
-        pianoTelemetryPublishDarkIdle(0x5u, 55555u);
-        CHECK(pianoTelemetryReadSnapshot(&snap) != FALSE);
+        telemetryPublishDarkIdle(0x5u, 55555u);
+        CHECK(telemetryReadSnapshot(&snap) != FALSE);
         CHECK(snap.darkIdleMask == 0x5u && snap.updatedContinuousUs == 55555u);
     }
 
@@ -604,16 +604,16 @@ static void TestTelemetrySlot(void)
     ps.pack1Valid = TRUE; ps.pack1Mv = 4000; ps.pack1Ma = 1000;
     ps.inputMeasured = TRUE; ps.inputMv = 9000u; ps.inputMa = 2000u;
     ps.contractMv = 9000u; ps.contractMa = 3000u;
-    pianoTelemetryPublishPower(&ps, 66666u);
-    CHECK(pianoTelemetryReadSnapshot(&snap) != FALSE);
+    telemetryPublishPower(&ps, 66666u);
+    CHECK(telemetryReadSnapshot(&snap) != FALSE);
     CHECK(snap.power.sourceKnown && snap.power.online);
     CHECK(snap.power.pack0Valid && snap.power.pack0Mv == 4000 && snap.power.pack0Ma == 1000);
     CHECK(snap.power.pack1Valid && snap.power.pack1Mv == 4000 && snap.power.pack1Ma == 1000);
     CHECK(snap.power.inputMeasured && snap.power.inputMv == 9000u && snap.power.inputMa == 2000u);
     CHECK(snap.power.contractMv == 9000u && snap.power.contractMa == 3000u);
     CHECK(snap.updatedContinuousUs == 66666u);
-    pianoTelemetryPublishPower(nullptr, 77777u);
-    CHECK(pianoTelemetryReadSnapshot(&snap) != FALSE);
+    telemetryPublishPower(nullptr, 77777u);
+    CHECK(telemetryReadSnapshot(&snap) != FALSE);
     CHECK(snap.power.sourceKnown == FALSE && snap.power.online == FALSE);
     CHECK(snap.power.pack0Valid == FALSE && snap.power.pack1Valid == FALSE);
     CHECK(snap.power.pack0Mv == 0 && snap.power.pack0Ma == 0);
@@ -622,12 +622,12 @@ static void TestTelemetrySlot(void)
     CHECK(snap.updatedContinuousUs == 77777u);
 
     /* Full snapshot: exact piano-top key=value schema, byte for byte. */
-    pianoTelemetryReset();
-    pianoTelemetryInitIdentity("piano", "SM8750", 8u);
-    pianoTelemetryPublishThermal(41000, TRUE, 44500, TRUE, 39000, TRUE, 31200, TRUE, 12345u);
-    pianoTelemetryPublishGpuFreq(600000u, TRUE, 23456u);
-    pianoTelemetryPublishDarkIdle(0x5u, 34567u);
-    pianoTelemetryPublishPower(&ps, 45678u);
+    telemetryReset();
+    telemetryInitIdentity("piano", "SM8750", 8u);
+    telemetryPublishThermal(41000, TRUE, 44500, TRUE, 39000, TRUE, 31200, TRUE, 12345u);
+    telemetryPublishGpuFreq(600000u, TRUE, 23456u);
+    telemetryPublishDarkIdle(0x5u, 34567u);
+    telemetryPublishPower(&ps, 45678u);
     static const CHAR8 kFullExpected[] =
         "board=piano\n"
         "soc=SM8750\n"
@@ -649,14 +649,14 @@ static void TestTelemetrySlot(void)
         "power.contract_mv=9000\n"
         "power.contract_ma=3000\n";
     ovf = TRUE;
-    UINT32 n = pianoTelemetryFormatObserveKv(buf, (UINT32)sizeof(buf), &ovf);
+    UINT32 n = telemetryFormatObserveKv(buf, (UINT32)sizeof(buf), &ovf);
     CHECK(n == (UINT32)std::strlen(kFullExpected));
     CHECK(ovf == FALSE);
     CHECK(std::strcmp(buf, kFullExpected) == 0);
 
     /* Negative temperatures are emitted as signed decimal. */
-    pianoTelemetryPublishThermal(-5000, TRUE, -1, TRUE, 0, TRUE, 12345, TRUE, 1u);
-    n = pianoTelemetryFormatObserveKv(buf, (UINT32)sizeof(buf), &ovf);
+    telemetryPublishThermal(-5000, TRUE, -1, TRUE, 0, TRUE, 12345, TRUE, 1u);
+    n = telemetryFormatObserveKv(buf, (UINT32)sizeof(buf), &ovf);
     CHECK(ovf == FALSE && n > 0u);
     CHECK(std::strstr(buf, "temp.eacc_mc=-5000\n") != nullptr);
     CHECK(std::strstr(buf, "temp.pacc_mc=-1\n") != nullptr);
@@ -664,10 +664,10 @@ static void TestTelemetrySlot(void)
     CHECK(std::strstr(buf, "temp.batt_mc=12345\n") != nullptr);
 
     /* Truthfulness: unknown channels are omitted, never fabricated as 0. */
-    pianoTelemetryReset();
-    pianoTelemetryInitIdentity("piano", "SM8750", 8u);
-    pianoTelemetryPublishThermal(0, FALSE, 0, FALSE, 0, FALSE, 0, FALSE, 100u);
-    pianoTelemetryPublishGpuFreq(600000u, FALSE, 200u);
+    telemetryReset();
+    telemetryInitIdentity("piano", "SM8750", 8u);
+    telemetryPublishThermal(0, FALSE, 0, FALSE, 0, FALSE, 0, FALSE, 100u);
+    telemetryPublishGpuFreq(600000u, FALSE, 200u);
     ps = {};
     ps.sourceKnown = TRUE;
     ps.online = FALSE;
@@ -675,9 +675,9 @@ static void TestTelemetrySlot(void)
     ps.pack1Valid = FALSE; ps.pack1Mv = 4100; ps.pack1Ma = -500; /* stale values must not leak */
     ps.inputMeasured = FALSE; ps.inputMv = 9000u; ps.inputMa = 2000u;
     ps.contractMv = 0u; ps.contractMa = 0u;
-    pianoTelemetryPublishPower(&ps, 300u);
+    telemetryPublishPower(&ps, 300u);
     ovf = TRUE;
-    n = pianoTelemetryFormatObserveKv(buf, (UINT32)sizeof(buf), &ovf);
+    n = telemetryFormatObserveKv(buf, (UINT32)sizeof(buf), &ovf);
     static const CHAR8 kOmittedExpected[] =
         "board=piano\n"
         "soc=SM8750\n"
@@ -699,8 +699,8 @@ static void TestTelemetrySlot(void)
     CHECK(std::strstr(buf, "power.input_ma") == nullptr);
 
     /* Unknown snapshot: no identity, no pack/input keys, only truthful zero defaults. */
-    pianoTelemetryReset();
-    n = pianoTelemetryFormatObserveKv(buf, (UINT32)sizeof(buf), &ovf);
+    telemetryReset();
+    n = telemetryFormatObserveKv(buf, (UINT32)sizeof(buf), &ovf);
     static const CHAR8 kUnknownExpected[] =
         "dark_idle.mask=0\n"
         "batt.source_known=0\n"
@@ -715,23 +715,23 @@ static void TestTelemetrySlot(void)
     CHECK(std::strstr(buf, "soc=") == nullptr);
 
     /* Exact-capacity boundary and overflow reporting. */
-    pianoTelemetryInitIdentity("piano", "SM8750", 8u);
-    pianoTelemetryPublishThermal(41000, TRUE, 44500, TRUE, 39000, TRUE, 31200, TRUE, 1u);
-    pianoTelemetryPublishGpuFreq(600000u, TRUE, 2u);
-    pianoTelemetryPublishDarkIdle(0x5u, 3u);
-    pianoTelemetryPublishPower(&ps, 4u);
-    n = pianoTelemetryFormatObserveKv(buf, (UINT32)sizeof(buf), nullptr); /* NULL outOverflow ok */
+    telemetryInitIdentity("piano", "SM8750", 8u);
+    telemetryPublishThermal(41000, TRUE, 44500, TRUE, 39000, TRUE, 31200, TRUE, 1u);
+    telemetryPublishGpuFreq(600000u, TRUE, 2u);
+    telemetryPublishDarkIdle(0x5u, 3u);
+    telemetryPublishPower(&ps, 4u);
+    n = telemetryFormatObserveKv(buf, (UINT32)sizeof(buf), nullptr); /* NULL outOverflow ok */
     const UINT32 need = n + 1u;
     CHECK(need < (UINT32)sizeof(buf));
     {
         CHAR8 exact[1024];
         ovf = TRUE;
-        CHECK(pianoTelemetryFormatObserveKv(exact, need, &ovf) == n);
+        CHECK(telemetryFormatObserveKv(exact, need, &ovf) == n);
         CHECK(ovf == FALSE);
         CHECK(std::strcmp(exact, buf) == 0);
         CHAR8 shortBuf[1024];
         ovf = FALSE;
-        CHECK(pianoTelemetryFormatObserveKv(shortBuf, need - 1u, &ovf) == n - 1u);
+        CHECK(telemetryFormatObserveKv(shortBuf, need - 1u, &ovf) == n - 1u);
         CHECK(ovf != FALSE);
         CHECK(shortBuf[n - 1u] == '\0');
         CHECK(shortBuf[need - 2u] == '\0');
@@ -739,16 +739,16 @@ static void TestTelemetrySlot(void)
     {
         CHAR8 tiny[8];
         ovf = FALSE;
-        UINT32 tn = pianoTelemetryFormatObserveKv(tiny, (UINT32)sizeof(tiny), &ovf);
+        UINT32 tn = telemetryFormatObserveKv(tiny, (UINT32)sizeof(tiny), &ovf);
         CHECK(ovf != FALSE);
         CHECK(tn == (UINT32)std::strlen(tiny));
         CHECK(tn == sizeof(tiny) - 1u);
         CHECK(tiny[sizeof(tiny) - 1u] == '\0');
         ovf = FALSE;
-        CHECK(pianoTelemetryFormatObserveKv(buf, 0u, &ovf) == 0u);
+        CHECK(telemetryFormatObserveKv(buf, 0u, &ovf) == 0u);
         CHECK(ovf != FALSE);
         ovf = FALSE;
-        CHECK(pianoTelemetryFormatObserveKv(nullptr, (UINT32)sizeof(buf), &ovf) == 0u);
+        CHECK(telemetryFormatObserveKv(nullptr, (UINT32)sizeof(buf), &ovf) == 0u);
         CHECK(ovf != FALSE);
     }
 
@@ -762,8 +762,8 @@ static void TestTelemetrySlot(void)
         race.reads.store(0u, std::memory_order_relaxed);
         race.readsDuringWrites.store(0u, std::memory_order_relaxed);
         race.failedReads.store(0u, std::memory_order_relaxed);
-        pianoTelemetryReset();
-        pianoTelemetryPublishThermal(0, TRUE, 0, TRUE, 0, TRUE, 0, TRUE, 0u);
+        telemetryReset();
+        telemetryPublishThermal(0, TRUE, 0, TRUE, 0, TRUE, 0, TRUE, 0u);
         std::thread reader(TelemetryReaderThread, &race);
         /* Deterministic startup handshake: do not start the writer (and never set stop)
          * until the reader has actually completed its first snapshot read. */
@@ -773,7 +773,7 @@ static void TestTelemetrySlot(void)
         race.writerActive.store(TRUE, std::memory_order_release);
         for (UINT32 i = 1u; i <= 20000u; ++i) {
             const INT32 v = (INT32)(i * 37u);
-            pianoTelemetryPublishThermal(v, TRUE, v, TRUE, -v, TRUE, v, TRUE, (UINT64)i);
+            telemetryPublishThermal(v, TRUE, v, TRUE, -v, TRUE, v, TRUE, (UINT64)i);
         }
         /* Require at least one accepted read while the writer phase is active, so the
          * reader is genuinely overlapping the 20,000 writes, not just starting after them. */

@@ -51,10 +51,10 @@ VOID piano_touch_reset(VOID);
 /* Copy the platform ops into the driver (NULL clears the binding). */
 VOID piano_touch_bind_ops(const TouchPlatformOps *ops);
 
-PianoDriverStage piano_touch_stage(VOID);
+DriverStage piano_touch_stage(VOID);
 UINT32 piano_touch_native_mode(VOID);   /* piano-touch-native: 0..2 */
 UINT32 piano_touch_flip_mask(VOID);     /* resolved flip bits: bit0 X, bit1 Y */
-PianoPanelVariant piano_touch_panel_variant(VOID);
+PanelVariant piano_touch_panel_variant(VOID);
 
 /* thpBlock: one 257-byte transport block (byte 0 zero prefix, bytes 1..256 transport)
  * followed by the THP packet at offset 257.  blockLen is the total byte count.

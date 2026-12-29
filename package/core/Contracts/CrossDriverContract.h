@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: BSD-2-Clause-Patent */
 /* CrossDriverContract.h — runtime property/PFN names, ceiling arbiter, panel & storage modes (L2.5). */
 #pragma once
-#ifndef PIANO_CROSS_DRIVER_CONTRACT_H
-#define PIANO_CROSS_DRIVER_CONTRACT_H
+#ifndef CORE_CONTRACTS_CROSS_DRIVER_CONTRACT_H
+#define CORE_CONTRACTS_CROSS_DRIVER_CONTRACT_H
 
 #include "types.h"
 
@@ -10,56 +10,56 @@
 extern "C" {
 #endif
 
-#define PIANO_CONTRACTS_ABI_VERSION  ((UINT32)1u)
+#define CONTRACTS_ABI_VERSION  ((UINT32)1u)
 
 /* Standard IORegistry property keys (cross-layer runtime contract). */
-#define PIANO_PROP_DISPLAY_POWER      "piano-display-power"
-#define PIANO_PROP_KEYBOARD_ATTACHED  "piano-keyboard-attached"
-#define PIANO_PROP_KEYBOARD_HALL      "piano-keyboard-hall"
-#define PIANO_PROP_THERMAL_STATE      "thermal-state"
-#define PIANO_PROP_TOUCH_ROTATION     "piano-touch-rotation"
-#define PIANO_PROP_SPEAKER_ROTATION   "piano-speaker-rotation"
+#define CROSS_PROP_DISPLAY_POWER      "piano-display-power"
+#define CROSS_PROP_KEYBOARD_ATTACHED  "piano-keyboard-attached"
+#define CROSS_PROP_KEYBOARD_HALL      "piano-keyboard-hall"
+#define CROSS_PROP_THERMAL_STATE      "thermal-state"
+#define CROSS_PROP_TOUCH_ROTATION     "piano-touch-rotation"
+#define CROSS_PROP_SPEAKER_ROTATION   "piano-speaker-rotation"
 
 /* Standard IOService::callPlatformFunction names. */
-#define PIANO_PFN_GPU_CEILING         "piano-gpu-ceiling"
-#define PIANO_PFN_THERMAL_PROFILE     "piano-thermal-profile"
-#define PIANO_PFN_POWER_CHARGE_LIMIT  "piano-power-charge-limit"
-#define PIANO_PFN_SLEEP_CANCEL        "piano-sleep-cancel"
-#define PIANO_PFN_PERF_INPUT          "piano-perf-input"
+#define CROSS_PFN_GPU_CEILING         "piano-gpu-ceiling"
+#define CROSS_PFN_THERMAL_PROFILE     "piano-thermal-profile"
+#define CROSS_PFN_POWER_CHARGE_LIMIT  "piano-power-charge-limit"
+#define CROSS_PFN_SLEEP_CANCEL        "piano-sleep-cancel"
+#define CROSS_PFN_PERF_INPUT          "piano-perf-input"
 
 /* Multi-client min-wins ceiling arbiter (e.g. GPU max clock kHz). */
-#define PIANO_CEILING_SLOTS               ((UINT32)8u)
-#define PIANO_CEILING_SLOT_THERMAL        ((UINT32)0u)
-#define PIANO_CEILING_SLOT_POLICY_LPM     ((UINT32)1u)
-#define PIANO_CEILING_SLOT_BATTERY_GUARD  ((UINT32)2u)
+#define CEILING_SLOTS               ((UINT32)8u)
+#define CEILING_SLOT_THERMAL        ((UINT32)0u)
+#define CEILING_SLOT_POLICY_LPM     ((UINT32)1u)
+#define CEILING_SLOT_BATTERY_GUARD  ((UINT32)2u)
 
-typedef struct PianoCeilingArbiter {
+typedef struct CeilingArbiter {
     UINT32 defaultMax;
-    UINT32 slotLimit[PIANO_CEILING_SLOTS]; /* 0 = no limit from this slot */
-} PianoCeilingArbiter;
+    UINT32 slotLimit[CEILING_SLOTS]; /* 0 = no limit from this slot */
+} CeilingArbiter;
 
-static inline VOID pianoCeilingInit(PianoCeilingArbiter *arb, UINT32 defaultMax)
+static inline VOID ceilingArbiterInit(CeilingArbiter *arb, UINT32 defaultMax)
 {
     UINT32 i;
     if (arb == 0) {
         return;
     }
     arb->defaultMax = defaultMax;
-    for (i = 0u; i < PIANO_CEILING_SLOTS; ++i) {
+    for (i = 0u; i < CEILING_SLOTS; ++i) {
         arb->slotLimit[i] = 0u;
     }
 }
 
-static inline BOOL pianoCeilingSet(PianoCeilingArbiter *arb, UINT32 slot, UINT32 limit)
+static inline BOOL ceilingArbiterSet(CeilingArbiter *arb, UINT32 slot, UINT32 limit)
 {
-    if (arb == 0 || slot >= PIANO_CEILING_SLOTS) {
+    if (arb == 0 || slot >= CEILING_SLOTS) {
         return (BOOL)0;
     }
     arb->slotLimit[slot] = limit;
     return (BOOL)1;
 }
 
-static inline UINT32 pianoCeilingEffective(const PianoCeilingArbiter *arb)
+static inline UINT32 ceilingArbiterEffective(const CeilingArbiter *arb)
 {
     UINT32 eff;
     UINT32 i;
@@ -67,7 +67,7 @@ static inline UINT32 pianoCeilingEffective(const PianoCeilingArbiter *arb)
         return 0u;
     }
     eff = arb->defaultMax;
-    for (i = 0u; i < PIANO_CEILING_SLOTS; ++i) {
+    for (i = 0u; i < CEILING_SLOTS; ++i) {
         const UINT32 v = arb->slotLimit[i];
         if (v != 0u && v < eff) {
             eff = v;
@@ -77,40 +77,40 @@ static inline UINT32 pianoCeilingEffective(const PianoCeilingArbiter *arb)
 }
 
 /* Dark-idle coordination domain bits and pre-lit barrier. */
-#define PIANO_DARK_IDLE_DPU     BIT(0)
-#define PIANO_DARK_IDLE_GPU     BIT(1)
-#define PIANO_DARK_IDLE_THERMAL BIT(2)
-#define PIANO_DARK_IDLE_POLLERS BIT(3)
+#define DARK_IDLE_DPU     BIT(0)
+#define DARK_IDLE_GPU     BIT(1)
+#define DARK_IDLE_THERMAL BIT(2)
+#define DARK_IDLE_POLLERS BIT(3)
 
-typedef struct PianoDarkIdleState {
+typedef struct DarkIdleState {
     UINT32 activeMask;
     BOOL   preLitReady;
-} PianoDarkIdleState;
+} DarkIdleState;
 
 /* Dual-panel batch variant (piano ships BOE NT36532E and CSOT panels). */
-typedef enum PianoPanelVariant {
-    PIANO_PANEL_UNKNOWN      = 0,
-    PIANO_PANEL_BOE_NT36532E = 1,
-    PIANO_PANEL_CSOT         = 2,
-} PianoPanelVariant;
+typedef enum PanelVariant {
+    PANEL_VARIANT_UNKNOWN      = 0,
+    PANEL_VARIANT_BOE_NT36532E = 1,
+    PANEL_VARIANT_CSOT         = 2,
+} PanelVariant;
 
-static inline PianoPanelVariant pianoPanelFromGpio100(INT32 gpio100Level)
+static inline PanelVariant panelVariantFromGpio100(INT32 gpio100Level)
 {
     if (gpio100Level == 1) {
-        return PIANO_PANEL_BOE_NT36532E;
+        return PANEL_VARIANT_BOE_NT36532E;
     }
     if (gpio100Level == 0) {
-        return PIANO_PANEL_CSOT;
+        return PANEL_VARIANT_CSOT;
     }
-    return PIANO_PANEL_UNKNOWN;
+    return PANEL_VARIANT_UNKNOWN;
 }
 
 /* UFS storage publication decoupling (Android + macOS dual-boot, no Windows). */
-typedef enum PianoStoragePublishMode {
-    PIANO_STORAGE_RAM_VOLATILE          = 0,
-    PIANO_STORAGE_OFFICIAL_MULTI_WINDOW = 1,
-    PIANO_STORAGE_SINGLE_APFS_CONTAINER = 2,
-} PianoStoragePublishMode;
+typedef enum StoragePublishMode {
+    STORAGE_MODE_RAM_VOLATILE          = 0,
+    STORAGE_MODE_OFFICIAL_MULTI_WINDOW = 1,
+    STORAGE_MODE_SINGLE_APFS_CONTAINER = 2,
+} StoragePublishMode;
 
 #ifdef __cplusplus
 }

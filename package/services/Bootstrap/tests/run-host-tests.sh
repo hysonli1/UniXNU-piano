@@ -12,7 +12,7 @@
 #      BootstrapService.cpp, BoardInit.cpp (host-test hooks), Contracts.c, InitTable.cpp,
 #      BootLog.cpp, ArchTimer.cpp and DebugUtil.cpp.  DebugUtil is built with
 #      -DDEBUGUTIL_HOSTED (host output seam, no weak_import references); the strong
-#      piano_bootarg_u64 / piano_console_log_write seams in BootstrapXnu.cpp are still
+#      debug_bootarg_u64 / debug_console_log_write seams in BootstrapXnu.cpp are still
 #      compiled and called directly by the test.
 set -eu
 
@@ -120,7 +120,7 @@ $CC $SYSROOT_FLAG -std=c11 -O1 -Wall -Wextra -Werror \
 # shellcheck disable=SC2086
 $CXX $SYSROOT_FLAG -O1 -fno-exceptions -fno-rtti -std=c++20 -Wall -Wextra -Werror \
     $PROD_STACK_FLAG \
-    -DPIANO_KERNEL_BUILD=1 -DPIANO_BOARD_INIT_HOST_TEST=1 -DDEBUGUTIL_HOSTED=1 \
+    -DPIANO_KERNEL_BUILD=1 -DBOARD_INIT_HOST_TEST=1 -DDEBUGUTIL_HOSTED=1 \
     -I"$MOCK" -I"$PKG" -I"$COMMON" -I"$CONTRACTS" -I"$BOARD" -I"$SVC" \
     $SAN_FLAGS \
     "$HERE/bootstrap_test.cpp" \

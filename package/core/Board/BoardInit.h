@@ -23,8 +23,8 @@
  *   - RegisterManifest() builds the descriptor array on the stack (zero static constructors,
  *     zero heap, zero IOKit headers). */
 #pragma once
-#ifndef PIANO_BOARD_INIT_H
-#define PIANO_BOARD_INIT_H
+#ifndef BOARD_INIT_H
+#define BOARD_INIT_H
 
 #include "types.h"
 #include "init/InitTable.h"
@@ -33,43 +33,43 @@
 extern "C" {
 #endif
 
-#define PIANO_BOARD_INIT_HOOK_COUNT ((UINT32)4u)
+#define BOARD_INIT_HOOK_COUNT ((UINT32)4u)
 
 /* Idempotently register the 4 early/late piano board hooks into InitTable. */
-VOID piano_board_init_register_all(VOID);
+VOID board_init_register_all(VOID);
 
 /* Reset the L0 telemetry slot and record piano platform identity (L0_CORE hook). */
-VOID piano_board_hwmon_init(VOID);
+VOID board_hwmon_init(VOID);
 
 /* Register and run L0_CORE..L1_SOC (hwmon slot + Apps SMMU adopt). Idempotent. */
-VOID piano_board_init_run_early(VOID);
+VOID board_init_run_early(VOID);
 
 /* Register and run L0_CORE..L2_STORAGE (adds early UFS storage). */
-VOID piano_board_init_run_storage(VOID);
+VOID board_init_run_storage(VOID);
 
 /* Register and run L5_POST_PERIPH (auto-generated STAGE=late constructors). */
-VOID piano_board_init_run_late(VOID);
+VOID board_init_run_late(VOID);
 
 /* Register and run L0..L6. */
-VOID piano_board_init_run_all(VOID);
+VOID board_init_run_all(VOID);
 
 /* Total number of manifest slots (4). */
-UINT32 piano_board_init_hook_count(VOID);
+UINT32 board_init_hook_count(VOID);
 
 /* Number of registered hooks in the Layer 0 registry. */
-UINT32 piano_board_init_executed_count(VOID);
+UINT32 board_init_executed_count(VOID);
 
 /* Manifest hook table; exposed so host tests can inject fake hooks and verify exact order. */
-typedef struct PianoBoardInitHooks {
-    PianoInitFn hwmon;           /* L0 prio 10  "hwmon" (piano_board_hwmon_init) */
-    PianoInitFn apps_smmu_adopt; /* L1 prio 10  "apps_smmu_adopt" */
-    PianoInitFn ufs_storage;     /* L2 prio 10  "ufs_storage" */
-    PianoInitFn late_init;       /* L5 prio 10  "late_init" (STAGE=late bridge) */
-} PianoBoardInitHooks;
+typedef struct BoardInitHooks {
+    InitFn hwmon;           /* L0 prio 10  "hwmon" (piano_board_hwmon_init) */
+    InitFn apps_smmu_adopt; /* L1 prio 10  "apps_smmu_adopt" */
+    InitFn ufs_storage;     /* L2 prio 10  "ufs_storage" */
+    InitFn late_init;       /* L5 prio 10  "late_init" (STAGE=late bridge) */
+} BoardInitHooks;
 
-#if defined(PIANO_BOARD_INIT_HOST_TEST)
+#if defined(BOARD_INIT_HOST_TEST)
 /* Host-test hook injection: copies `*hooks` (or clears all pointers when `hooks == NULL`). */
-VOID piano_board_init_set_hooks_for_test(const PianoBoardInitHooks *hooks);
+VOID board_init_set_hooks_for_test(const BoardInitHooks *hooks);
 #endif
 
 #ifdef __cplusplus

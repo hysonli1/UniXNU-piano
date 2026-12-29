@@ -10,28 +10,28 @@
 
 namespace {
 
-const PianoOsIdentity gPianoOsIdentity = {
-    PIANO_OS_PROFILE_ID,
-    PIANO_OS_NAME,
-    PIANO_OS_VERSION,
-    PIANO_OS_BUILD,
-    PIANO_OS_HW_MODEL,
-    PIANO_OS_SOC_NAME,
-    PIANO_OS_SOC_CHIP_ID,
+const OsIdentity gOsIdentity = {
+    OS_PROF_PROFILE_ID,
+    OS_PROF_NAME,
+    OS_PROF_VERSION,
+    OS_PROF_BUILD,
+    OS_PROF_HW_MODEL,
+    OS_PROF_SOC_NAME,
+    OS_PROF_SOC_CHIP_ID,
     OS_ABI_CPU_PAGE_SIZE,
-    PIANO_PAC_AVAILABLE,
+    PAC_COMPAT_AVAILABLE,
 };
 
 } /* namespace */
 
-extern "C" const PianoOsIdentity *piano_os_identity(VOID)
+extern "C" const OsIdentity *os_profile_identity(VOID)
 {
-    return &gPianoOsIdentity;
+    return &gOsIdentity;
 }
 
-extern "C" BOOL piano_os_identity_matches(const CHAR8 *profileId)
+extern "C" BOOL os_profile_identity_matches(const CHAR8 *profileId)
 {
-    const PianoOsIdentity *id = piano_os_identity();
+    const OsIdentity *id = os_profile_identity();
     const CHAR8 *a;
     const CHAR8 *b;
 
@@ -50,20 +50,20 @@ extern "C" BOOL piano_os_identity_matches(const CHAR8 *profileId)
     return (*a == '\0' && *b == '\0') ? TRUE : FALSE;
 }
 
-extern "C" const CHAR8 *piano_os_profile_id(VOID)
+extern "C" const CHAR8 *os_profile_id(VOID)
 {
-    const PianoOsIdentity *id = piano_os_identity();
+    const OsIdentity *id = os_profile_identity();
     return (id != nullptr) ? id->profileId : "";
 }
 
-extern "C" const CHAR8 *piano_os_build(VOID)
+extern "C" const CHAR8 *os_profile_build(VOID)
 {
-    const PianoOsIdentity *id = piano_os_identity();
+    const OsIdentity *id = os_profile_identity();
     return (id != nullptr) ? id->build : "";
 }
 
-extern "C" const CHAR8 *piano_os_hw_model(VOID)
+extern "C" const CHAR8 *os_profile_hw_model(VOID)
 {
-    const PianoOsIdentity *id = piano_os_identity();
+    const OsIdentity *id = os_profile_identity();
     return (id != nullptr) ? id->hwModel : "";
 }

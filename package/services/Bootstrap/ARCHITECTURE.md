@@ -7,9 +7,9 @@
 1. 合并 legacy boot-args（`PE_boot_args()->CommandLine`）与 `/chosen` 的 `piano-boot-args` 扩展参数到 4 KiB 统一存储；
 2. 安装 `DebugUtil` 的 boot-arg 查找回调，设置 `TAG_CORE` 默认级别掩码，并应用 `piano-log-*` 覆盖；
 3. 初始化 4 KiB `BootLog` 环并记录 `early-bootstrap` checkpoint；
-4. 运行 `piano_board_init_run_early()`（L0_CORE..L1_SOC）与 `piano_board_init_run_storage()`（..L2_STORAGE）；
+4. 运行 `board_init_run_early()`（L0_CORE..L1_SOC）与 `board_init_run_storage()`（..L2_STORAGE）；
 5. 在 `start()` 中把 7 条 L3 驱动匹配个性（UFS 三条：`xiaomi,piano-ufs` / `qcom,sm8750-ufshc` / `qcom,ufshc`；Backlight 与 Touch 各两条 DT compatible）注册进 `gIOCatalogue`；
-6. 运行 `piano_board_init_run_late()`（L5_POST_PERIPH）并 `registerService()`。
+6. 运行 `board_init_run_late()`（L5_POST_PERIPH）并 `registerService()`。
 
 `piano_bootstrap_run` / `piano_bootstrap_run_late` 幂等；`piano_bootstrap_reset()` 复位幂等标志与 boot-args 存储（供测试/重新初始化）。
 
@@ -18,7 +18,7 @@
 - `build.mk`：`DEPS := Common Contracts OsProfile Qcom Board`，`INCS := . core/Common core/Contracts core/OsProfile core/Board soc/Qcom`。
 - **零 L3 依赖**：本模块不 `#include` 任何 `drivers/*` 文件，也不引用 L3 符号。L3 驱动由 `piano_bootstrap_personalities()` 返回的**纯字符串** IOKit 个性（`IOClass`/`IOProviderClass`/`IONameMatch`/`CFBundleIdentifier`/`IOProbeScore`）解耦，由 IOKit 在运行时匹配。
 - `BootstrapService.h/.cpp` 是纯 freestanding C++20：零 IOKit 头、零堆、零静态构造器、无浮点；`libBootstrap.a` 只含 `BootstrapService.o`，经 `archive-gate.sh` 检查 0 ctor 与 6 个导出符号。
-- `xnu/BootstrapXnu.cpp` 是 XNU 适配层（`KERNEL_SRCS`，`STAGE := kernel`），只包含 `../BootstrapService.h` 与 XNU/IOKit 头；提供 `piano_bootarg_u64`、`piano_console_log_write` 两个强符号（对应 `DebugUtil.cpp` 的 weak 平台接缝），并定义 `PianoBootstrapService : IOService`。它不进入 `libBootstrap.a`，由 `scripts/build-piano-core.py` 按内核标志编译。
+- `xnu/BootstrapXnu.cpp` 是 XNU 适配层（`KERNEL_SRCS`，`STAGE := kernel`），只包含 `../BootstrapService.h` 与 XNU/IOKit 头；提供 `debug_bootarg_u64`、`debug_console_log_write` 两个强符号（对应 `DebugUtil.cpp` 的 weak 平台接缝），并定义 `PianoBootstrapService : IOService`。它不进入 `libBootstrap.a`，由 `scripts/build-piano-core.py` 按内核标志编译。
 
 ## 3. 为什么 `gIOCatalogue->addDrivers` 在 `start()` 而不是静态构造器
 
@@ -33,7 +33,7 @@
 
 | 符号 | 大小 | 用途 |
 |---|---|---|
-| `gAdtBootArgsScratch` | `PIANO_EXTENDED_BOOTARGS_MAX + 1` = 4097 B | `/chosen` `piano-boot-args` 的安全拷贝（OSData 带/不带尾部 NUL 或 OSString，截断到 4096 字符） |
+| `gAdtBootArgsScratch` | `BOOTARGS_EXTENDED_MAX + 1` = 4097 B | `/chosen` `piano-boot-args` 的安全拷贝（OSData 带/不带尾部 NUL 或 OSString，截断到 4096 字符） |
 | `gBootLog` | `sizeof(BootLog)` = 4640 B | `boot_log_init` / `boot_log_checkpoint` 的持久日志环 |
 
 `piano_bootstrap_run(..., VOID *bootLogBuf, UINT32 bootLogBytes)` 仅在 `bootLogBytes >= sizeof(BootLog)` 时才把缓冲当作 `BootLog *` 初始化，避免小缓冲越界；`BootstrapService.cpp` 本身不定义大局部变量。

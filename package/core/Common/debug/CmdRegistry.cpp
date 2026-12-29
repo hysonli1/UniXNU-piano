@@ -13,15 +13,15 @@ namespace {
 struct CmdSlot {
     BOOL             active;
     UINT64           regOrder;
-    CHAR8            family[PIANO_CMD_FAMILY_MAX];
-    CHAR8            prefix[PIANO_CMD_PREFIX_MAX];
-    CHAR8            helpLine[PIANO_CMD_HELP_MAX];
-    CHAR8            features[PIANO_CMD_FEATURES_MAX];
-    PianoCmdHandlerFn handler;
+    CHAR8            family[CMD_REG_FAMILY_MAX];
+    CHAR8            prefix[CMD_REG_PREFIX_MAX];
+    CHAR8            helpLine[CMD_REG_HELP_MAX];
+    CHAR8            features[CMD_REG_FEATURES_MAX];
+    CmdHandlerFn handler;
 };
 
 struct DispatchCandidate {
-    PianoCmdHandlerFn handler;
+    CmdHandlerFn handler;
     UINT32           matchLen;
     UINT64           regOrder;
     BOOL             isFallback;
@@ -29,7 +29,7 @@ struct DispatchCandidate {
 
 /* All file-scope state lives in zero-initialised .bss (0 __mod_init_func slots). */
 volatile UINT8 gLock;
-CmdSlot        gSlots[PIANO_CMD_MAX_FAMILIES];
+CmdSlot        gSlots[CMD_REG_MAX_FAMILIES];
 UINT32         gActiveCount;
 UINT64         gNextRegOrder;
 
@@ -222,18 +222,18 @@ UINTN CopyTrimmed(CHAR8 *dst, UINTN dstCap, const CHAR8 *src)
 
 } /* namespace */
 
-extern "C" BOOL piano_cmd_register(const CHAR8 *family, const CHAR8 *prefix, const CHAR8 *help_line,
-                                  const CHAR8 *features, PianoCmdHandlerFn handler)
+extern "C" BOOL cmd_reg_register(const CHAR8 *family, const CHAR8 *prefix, const CHAR8 *help_line,
+                                  const CHAR8 *features, CmdHandlerFn handler)
 {
     if (family == nullptr || family[0] == '\0' || handler == nullptr) {
         return FALSE;
     }
-    if (StrLenBounded(family, PIANO_CMD_FAMILY_MAX) >= PIANO_CMD_FAMILY_MAX) {
+    if (StrLenBounded(family, CMD_REG_FAMILY_MAX) >= CMD_REG_FAMILY_MAX) {
         return FALSE;
     }
 
     const CHAR8 *normPrefix = (prefix != nullptr) ? prefix : "";
-    if (StrLenBounded(normPrefix, PIANO_CMD_PREFIX_MAX) >= PIANO_CMD_PREFIX_MAX) {
+    if (StrLenBounded(normPrefix, CMD_REG_PREFIX_MAX) >= CMD_REG_PREFIX_MAX) {
         return FALSE;
     }
     if (PrefixSpecValid(normPrefix) == FALSE) {
@@ -242,10 +242,10 @@ extern "C" BOOL piano_cmd_register(const CHAR8 *family, const CHAR8 *prefix, con
 
     LockAcquire();
 
-    UINT32 freeIdx = PIANO_CMD_MAX_FAMILIES;
-    for (UINT32 i = 0u; i < PIANO_CMD_MAX_FAMILIES; ++i) {
+    UINT32 freeIdx = CMD_REG_MAX_FAMILIES;
+    for (UINT32 i = 0u; i < CMD_REG_MAX_FAMILIES; ++i) {
         if (gSlots[i].active == FALSE) {
-            if (freeIdx == PIANO_CMD_MAX_FAMILIES) {
+            if (freeIdx == CMD_REG_MAX_FAMILIES) {
                 freeIdx = i;
             }
             continue;
@@ -260,7 +260,7 @@ extern "C" BOOL piano_cmd_register(const CHAR8 *family, const CHAR8 *prefix, con
         }
     }
 
-    if (freeIdx == PIANO_CMD_MAX_FAMILIES) {
+    if (freeIdx == CMD_REG_MAX_FAMILIES) {
         LockRelease();
         return FALSE;
     }
@@ -279,14 +279,14 @@ extern "C" BOOL piano_cmd_register(const CHAR8 *family, const CHAR8 *prefix, con
     return TRUE;
 }
 
-extern "C" BOOL piano_cmd_unregister(const CHAR8 *family)
+extern "C" BOOL cmd_reg_unregister(const CHAR8 *family)
 {
     if (family == nullptr || family[0] == '\0') {
         return FALSE;
     }
 
     LockAcquire();
-    for (UINT32 i = 0u; i < PIANO_CMD_MAX_FAMILIES; ++i) {
+    for (UINT32 i = 0u; i < CMD_REG_MAX_FAMILIES; ++i) {
         if (gSlots[i].active != FALSE && StrEq(gSlots[i].family, family) != FALSE) {
             ZeroBytes(&gSlots[i], sizeof(gSlots[i]));
             if (gActiveCount > 0u) {
@@ -300,7 +300,7 @@ extern "C" BOOL piano_cmd_unregister(const CHAR8 *family)
     return FALSE;
 }
 
-extern "C" BOOL piano_cmd_dispatch(const CHAR8 *cmd, PianoCmdEmitFn emit, VOID *ctx)
+extern "C" BOOL cmd_reg_dispatch(const CHAR8 *cmd, CmdEmitFn emit, VOID *ctx)
 {
     if (cmd == nullptr) {
         return FALSE;
@@ -314,11 +314,11 @@ extern "C" BOOL piano_cmd_dispatch(const CHAR8 *cmd, PianoCmdEmitFn emit, VOID *
         return FALSE;
     }
 
-    DispatchCandidate cands[PIANO_CMD_MAX_FAMILIES];
+    DispatchCandidate cands[CMD_REG_MAX_FAMILIES];
     UINT32 candCount = 0u;
 
     LockAcquire();
-    for (UINT32 i = 0u; i < PIANO_CMD_MAX_FAMILIES; ++i) {
+    for (UINT32 i = 0u; i < CMD_REG_MAX_FAMILIES; ++i) {
         const CmdSlot &slot = gSlots[i];
         if (slot.active == FALSE || slot.handler == nullptr) {
             continue;
@@ -362,7 +362,7 @@ extern "C" BOOL piano_cmd_dispatch(const CHAR8 *cmd, PianoCmdEmitFn emit, VOID *
     return FALSE;
 }
 
-extern "C" UINT32 piano_cmd_count(VOID)
+extern "C" UINT32 cmd_reg_count(VOID)
 {
     LockAcquire();
     const UINT32 count = gActiveCount;
@@ -370,7 +370,7 @@ extern "C" UINT32 piano_cmd_count(VOID)
     return count;
 }
 
-extern "C" VOID piano_cmd_emit_help(PianoCmdEmitFn emit, VOID *ctx)
+extern "C" VOID cmd_reg_emit_help(CmdEmitFn emit, VOID *ctx)
 {
     if (emit == nullptr) {
         return;
@@ -378,24 +378,24 @@ extern "C" VOID piano_cmd_emit_help(PianoCmdEmitFn emit, VOID *ctx)
 
     UINT64 lastOrder = 0u;
     for (;;) {
-        CHAR8 lineBuf[PIANO_CMD_HELP_MAX + 2u];
+        CHAR8 lineBuf[CMD_REG_HELP_MAX + 2u];
         UINTN lineLen = 0u;
         BOOL found = FALSE;
 
         LockAcquire();
-        UINT32 bestIdx = PIANO_CMD_MAX_FAMILIES;
-        for (UINT32 i = 0u; i < PIANO_CMD_MAX_FAMILIES; ++i) {
+        UINT32 bestIdx = CMD_REG_MAX_FAMILIES;
+        for (UINT32 i = 0u; i < CMD_REG_MAX_FAMILIES; ++i) {
             const CmdSlot &slot = gSlots[i];
             if (slot.active == FALSE || slot.regOrder <= lastOrder || slot.helpLine[0] == '\0') {
                 continue;
             }
-            if (bestIdx == PIANO_CMD_MAX_FAMILIES ||
+            if (bestIdx == CMD_REG_MAX_FAMILIES ||
                 slot.regOrder < gSlots[bestIdx].regOrder) {
                 bestIdx = i;
             }
         }
-        if (bestIdx != PIANO_CMD_MAX_FAMILIES) {
-            lineLen   = StrCopyTrunc(lineBuf, PIANO_CMD_HELP_MAX, gSlots[bestIdx].helpLine);
+        if (bestIdx != CMD_REG_MAX_FAMILIES) {
+            lineLen   = StrCopyTrunc(lineBuf, CMD_REG_HELP_MAX, gSlots[bestIdx].helpLine);
             lastOrder = gSlots[bestIdx].regOrder;
             found     = TRUE;
         }
@@ -412,7 +412,7 @@ extern "C" VOID piano_cmd_emit_help(PianoCmdEmitFn emit, VOID *ctx)
     }
 }
 
-extern "C" VOID piano_cmd_emit_features(PianoCmdEmitFn emit, VOID *ctx)
+extern "C" VOID cmd_reg_emit_features(CmdEmitFn emit, VOID *ctx)
 {
     if (emit == nullptr) {
         return;
@@ -422,23 +422,23 @@ extern "C" VOID piano_cmd_emit_features(PianoCmdEmitFn emit, VOID *ctx)
     BOOL emittedAny  = FALSE;
 
     for (;;) {
-        CHAR8 featBuf[PIANO_CMD_FEATURES_MAX];
+        CHAR8 featBuf[CMD_REG_FEATURES_MAX];
         UINTN featLen = 0u;
         BOOL found    = FALSE;
 
         LockAcquire();
-        UINT32 bestIdx = PIANO_CMD_MAX_FAMILIES;
-        for (UINT32 i = 0u; i < PIANO_CMD_MAX_FAMILIES; ++i) {
+        UINT32 bestIdx = CMD_REG_MAX_FAMILIES;
+        for (UINT32 i = 0u; i < CMD_REG_MAX_FAMILIES; ++i) {
             const CmdSlot &slot = gSlots[i];
             if (slot.active == FALSE || slot.regOrder <= lastOrder || slot.features[0] == '\0') {
                 continue;
             }
-            if (bestIdx == PIANO_CMD_MAX_FAMILIES ||
+            if (bestIdx == CMD_REG_MAX_FAMILIES ||
                 slot.regOrder < gSlots[bestIdx].regOrder) {
                 bestIdx = i;
             }
         }
-        if (bestIdx != PIANO_CMD_MAX_FAMILIES) {
+        if (bestIdx != CMD_REG_MAX_FAMILIES) {
             featLen   = CopyTrimmed(featBuf, sizeof(featBuf), gSlots[bestIdx].features);
             lastOrder = gSlots[bestIdx].regOrder;
             found     = TRUE;
@@ -459,7 +459,7 @@ extern "C" VOID piano_cmd_emit_features(PianoCmdEmitFn emit, VOID *ctx)
     }
 }
 
-extern "C" VOID piano_cmd_reset_for_test(VOID)
+extern "C" VOID cmd_reg_reset_for_test(VOID)
 {
     LockAcquire();
     ZeroBytes(gSlots, sizeof(gSlots));

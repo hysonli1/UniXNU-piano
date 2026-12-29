@@ -334,7 +334,7 @@ struct UfsWriteWindow {
 };
 
 struct UfsWriteGuard {
-    PianoDriverStage stage;
+    DriverStage stage;
     BOOL writeSwitchEnabled;
     UINT32 windowCount;
     UfsWriteWindow windows[kUfsMaxWriteWindows];
@@ -353,7 +353,7 @@ inline VOID ufsWriteGuardInit(UfsWriteGuard *g)
 }
 
 /* Runtime gates: only stage == ACTIVE with the explicit write switch enabled may pass. */
-inline VOID ufsWriteGuardSetGates(UfsWriteGuard *g, PianoDriverStage stage,
+inline VOID ufsWriteGuardSetGates(UfsWriteGuard *g, DriverStage stage,
                                   BOOL writeSwitchEnabled)
 {
     if (g == 0) {
@@ -534,7 +534,7 @@ inline BOOL ufsWriteGuardCheck(const UfsWriteGuard *g, UINT32 lun, UINT64 lba, U
     if (lun != 0u) {
         return (BOOL)0;
     }
-    if (g->stage != PIANO_DRV_STAGE_ACTIVE || g->writeSwitchEnabled == (BOOL)0) {
+    if (g->stage != DRV_STAGE_ACTIVE || g->writeSwitchEnabled == (BOOL)0) {
         return (BOOL)0;
     }
     if (blocks == 0u) {

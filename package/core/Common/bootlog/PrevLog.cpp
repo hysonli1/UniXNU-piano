@@ -5,7 +5,7 @@
 
 namespace {
 
-const CHAR8 kMagic[PIANO_PREV_LOG_MAGIC_LEN] = { 'S', 'H', 'P', 'R', 'E', 'V', '0', '1' };
+const CHAR8 kMagic[PREV_LOG_MAGIC_LEN] = { 'S', 'H', 'P', 'R', 'E', 'V', '0', '1' };
 
 VOID CopyBytes(UINT8 *dst, const UINT8 *src, UINT32 len)
 {
@@ -18,7 +18,7 @@ VOID CopyBytes(UINT8 *dst, const UINT8 *src, UINT32 len)
 
 extern "C" {
 
-UINT32 piano_prev_log_crc32(const VOID *data, UINT32 len)
+UINT32 prev_log_crc32(const VOID *data, UINT32 len)
 {
     const UINT8 *p = static_cast<const UINT8 *>(data);
     UINT32 crc = 0xFFFFFFFFu;
@@ -35,7 +35,7 @@ UINT32 piano_prev_log_crc32(const VOID *data, UINT32 len)
     return ~crc;
 }
 
-BOOL piano_prev_log_pack(const BootLog *log, UINT8 *outBuf, UINT32 cap, UINT32 *outBytes)
+BOOL prev_log_pack(const BootLog *log, UINT8 *outBuf, UINT32 cap, UINT32 *outBytes)
 {
     if (outBytes != 0) {
         *outBytes = 0u;
@@ -52,7 +52,7 @@ BOOL piano_prev_log_pack(const BootLog *log, UINT8 *outBuf, UINT32 cap, UINT32 *
         }
     }
 
-    const UINT32 hdrSize = (UINT32)sizeof(PianoPrevLogHeader);
+    const UINT32 hdrSize = (UINT32)sizeof(PrevLogHeader);
     const UINT32 cpBytes = cpCount * (UINT32)sizeof(BootLogCheckpoint);
     if (cap < hdrSize || (cap - hdrSize) < cpBytes || (cap - hdrSize - cpBytes) < logBytes) {
         return (BOOL)0;
@@ -76,16 +76,16 @@ BOOL piano_prev_log_pack(const BootLog *log, UINT8 *outBuf, UINT32 cap, UINT32 *
         pos += copied;
     }
 
-    PianoPrevLogHeader hdr;
-    for (UINT32 i = 0u; i < PIANO_PREV_LOG_MAGIC_LEN; ++i) {
+    PrevLogHeader hdr;
+    for (UINT32 i = 0u; i < PREV_LOG_MAGIC_LEN; ++i) {
         hdr.magic[i] = kMagic[i];
     }
-    hdr.version = PIANO_PREV_LOG_VERSION;
+    hdr.version = PREV_LOG_VERSION;
     hdr.bootId = log->bootId;
     hdr.checkpointCount = cpCount;
     hdr.logBytes = logBytes;
     hdr.dropped = boot_log_dropped(log);
-    hdr.crc32 = piano_prev_log_crc32(payload, pos);
+    hdr.crc32 = prev_log_crc32(payload, pos);
 
     CopyBytes(outBuf, reinterpret_cast<const UINT8 *>(&hdr), hdrSize);
     if (outBytes != 0) {
@@ -94,20 +94,20 @@ BOOL piano_prev_log_pack(const BootLog *log, UINT8 *outBuf, UINT32 cap, UINT32 *
     return (BOOL)1;
 }
 
-BOOL piano_prev_log_validate(const UINT8 *buf, UINT32 len, PianoPrevLogHeader *outHeader)
+BOOL prev_log_validate(const UINT8 *buf, UINT32 len, PrevLogHeader *outHeader)
 {
-    const UINT32 hdrSize = (UINT32)sizeof(PianoPrevLogHeader);
+    const UINT32 hdrSize = (UINT32)sizeof(PrevLogHeader);
     if (buf == 0 || len < hdrSize) {
         return (BOOL)0;
     }
-    PianoPrevLogHeader hdr;
+    PrevLogHeader hdr;
     CopyBytes(reinterpret_cast<UINT8 *>(&hdr), buf, hdrSize);
-    for (UINT32 i = 0u; i < PIANO_PREV_LOG_MAGIC_LEN; ++i) {
+    for (UINT32 i = 0u; i < PREV_LOG_MAGIC_LEN; ++i) {
         if (hdr.magic[i] != kMagic[i]) {
             return (BOOL)0;
         }
     }
-    if (hdr.version != PIANO_PREV_LOG_VERSION) {
+    if (hdr.version != PREV_LOG_VERSION) {
         return (BOOL)0;
     }
     if (hdr.checkpointCount > BOOTLOG_CHECKPOINT_MAX || hdr.logBytes > BOOTLOG_CAPACITY) {
@@ -117,7 +117,7 @@ BOOL piano_prev_log_validate(const UINT8 *buf, UINT32 len, PianoPrevLogHeader *o
     if ((len - hdrSize) != payloadExpected) {
         return (BOOL)0;
     }
-    const UINT32 actualCrc = piano_prev_log_crc32(buf + hdrSize, payloadExpected);
+    const UINT32 actualCrc = prev_log_crc32(buf + hdrSize, payloadExpected);
     if (actualCrc != hdr.crc32) {
         return (BOOL)0;
     }

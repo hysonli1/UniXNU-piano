@@ -37,8 +37,8 @@
 #include <libkern/c++/OSContainers.h>
 
 /* Strong XNU seams provided by xnu/BootstrapXnu.cpp. */
-extern "C" BOOL piano_bootarg_u64(const CHAR8 *key, UINT64 *outValue);
-extern "C" VOID piano_console_log_write(const CHAR8 *str);
+extern "C" BOOL debug_bootarg_u64(const CHAR8 *key, UINT64 *outValue);
+extern "C" VOID debug_console_log_write(const CHAR8 *str);
 
 /* Defined in xnu/BootstrapXnu.cpp (OSDefineMetaClassAndStructors + start). */
 class PianoBootstrapService : public IOService {
@@ -77,7 +77,7 @@ void RecordHook(UINT32 id)
 VOID HookHwmon(VOID)
 {
     RecordHook(1u);
-    piano_board_hwmon_init();
+    board_hwmon_init();
 }
 
 VOID HookAppsSmmu(VOID)
@@ -95,9 +95,9 @@ VOID HookLate(VOID)
     RecordHook(4u);
 }
 
-PianoBoardInitHooks MakeHooks()
+BoardInitHooks MakeHooks()
 {
-    PianoBoardInitHooks hooks = {
+    BoardInitHooks hooks = {
         HookHwmon, HookAppsSmmu, HookUfs, HookLate,
     };
     return hooks;
@@ -106,17 +106,17 @@ PianoBoardInitHooks MakeHooks()
 /* Clear bootstrap flags, Contracts boot-args store, the InitTable and re-install hooks. */
 void ResetAll(void)
 {
-    PianoBoardInitHooks hooks = MakeHooks();
+    BoardInitHooks hooks = MakeHooks();
     piano_bootstrap_reset();
-    piano_init_reset_for_test();
+    init_table_reset_for_test();
     gHookOrderCount = 0u;
-    piano_board_init_set_hooks_for_test(&hooks);
+    board_init_set_hooks_for_test(&hooks);
 }
 
 /* .bss test buffers (never on the 2048-byte-budgeted stack). */
 BootLog gTestBootLog;
-UINT8 gBigAdtData[PIANO_EXTENDED_BOOTARGS_MAX + 100u];
-CHAR8 gBigBootArgs[PIANO_EXTENDED_BOOTARGS_MAX + 64u];
+UINT8 gBigAdtData[BOOTARGS_EXTENDED_MAX + 100u];
+CHAR8 gBigBootArgs[BOOTARGS_EXTENDED_MAX + 64u];
 
 struct PersonalityExpect {
     const char *ioClass;
@@ -205,7 +205,7 @@ void TestServiceStart(void)
     OSData *adtData;
     IOService *provider;
     PianoBootstrapService *service;
-    PianoTelemetrySnapshot snapshot;
+    TelemetrySnapshot snapshot;
     UINT64 value = 0u;
 
     ResetAll();
@@ -215,7 +215,7 @@ void TestServiceStart(void)
     CHECK(chosen != nullptr);
     adtData = OSData::withBytes(kAdtArgs, (unsigned int)sizeof(kAdtArgs)); /* includes NUL */
     CHECK(adtData != nullptr);
-    CHECK(chosen->setProperty(PIANO_ADT_BOOTARGS_PROP, adtData) != false);
+    CHECK(chosen->setProperty(BOOTARGS_ADT_PROP, adtData) != false);
     adtData->release();
     IORegistryEntry::mockSetPathEntry("/chosen", chosen, gIODTPlane);
 
@@ -236,14 +236,14 @@ void TestServiceStart(void)
     CHECK(gHookOrder[1] == 2u);
     CHECK(gHookOrder[2] == 3u);
     CHECK(gHookOrder[3] == 4u);
-    CHECK(piano_init_has_run("hwmon") != FALSE);
-    CHECK(piano_init_has_run("apps_smmu_adopt") != FALSE);
-    CHECK(piano_init_has_run("ufs_storage") != FALSE);
-    CHECK(piano_init_has_run("late_init") != FALSE);
+    CHECK(init_table_has_run("hwmon") != FALSE);
+    CHECK(init_table_has_run("apps_smmu_adopt") != FALSE);
+    CHECK(init_table_has_run("ufs_storage") != FALSE);
+    CHECK(init_table_has_run("late_init") != FALSE);
 
     /* legacy piano-backlight=1 -> SURVEY; ADT piano-touch=2 -> INIT. */
-    CHECK(pianoFeatureGetStage(PIANO_SW_BACKLIGHT) == PIANO_DRV_STAGE_SURVEY);
-    CHECK(pianoFeatureGetStage(PIANO_SW_TOUCH) == PIANO_DRV_STAGE_INIT);
+    CHECK(featureGetStage(FEATURE_SW_BACKLIGHT) == DRV_STAGE_SURVEY);
+    CHECK(featureGetStage(FEATURE_SW_TOUCH) == DRV_STAGE_INIT);
 
     /* TAG_CORE defaults I|W|E = all submodules, then piano-log-core-d=0x1 overrides D. */
     CHECK(DebugUtil::GetMask(TAG_CORE, LVL_D) == 0x1ULL);
@@ -253,19 +253,19 @@ void TestServiceStart(void)
     CHECK(DebugUtil::GetMask(TAG_CORE, LVL_E) == MASK_SUB_ALL);
 
     /* hwmon hook reset the SeqLock slot and populated platform identity. */
-    CHECK(pianoTelemetryReadSnapshot(&snapshot) != FALSE);
+    CHECK(telemetryReadSnapshot(&snapshot) != FALSE);
     CHECK(snapshot.identityValid == TRUE);
     CHECK(std::strcmp(snapshot.board, "piano") == 0);
     CHECK(std::strcmp(snapshot.soc, "SM8750") == 0);
     CHECK(snapshot.cpuCount == 8u);
 
     /* Strong XNU seams: DebugUtil's lookup resolves through the merged Contracts store. */
-    CHECK(piano_bootarg_u64("piano-touch", &value) != FALSE);
+    CHECK(debug_bootarg_u64("piano-touch", &value) != FALSE);
     CHECK(value == 2ULL);
-    CHECK(piano_bootarg_u64("piano-log-core-d", &value) != FALSE);
+    CHECK(debug_bootarg_u64("piano-log-core-d", &value) != FALSE);
     CHECK(value == 0x1ULL);
-    piano_console_log_write(nullptr);
-    piano_console_log_write("bootstrap seam test\n");
+    debug_console_log_write(nullptr);
+    debug_console_log_write("bootstrap seam test\n");
 
     /* All 7 L3 personalities submitted to gIOCatalogue. */
     CHECK(gIOCatalogue->mockPersonalityCount() == 7u);
@@ -279,8 +279,8 @@ void TestServiceStart(void)
     CHECK(gHookOrderCount == 4u);
     CHECK(piano_bootstrap_run("piano-touch=3 piano-backlight=3", "piano-touch=3",
                               nullptr, 0u) != FALSE);
-    CHECK(pianoFeatureGetStage(PIANO_SW_TOUCH) == PIANO_DRV_STAGE_INIT);
-    CHECK(pianoFeatureGetStage(PIANO_SW_BACKLIGHT) == PIANO_DRV_STAGE_SURVEY);
+    CHECK(featureGetStage(FEATURE_SW_TOUCH) == DRV_STAGE_INIT);
+    CHECK(featureGetStage(FEATURE_SW_BACKLIGHT) == DRV_STAGE_SURVEY);
     CHECK(gHookOrderCount == 4u);
 
     service->release();
@@ -315,8 +315,8 @@ void TestDirectRunAndReset(void)
     CHECK(gHookOrder[0] == 1u);
     CHECK(gHookOrder[1] == 2u);
     CHECK(gHookOrder[2] == 3u);
-    CHECK(pianoFeatureGetStage(PIANO_SW_UFS) == PIANO_DRV_STAGE_INIT);
-    CHECK(pianoFeatureGetStage(PIANO_SW_TOUCH) == PIANO_DRV_STAGE_SURVEY);
+    CHECK(featureGetStage(FEATURE_SW_UFS) == DRV_STAGE_INIT);
+    CHECK(featureGetStage(FEATURE_SW_TOUCH) == DRV_STAGE_SURVEY);
     CHECK(DebugUtil::GetMask(TAG_CORE, LVL_D) == 0x3ULL);
 
     piano_bootstrap_run_late();
@@ -328,15 +328,15 @@ void TestDirectRunAndReset(void)
 
     /* A second run is a no-op: different args do not re-merge or re-run hooks. */
     CHECK(piano_bootstrap_run("piano-ufs=3", "", nullptr, 0u) != FALSE);
-    CHECK(pianoFeatureGetStage(PIANO_SW_UFS) == PIANO_DRV_STAGE_INIT);
+    CHECK(featureGetStage(FEATURE_SW_UFS) == DRV_STAGE_INIT);
     CHECK(gHookOrderCount == 4u);
 
     /* reset() clears the flags and the merged boot-args store. */
     piano_bootstrap_reset();
     CHECK(piano_bootstrap_is_done() == FALSE);
     CHECK(piano_bootstrap_is_late_done() == FALSE);
-    CHECK(std::strcmp(pianoBootArgsStoreLine(), "") == 0);
-    CHECK(pianoFeatureGetStage(PIANO_SW_UFS) == PIANO_DRV_STAGE_INERT);
+    CHECK(std::strcmp(bootArgsStoreLine(), "") == 0);
+    CHECK(featureGetStage(FEATURE_SW_UFS) == DRV_STAGE_INERT);
 
     /* A boot-log buffer smaller than sizeof(BootLog) is ignored and left untouched. */
     ResetAll();
@@ -362,8 +362,8 @@ void TestDirectRunAndReset(void)
         gBigBootArgs[sizeof(gBigBootArgs) - 1u] = '\0';
         CHECK(piano_bootstrap_run(gBigBootArgs, "", nullptr, 0u) != FALSE);
         CHECK(piano_bootstrap_is_done() != FALSE);
-        CHECK(pianoFeatureGetStage(PIANO_SW_UFS) == PIANO_DRV_STAGE_INERT);
-        CHECK(pianoFeatureGetStage(PIANO_SW_TOUCH) == PIANO_DRV_STAGE_INERT);
+        CHECK(featureGetStage(FEATURE_SW_UFS) == DRV_STAGE_INERT);
+        CHECK(featureGetStage(FEATURE_SW_TOUCH) == DRV_STAGE_INERT);
     }
 }
 
@@ -375,15 +375,15 @@ void TestOsStringAdtProperty(void)
 
     ResetAll();
     CHECK(chosen != nullptr);
-    CHECK(chosen->setProperty(PIANO_ADT_BOOTARGS_PROP,
+    CHECK(chosen->setProperty(BOOTARGS_ADT_PROP,
                               "piano-touch=3 piano-log-core-d=0x4") != false);
     IORegistryEntry::mockClearPaths();
     IORegistryEntry::mockSetPathEntry("/chosen", chosen, gIODTPlane);
     mock_pe_set_boot_args("piano-backlight=2");
 
     CHECK(service->start(provider) == true);
-    CHECK(pianoFeatureGetStage(PIANO_SW_TOUCH) == PIANO_DRV_STAGE_ACTIVE);
-    CHECK(pianoFeatureGetStage(PIANO_SW_BACKLIGHT) == PIANO_DRV_STAGE_INIT);
+    CHECK(featureGetStage(FEATURE_SW_TOUCH) == DRV_STAGE_ACTIVE);
+    CHECK(featureGetStage(FEATURE_SW_BACKLIGHT) == DRV_STAGE_INIT);
     CHECK(DebugUtil::GetMask(TAG_CORE, LVL_D) == 0x4ULL);
     CHECK(piano_bootstrap_is_done() != FALSE);
     CHECK(piano_bootstrap_is_late_done() != FALSE);
@@ -413,15 +413,15 @@ void TestOversizedAdtProperty(void)
     }
     data = OSData::withBytes(gBigAdtData, (unsigned int)sizeof(gBigAdtData));
     CHECK(data != nullptr);
-    CHECK(chosen->setProperty(PIANO_ADT_BOOTARGS_PROP, data) != false);
+    CHECK(chosen->setProperty(BOOTARGS_ADT_PROP, data) != false);
     data->release();
     IORegistryEntry::mockClearPaths();
     IORegistryEntry::mockSetPathEntry("/chosen", chosen, gIODTPlane);
     mock_pe_set_boot_args("");
 
     CHECK(service->start(provider) == true);
-    CHECK(std::strlen(pianoBootArgsStoreLine()) == PIANO_EXTENDED_BOOTARGS_MAX);
-    CHECK(pianoFeatureGetStage(PIANO_SW_TOUCH) == PIANO_DRV_STAGE_INIT);
+    CHECK(std::strlen(bootArgsStoreLine()) == BOOTARGS_EXTENDED_MAX);
+    CHECK(featureGetStage(FEATURE_SW_TOUCH) == DRV_STAGE_INIT);
     CHECK(piano_bootstrap_is_done() != FALSE);
 
     service->release();

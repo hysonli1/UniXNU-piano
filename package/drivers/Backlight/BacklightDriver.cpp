@@ -20,14 +20,14 @@ namespace {
 
 /* Zero-initialised .bss state. gStage == 0 is PIANO_DRV_STAGE_INERT. */
 const BacklightBusOps *gOps;
-PianoDriverStage gStage;
+DriverStage gStage;
 pianobacklight::Controller gController;
 
 } /* namespace */
 
 extern "C" BOOL piano_backlight_init(VOID)
 {
-    PianoDriverStage stage;
+    DriverStage stage;
     UINT32 floor;
     UINT32 bootPercent;
     UINT32 flags;
@@ -35,20 +35,20 @@ extern "C" BOOL piano_backlight_init(VOID)
     BOOL bothIcs;
 
     gController.reset();
-    gStage = PIANO_DRV_STAGE_INERT;
+    gStage = DRV_STAGE_INERT;
 
-    stage = pianoFeatureGetStage(PIANO_SW_BACKLIGHT);
-    if (stage == PIANO_DRV_STAGE_INERT) {
+    stage = featureGetStage(FEATURE_SW_BACKLIGHT);
+    if (stage == DRV_STAGE_INERT) {
         return TRUE; /* zero I2C reads/writes, zero GPIO reads */
     }
-    if (stage != PIANO_DRV_STAGE_SURVEY && stage != PIANO_DRV_STAGE_INIT &&
-        stage != PIANO_DRV_STAGE_ACTIVE) {
+    if (stage != DRV_STAGE_SURVEY && stage != DRV_STAGE_INIT &&
+        stage != DRV_STAGE_ACTIVE) {
         return FALSE;
     }
 
-    floor = pianoFeatureGetParam(PIANO_PARAM_BL_MIN_CODE);
-    bootPercent = pianoFeatureGetParam(PIANO_PARAM_BL_BOOT_PCT);
-    flags = pianoFeatureGetParam(PIANO_PARAM_BL_FLAGS);
+    floor = featureGetParam(FEATURE_PARAM_BL_MIN_CODE);
+    bootPercent = featureGetParam(FEATURE_PARAM_BL_BOOT_PCT);
+    flags = featureGetParam(FEATURE_PARAM_BL_FLAGS);
     if (floor < 1u) {
         floor = 1u;
     }
@@ -71,13 +71,13 @@ extern "C" BOOL piano_backlight_init(VOID)
         return FALSE;
     }
     bothIcs = gController.survey();
-    if (stage == PIANO_DRV_STAGE_SURVEY) {
+    if (stage == DRV_STAGE_SURVEY) {
         return TRUE; /* the read-only survey ran; zero writes */
     }
     if (bothIcs == FALSE) {
         return FALSE; /* takeover refused: strictly read-only from here on */
     }
-    if (stage == PIANO_DRV_STAGE_INIT) {
+    if (stage == DRV_STAGE_INIT) {
         return gController.start(); /* zero writes */
     }
     if (gOps->writeReg == 0) {
@@ -89,24 +89,24 @@ extern "C" BOOL piano_backlight_init(VOID)
 extern "C" VOID piano_backlight_reset(VOID)
 {
     gController.reset();
-    gStage = PIANO_DRV_STAGE_INERT;
+    gStage = DRV_STAGE_INERT;
 }
 
 extern "C" VOID piano_backlight_bind_ops(const BacklightBusOps *ops)
 {
     gOps = ops;
     gController.reset();
-    gStage = PIANO_DRV_STAGE_INERT;
+    gStage = DRV_STAGE_INERT;
 }
 
-extern "C" PianoDriverStage piano_backlight_stage(VOID)
+extern "C" DriverStage piano_backlight_stage(VOID)
 {
     return gStage;
 }
 
 extern "C" BOOL piano_backlight_set_percent(UINT32 percent)
 {
-    if (gStage != PIANO_DRV_STAGE_ACTIVE) {
+    if (gStage != DRV_STAGE_ACTIVE) {
         return FALSE;
     }
     return gController.setPercent(percent);
@@ -114,7 +114,7 @@ extern "C" BOOL piano_backlight_set_percent(UINT32 percent)
 
 extern "C" BOOL piano_backlight_set_code(UINT16 code)
 {
-    if (gStage != PIANO_DRV_STAGE_ACTIVE) {
+    if (gStage != DRV_STAGE_ACTIVE) {
         return FALSE;
     }
     return gController.setCode(code);
@@ -122,7 +122,7 @@ extern "C" BOOL piano_backlight_set_code(UINT16 code)
 
 extern "C" BOOL piano_backlight_set_power(BOOL on)
 {
-    if (gStage != PIANO_DRV_STAGE_ACTIVE) {
+    if (gStage != DRV_STAGE_ACTIVE) {
         return FALSE;
     }
     return gController.setPower(on);
@@ -138,7 +138,7 @@ extern "C" BOOL piano_backlight_is_lit(VOID)
     return gController.isLit();
 }
 
-extern "C" PianoPanelVariant piano_backlight_panel_variant(VOID)
+extern "C" PanelVariant piano_backlight_panel_variant(VOID)
 {
     return gController.panel();
 }

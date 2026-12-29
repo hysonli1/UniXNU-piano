@@ -6,8 +6,8 @@
  *   - Hide systemLoadMw when online without measured input power;
  *   - Never fabricate 0 W when battery/input state is unknown. */
 #pragma once
-#ifndef PIANO_POWER_TELEMETRY_CONTRACT_H
-#define PIANO_POWER_TELEMETRY_CONTRACT_H
+#ifndef CORE_CONTRACTS_POWER_TELEMETRY_CONTRACT_H
+#define CORE_CONTRACTS_POWER_TELEMETRY_CONTRACT_H
 
 #include "types.h"
 #include "TimeContract.h"
@@ -16,14 +16,14 @@
 extern "C" {
 #endif
 
-typedef enum PianoPowerSource {
-    PIANO_POWER_SRC_UNKNOWN = 0,
-    PIANO_POWER_SRC_INPUT   = 1,
-    PIANO_POWER_SRC_LOAD    = 2,
-    PIANO_POWER_SRC_NET     = 3,
-} PianoPowerSource;
+typedef enum PowerSource {
+    POWER_SRC_UNKNOWN = 0,
+    POWER_SRC_INPUT   = 1,
+    POWER_SRC_LOAD    = 2,
+    POWER_SRC_NET     = 3,
+} PowerSource;
 
-typedef struct PianoPowerSample {
+typedef struct PowerSample {
     BOOL   sourceKnown;
     BOOL   online;
     BOOL   pack0Valid;
@@ -37,20 +37,20 @@ typedef struct PianoPowerSample {
     UINT32 inputMa;
     UINT32 contractMv;
     UINT32 contractMa;
-} PianoPowerSample;
+} PowerSample;
 
-typedef struct PianoPowerDisplay {
+typedef struct PowerDisplay {
     BOOL             batteryKnown;
     INT32            batteryPowerMw;
     UINT32           systemPowerInMw;
     BOOL             showSystemLoad;
     UINT32           systemLoadMw;
     BOOL             showContract;
-    PianoPowerSource primarySource;
+    PowerSource primarySource;
     INT32            primaryMw;
-} PianoPowerDisplay;
+} PowerDisplay;
 
-static inline INT32 pianoPowDivRoundSigned(INT64 num, INT64 den)
+static inline INT32 powerDivRoundSigned(INT64 num, INT64 den)
 {
     if (den <= 0) {
         return 0;
@@ -58,7 +58,7 @@ static inline INT32 pianoPowDivRoundSigned(INT64 num, INT64 den)
     return (INT32)((num >= 0) ? ((num + den / 2) / den) : ((num - den / 2) / den));
 }
 
-static inline VOID pianoPowerCompute(const PianoPowerSample *s, PianoPowerDisplay *out)
+static inline VOID powerSampleCompute(const PowerSample *s, PowerDisplay *out)
 {
     INT64 uw = 0;
     INT32 load = 0;
@@ -71,7 +71,7 @@ static inline VOID pianoPowerCompute(const PianoPowerSample *s, PianoPowerDispla
     out->showSystemLoad = (BOOL)0;
     out->systemLoadMw = 0u;
     out->showContract = (BOOL)0;
-    out->primarySource = PIANO_POWER_SRC_UNKNOWN;
+    out->primarySource = POWER_SRC_UNKNOWN;
     out->primaryMw = 0;
     if (s == 0) {
         return;
@@ -86,7 +86,7 @@ static inline VOID pianoPowerCompute(const PianoPowerSample *s, PianoPowerDispla
         out->batteryKnown = (BOOL)1;
     }
     if (out->batteryKnown) {
-        out->batteryPowerMw = pianoPowDivRoundSigned(uw, 1000);
+        out->batteryPowerMw = powerDivRoundSigned(uw, 1000);
     }
 
     if (s->online && s->inputMeasured && s->inputMv > 0u && s->inputMa > 0u) {
@@ -105,18 +105,18 @@ static inline VOID pianoPowerCompute(const PianoPowerSample *s, PianoPowerDispla
     }
 
     if (s->online && out->systemPowerInMw > 0u) {
-        out->primarySource = PIANO_POWER_SRC_INPUT;
+        out->primarySource = POWER_SRC_INPUT;
         out->primaryMw = (INT32)out->systemPowerInMw;
     } else if (s->sourceKnown && !s->online && out->showSystemLoad) {
-        out->primarySource = PIANO_POWER_SRC_LOAD;
+        out->primarySource = POWER_SRC_LOAD;
         out->primaryMw = (INT32)out->systemLoadMw;
     } else if (out->batteryKnown) {
-        out->primarySource = PIANO_POWER_SRC_NET;
+        out->primarySource = POWER_SRC_NET;
         out->primaryMw = out->batteryPowerMw;
     }
 }
 
-static inline BOOL pianoPowerSnapshotConsistent(UINT64 genBefore, UINT64 genAfter,
+static inline BOOL powerSampleConsistent(UINT64 genBefore, UINT64 genAfter,
                                                 BOOL valid, UINT64 sampleContinuousUs,
                                                 UINT64 nowContinuousUs, UINT64 resumeUs,
                                                 UINT64 maxAgeUs)
@@ -127,7 +127,7 @@ static inline BOOL pianoPowerSnapshotConsistent(UINT64 genBefore, UINT64 genAfte
     if (sampleContinuousUs < resumeUs) {
         return (BOOL)0;
     }
-    return pianoTimeIsFresh(sampleContinuousUs, nowContinuousUs, maxAgeUs);
+    return timeContractIsFresh(sampleContinuousUs, nowContinuousUs, maxAgeUs);
 }
 
 /* ==========================================================================================
@@ -143,12 +143,12 @@ static inline BOOL pianoPowerSnapshotConsistent(UINT64 genBefore, UINT64 genAfte
  * is FALSE (temp.*, freq.gpu_khz), omits batt.pack0_* / batt.pack1_* when the pack is
  * invalid, and omits power.input_{mv,ma} when the input is not measured.
  * ========================================================================================== */
-#define PIANO_TELEMETRY_ID_MAX ((UINT32)16u)
+#define TELEMETRY_ID_MAX ((UINT32)16u)
 
-typedef struct PianoTelemetrySnapshot {
+typedef struct TelemetrySnapshot {
     UINT32           seq;                 /* even = stable, odd = write in progress */
-    CHAR8            board[PIANO_TELEMETRY_ID_MAX];
-    CHAR8            soc[PIANO_TELEMETRY_ID_MAX];
+    CHAR8            board[TELEMETRY_ID_MAX];
+    CHAR8            soc[TELEMETRY_ID_MAX];
     UINT32           cpuCount;
     BOOL             identityValid;
     BOOL             hasEaccTemp;
@@ -162,31 +162,31 @@ typedef struct PianoTelemetrySnapshot {
     BOOL             hasGpuFreq;
     UINT32           freqGpuKhz;
     UINT32           darkIdleMask;
-    PianoPowerSample power;
+    PowerSample power;
     UINT64           updatedContinuousUs;
-} PianoTelemetrySnapshot;
+} TelemetrySnapshot;
 
 /* Clear the slot (identity, thermal, GPU frequency, dark-idle mask and power sample). */
-VOID pianoTelemetryReset(VOID);
+VOID telemetryReset(VOID);
 /* Set board/soc identity strings (bounded to PIANO_TELEMETRY_ID_MAX - 1 chars) and CPU count.
  * identityValid is TRUE only when both strings are non-NULL and non-empty. */
-VOID pianoTelemetryInitIdentity(const CHAR8 *board, const CHAR8 *soc, UINT32 cpuCount);
+VOID telemetryInitIdentity(const CHAR8 *board, const CHAR8 *soc, UINT32 cpuCount);
 /* Publish all four thermal channels at once; has* FALSE clears the channel and its value. */
-VOID pianoTelemetryPublishThermal(INT32 eaccMc, BOOL hasEacc, INT32 paccMc, BOOL hasPacc,
+VOID telemetryPublishThermal(INT32 eaccMc, BOOL hasEacc, INT32 paccMc, BOOL hasPacc,
                                   INT32 gpuMc, BOOL hasGpu, INT32 battMc, BOOL hasBatt,
                                   UINT64 nowContinuousUs);
-VOID pianoTelemetryPublishGpuFreq(UINT32 freqGpuKhz, BOOL valid, UINT64 nowContinuousUs);
-VOID pianoTelemetryPublishDarkIdle(UINT32 darkIdleMask, UINT64 nowContinuousUs);
+VOID telemetryPublishGpuFreq(UINT32 freqGpuKhz, BOOL valid, UINT64 nowContinuousUs);
+VOID telemetryPublishDarkIdle(UINT32 darkIdleMask, UINT64 nowContinuousUs);
 /* Copy the power sample (NULL clears it to all-zero / unknown). */
-VOID pianoTelemetryPublishPower(const PianoPowerSample *sample, UINT64 nowContinuousUs);
+VOID telemetryPublishPower(const PowerSample *sample, UINT64 nowContinuousUs);
 /* Bounded-retry lock-free read.  Returns FALSE for out == NULL or if no stable snapshot
  * could be read; on FALSE *out (when non-NULL) is zeroed. */
-BOOL pianoTelemetryReadSnapshot(PianoTelemetrySnapshot *out);
+BOOL telemetryReadSnapshot(TelemetrySnapshot *out);
 /* Format the snapshot as `key=value\n` lines in the exact schema parsed by
  * userland/piano-top/piano-top.c.  Writes a NUL-terminated string and returns the number
  * of bytes written (excluding the NUL).  *outOverflow is set TRUE when cap is too small
  * (or outBuf == NULL / cap == 0); the output is always NUL-terminated when cap > 0. */
-UINT32 pianoTelemetryFormatObserveKv(CHAR8 *outBuf, UINT32 cap, BOOL *outOverflow);
+UINT32 telemetryFormatObserveKv(CHAR8 *outBuf, UINT32 cap, BOOL *outOverflow);
 
 #ifdef __cplusplus
 }

@@ -12,16 +12,16 @@ host test).
 
 | Fact | Constant | Value |
 | --- | --- | --- |
-| 7-bit I2C address (both ICs) | `PIANO_BOARD_I2C_ADDR_KTZ8866` | `0x11` |
-| Primary IC #0 bus | `PIANO_BOARD_BUS_HUB_I2C3_BASE` | `0x0098C000` (qupv3_hub_i2c3, hub SE3) |
-| Secondary IC #1 bus | `PIANO_BOARD_BUS_SE8_I2C_BASE` | `0x00880000` (qupv3_se8_i2c, QUP2 SE8) |
-| SE window size | `PIANO_BOARD_BUS_QUP_SE_SIZE` | `0x4000` (16 KiB, minimum accepted mapping) |
-| Hardware enable | `PIANO_BOARD_PIN_BL_HWEN_GPIO` | GPIO 2 — read-only fact, **never written** |
-| Panel strap | `PIANO_BOARD_PIN_LCD_ID_GPIO` | GPIO 100 — read-only via `readGpio100` |
+| 7-bit I2C address (both ICs) | `BOARD_I2C_ADDR_KTZ8866` | `0x11` |
+| Primary IC #0 bus | `BOARD_BUS_HUB_I2C3_BASE` | `0x0098C000` (qupv3_hub_i2c3, hub SE3) |
+| Secondary IC #1 bus | `BOARD_BUS_SE8_I2C_BASE` | `0x00880000` (qupv3_se8_i2c, QUP2 SE8) |
+| SE window size | `BOARD_BUS_QUP_SE_SIZE` | `0x4000` (16 KiB, minimum accepted mapping) |
+| Hardware enable | `BOARD_PIN_BL_HWEN_GPIO` | GPIO 2 — read-only fact, **never written** |
+| Panel strap | `BOARD_PIN_LCD_ID_GPIO` | GPIO 100 — read-only via `readGpio100` |
 
 `Ktz8866.h` reuses those constants directly (`kAddress`, `kPrimaryBusBase`,
 `kSecondaryBusBase`, `kHwenGpio`, `kPanelIdGpio`). The panel variant comes from
-`pianoPanelFromGpio100`: 1 = BOE NT36532E, 0 = CSOT, `< 0` = unknown.
+`panelVariantFromGpio100`: 1 = BOE NT36532E, 0 = CSOT, `< 0` = unknown.
 
 ## 3-register safety contract
 
@@ -58,11 +58,11 @@ Stage 0 performs **zero** I2C reads/writes, **zero** GPIO reads, **zero**
 `mapDeviceMemoryWithIndex` calls and **zero** GENI register accesses. The XNU wrapper's
 `start()` also refuses at stage 0 if called directly. Parameters:
 
-- `piano-backlight-min` → `PIANO_PARAM_BL_MIN_CODE` (1..2047, default 32): floor code.
-- `piano-backlight-boot` → `PIANO_PARAM_BL_BOOT_PCT` (0..100, default 0): when > 0, stage 3
+- `piano-backlight-min` → `FEATURE_PARAM_BL_MIN_CODE` (1..2047, default 32): floor code.
+- `piano-backlight-boot` → `FEATURE_PARAM_BL_BOOT_PCT` (0..100, default 0): when > 0, stage 3
   applies that initial percentage once takeover succeeds (code first, then BL_EN);
   when 0, the found code/lit state is preserved with zero writes.
-- `piano-backlight-flags` → `PIANO_PARAM_BL_FLAGS` (0/1, default 0): read `FLAG` (0x0F).
+- `piano-backlight-flags` → `FEATURE_PARAM_BL_FLAGS` (0/1, default 0): read `FLAG` (0x0F).
 
 ## Brightness / DISPLAY-003 full range
 
@@ -92,25 +92,25 @@ Injectable `BacklightBusOps` (no `weak_import`): `ctx`, `readReg(ctx, icIndex, r
 `BacklightDriver.h` also carries the XNU runtime contract names:
 `PIANO_PFN_BACKLIGHT_SET_PERCENT` / `_SET_CODE` / `_SET_POWER` and the IORegistry property
 keys `PIANO_PROP_BACKLIGHT_CODE` / `PIANO_PROP_BACKLIGHT_PANEL` (plus the shared
-`PIANO_PROP_DISPLAY_POWER` from `CrossDriverContract.h`).
+`CROSS_PROP_DISPLAY_POWER` from `CrossDriverContract.h`).
 
 ## Hardware adapter (`BacklightHwAdapter.{h,cpp}`, production `SRCS`)
 
 - Two `QcomGeniI2c` instances initialized with `qcom_geni_i2c_init` at
-  `PIANO_BOARD_I2C_ADDR_KTZ8866`; `BacklightBusOps::readReg/writeReg` call
+  `BOARD_I2C_ADDR_KTZ8866`; `BacklightBusOps::readReg/writeReg` call
   `qcom_geni_i2c_read_reg` / `qcom_geni_i2c_write_reg` (10 ms per-transaction budget,
   optional delay callback). `done` is a no-op (single-shot transactions release the bus).
   `writeReg` repeats the `{0x04, 0x05, 0x08}` whitelist as defense in depth: any other
   register is refused before a GENI transaction is issued.
 - `bind(HwAdapterConfig)`: each mapped SE window must be non-null and at least
-  `PIANO_BOARD_BUS_QUP_SE_SIZE` (0x4000), else binding fails and the adapter is reset.
+  `BOARD_BUS_QUP_SE_SIZE` (0x4000), else binding fails and the adapter is reset.
   All SE access goes through 32-bit volatile MMIO callbacks (`SeMmioRead` / `SeMmioWrite`)
   that reject unaligned, past-the-end, sub-word and wrapping offsets **before** touching
   memory and count them (`outOfRangeReads` / `outOfRangeWrites`).
 - Optional TLMM (`tlmmBase`/`tlmmSize`, GPIO-0 register block at `0x0F100000`): the adapter
   runs `qcomTlmmInit` (gpio count = min(size/0x1000, 216)), marks every
-  `kPianoReservedGpios` entry reserved with `qcomTlmmReserve`, and then reads **only**
-  `PIANO_BOARD_PIN_LCD_ID_GPIO` (100) through `qcomTlmmGetInput`. The TLMM write callback
+  `kBoardReservedGpios` entry reserved with `qcomTlmmReserve`, and then reads **only**
+  `BOARD_PIN_LCD_ID_GPIO` (100) through `qcomTlmmGetInput`. The TLMM write callback
   is an inert counter: the adapter never writes any TLMM register, so GPIO 2 (BL_HWEN) is
   unreachable. A missing/too-small TLMM window simply leaves `readGpio100` returning -1
   (panel unknown).
@@ -123,8 +123,8 @@ keys `PIANO_PROP_BACKLIGHT_CODE` / `PIANO_PROP_BACKLIGHT_PANEL` (plus the shared
 `class PianoBacklightService : public IOService` (`OSDeclareDefaultStructors` /
 `OSDefineMetaClassAndStructors(PianoBacklightService, IOService)`):
 
-- `probe(provider, score)`: if `pianoFeatureGetStage(PIANO_SW_BACKLIGHT) ==
-  PIANO_DRV_STAGE_INERT`, return `nullptr` immediately — **zero**
+- `probe(provider, score)`: if `featureGetStage(FEATURE_SW_BACKLIGHT) ==
+  DRV_STAGE_INERT`, return `nullptr` immediately — **zero**
   `mapDeviceMemoryWithIndex` calls. Otherwise score 1000 and return `this`.
 - `start(provider)`: stage 0 refuses without mapping. Otherwise maps provider device
   memory index 0 (`0x0098C000`, >= 0x4000) and index 1 (`0x00880000`, >= 0x4000); index 2
@@ -134,9 +134,9 @@ keys `PIANO_PROP_BACKLIGHT_CODE` / `PIANO_PROP_BACKLIGHT_PANEL` (plus the shared
   accepted as-is. It builds `HwAdapterConfig`, calls `HwAdapter::bind`, binds the ops, calls
   `piano_backlight_init()`, publishes properties and calls `registerService()`. If any
   mandatory step fails it calls `stop(provider)` and returns `false` (no registration).
-- Properties (`setProperty` with a 32-bit `OSNumber`): `PIANO_PROP_DISPLAY_POWER`
+- Properties (`setProperty` with a 32-bit `OSNumber`): `CROSS_PROP_DISPLAY_POWER`
   (1 when both ICs are lit, else 0), `PIANO_PROP_BACKLIGHT_CODE` (current 11-bit code),
-  `PIANO_PROP_BACKLIGHT_PANEL` (`PianoPanelVariant` value). They are refreshed after every
+  `PIANO_PROP_BACKLIGHT_PANEL` (`PanelVariant` value). They are refreshed after every
   successful runtime change.
 - `callPlatformFunction(const OSSymbol *, ...)` and the `const char *` overload:
   `PIANO_PFN_BACKLIGHT_SET_PERCENT`, `_SET_CODE`, `_SET_POWER` take `param1` = pointer to a

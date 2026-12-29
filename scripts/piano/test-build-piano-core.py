@@ -99,7 +99,7 @@ class BuildPianoCoreTests(unittest.TestCase):
     def test_weak_defaults_generates_and_compiles_slim_hooks(self) -> None:
         board_init = REPO / "package/core/Board/BoardInit.cpp"
         code = builder.generate_weak_defaults([board_init])
-        for hook in ("piano_apps_smmu_adopt", "piano_ufs_storage_start", "piano_late_init_run"):
+        for hook in ("board_apps_smmu_adopt", "board_ufs_storage_start", "board_late_init_run"):
             self.assertIn(hook, code)
         self.assertEqual(code.count('__attribute__((weak, visibility("hidden")))'), 3)
         with tempfile.TemporaryDirectory() as tmp:
@@ -130,7 +130,7 @@ class BuildPianoCoreTests(unittest.TestCase):
                     check=True,
                 )
                 self.assertTrue(obj.is_file())
-                self.assertIn(f"piano_late_init_count = {len(entries)}u;", code)
+                self.assertIn(f"board_late_init_count = {len(entries)}u;", code)
 
     def test_topo_sort_rejects_cycle_and_unknown_dep(self) -> None:
         with self.assertRaises(ValueError):

@@ -37,12 +37,12 @@
 namespace piano_touch {
 
 /* Board wiring reused from the authoritative Board truth tables. */
-constexpr UINT32 kTouchSpiSeBase     = (UINT32)PIANO_BOARD_BUS_SE2_SPI_BASE; /* 0x00A88000 */
+constexpr UINT32 kTouchSpiSeBase     = (UINT32)BOARD_BUS_SE2_SPI_BASE; /* 0x00A88000 */
 constexpr UINT32 kTouchSpiSpeedHz    = 19200000u;
 constexpr UINT32 kTouchSpiChipSelect = 0u;
 constexpr UINT32 kTouchSpiMode       = 0u;
-constexpr UINT32 kTouchIrqGpio       = (UINT32)PIANO_BOARD_PIN_TOUCH_IRQ_GPIO; /* 162 */
-constexpr UINT32 kTouchPanelIdGpio   = (UINT32)PIANO_BOARD_PIN_LCD_ID_GPIO;    /* 100 */
+constexpr UINT32 kTouchIrqGpio       = (UINT32)BOARD_PIN_TOUCH_IRQ_GPIO; /* 162 */
+constexpr UINT32 kTouchPanelIdGpio   = (UINT32)BOARD_PIN_LCD_ID_GPIO;    /* 100 */
 static_assert(kTouchSpiSeBase == 0x00A88000u, "touch SPI engine must be qupv3_se2_spi");
 static_assert(kTouchIrqGpio == 162u, "touch IRQ must be GPIO162");
 static_assert(kTouchPanelIdGpio == 100u, "panel ID strap must be GPIO100");

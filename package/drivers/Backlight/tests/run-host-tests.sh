@@ -30,14 +30,14 @@ echo "== Backlight C11 probe (BacklightDriver.h)"
 "$CC" -std=c11 -Wall -Wextra -Werror "${INC[@]}" -x c -fsyntax-only - <<'PROBE'
 #include "types.h"
 #include "BacklightDriver.h"
-_Static_assert(PIANO_DRV_STAGE_INERT == 0 && PIANO_DRV_STAGE_ACTIVE == 3, "stage ladder 0..3");
-_Static_assert(PIANO_PANEL_UNKNOWN == 0 && PIANO_PANEL_BOE_NT36532E == 1 &&
-               PIANO_PANEL_CSOT == 2, "panel variants");
+_Static_assert(DRV_STAGE_INERT == 0 && DRV_STAGE_ACTIVE == 3, "stage ladder 0..3");
+_Static_assert(PANEL_VARIANT_UNKNOWN == 0 && PANEL_VARIANT_BOE_NT36532E == 1 &&
+               PANEL_VARIANT_CSOT == 2, "panel variants");
 int piano_backlight_c11_probe(void)
 {
     BacklightBusOps ops = { 0, 0, 0, 0, 0 };
-    return (int)(sizeof(ops) + (size_t)PIANO_SW_BACKLIGHT + (size_t)PIANO_PARAM_BL_MIN_CODE +
-                 (size_t)PIANO_PARAM_BL_BOOT_PCT + (size_t)PIANO_PARAM_BL_FLAGS);
+    return (int)(sizeof(ops) + (size_t)FEATURE_SW_BACKLIGHT + (size_t)FEATURE_PARAM_BL_MIN_CODE +
+                 (size_t)FEATURE_PARAM_BL_BOOT_PCT + (size_t)FEATURE_PARAM_BL_FLAGS);
 }
 PROBE
 
@@ -48,11 +48,11 @@ echo "== Backlight C++20 probe (BacklightDriver.h + Ktz8866.h + BacklightHwAdapt
 #include "Ktz8866.h"
 #include "BacklightHwAdapter.h"
 using namespace pianobacklight;
-static_assert(kAddress == PIANO_BOARD_I2C_ADDR_KTZ8866, "KTZ8866 address 0x11");
-static_assert(kPrimaryBusBase == PIANO_BOARD_BUS_HUB_I2C3_BASE, "primary on hub i2c3");
-static_assert(kSecondaryBusBase == PIANO_BOARD_BUS_SE8_I2C_BASE, "secondary on se8 i2c");
-static_assert(kHwenGpio == PIANO_BOARD_PIN_BL_HWEN_GPIO, "HWEN GPIO 2 is a read-only fact");
-static_assert(kPanelIdGpio == PIANO_BOARD_PIN_LCD_ID_GPIO, "LCD_ID GPIO 100");
+static_assert(kAddress == BOARD_I2C_ADDR_KTZ8866, "KTZ8866 address 0x11");
+static_assert(kPrimaryBusBase == BOARD_BUS_HUB_I2C3_BASE, "primary on hub i2c3");
+static_assert(kSecondaryBusBase == BOARD_BUS_SE8_I2C_BASE, "secondary on se8 i2c");
+static_assert(kHwenGpio == BOARD_PIN_BL_HWEN_GPIO, "HWEN GPIO 2 is a read-only fact");
+static_assert(kPanelIdGpio == BOARD_PIN_LCD_ID_GPIO, "LCD_ID GPIO 100");
 static_assert(kSurveyCount == 18u, "18 safe survey registers");
 static_assert(kFullScale == 2047u, "11-bit full scale");
 static_assert(sizeof(Controller) < 2048u, "controller state fits a small static object");

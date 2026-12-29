@@ -39,14 +39,14 @@ OSDefineMetaClassAndStructors(PianoBacklightService, IOService)
 
 namespace {
 
-constexpr UINT32 kMinSeWindowSize = PIANO_BOARD_BUS_QUP_SE_SIZE;
+constexpr UINT32 kMinSeWindowSize = BOARD_BUS_QUP_SE_SIZE;
 constexpr UINT32 kMapCount        = 3u;
 /* Board TLMM window starts at the controller (0x0F000000); QcomTlmm pad offsets start at
  * the GPIO control block (0x0F100000). A full-window mapping is shifted by this amount. */
 constexpr UINT32 kTlmmGpioOffset  =
-    (UINT32)(PIANO_BOARD_TLMM_GPIO_BASE - PIANO_BOARD_TLMM_BASE);
+    (UINT32)(BOARD_TLMM_GPIO_BASE - BOARD_TLMM_BASE);
 constexpr UINT32 kTlmmGpioSpan    =
-    (PIANO_BOARD_PIN_LCD_ID_GPIO + 1u) * PIANO_BOARD_TLMM_GPIO_STRIDE;
+    (BOARD_PIN_LCD_ID_GPIO + 1u) * BOARD_TLMM_GPIO_STRIDE;
 
 BOOL BacklightStrEq(const char *a, const char *b)
 {
@@ -103,7 +103,7 @@ IOService *PianoBacklightService::probe(IOService *provider, SInt32 *score)
     if (provider == nullptr) {
         return nullptr;
     }
-    if (pianoFeatureGetStage(PIANO_SW_BACKLIGHT) == PIANO_DRV_STAGE_INERT) {
+    if (featureGetStage(FEATURE_SW_BACKLIGHT) == DRV_STAGE_INERT) {
         return nullptr; /* stage 0: decline before any mapDeviceMemoryWithIndex call */
     }
     if (score != nullptr) {
@@ -154,7 +154,7 @@ bool PianoBacklightService::start(IOService *provider)
     if (provider == nullptr) {
         return false;
     }
-    if (pianoFeatureGetStage(PIANO_SW_BACKLIGHT) == PIANO_DRV_STAGE_INERT) {
+    if (featureGetStage(FEATURE_SW_BACKLIGHT) == DRV_STAGE_INERT) {
         return false; /* never map at stage 0, even if start() is called directly */
     }
     if (started_) {
@@ -244,7 +244,7 @@ bool PianoBacklightService::publishNumber(const char *key, UINT32 value)
 
 void PianoBacklightService::publishState()
 {
-    (void)publishNumber(PIANO_PROP_DISPLAY_POWER,
+    (void)publishNumber(CROSS_PROP_DISPLAY_POWER,
                         (piano_backlight_is_lit() != FALSE) ? 1u : 0u);
     (void)publishNumber(PIANO_PROP_BACKLIGHT_CODE, (UINT32)piano_backlight_get_code());
     (void)publishNumber(PIANO_PROP_BACKLIGHT_PANEL,
@@ -278,7 +278,7 @@ IOReturn PianoBacklightService::callPlatformFunction(const char *functionName,
         return IOService::callPlatformFunction(functionName, waitForFunction, param1, param2,
                                                param3, param4);
     }
-    if (started_ == false || piano_backlight_stage() != PIANO_DRV_STAGE_ACTIVE) {
+    if (started_ == false || piano_backlight_stage() != DRV_STAGE_ACTIVE) {
         return kIOReturnNotReady;
     }
     if (param1 == nullptr) {

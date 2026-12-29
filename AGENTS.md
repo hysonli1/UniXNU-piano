@@ -63,8 +63,12 @@ Every active module directory (`package/{core,soc,drivers,services}/<Mod>/`) mus
   `OFFSET`, `BIT/BIT64/MASK/MASK64/ARRAY_SIZE`, alignment and unit helpers.
 - Do not introduce another base-types header; include `types.h` (or
   `core/Common/types.h`).
-- L0/L0.5 modules expose `piano*` names (`pianoTime*`,
-  `piano_init_*`, `piano_cmd_*`, `piano_fat_*`, `boot_log_*`, `piano_os_*`).
+- `package/core/` is codename-free (Scheme B): no `Piano`/`piano_`/`PIANO_` on filenames,
+  types, functions, or macros (keep `piano` only in runtime/wire strings such as `"piano"`,
+  `"piano-log-"`, `"piano-boot-args"`, `"firmware/piano"`). Types have no prefix; C functions
+  and macros use module-role prefixes (`archTimer*`, `init_table_*`, `cmd_reg_*`, `fatfs_*`,
+  `sha256_*`, `fwLoader*`, `boot_log_*`, `prev_log_*`, `os_profile_*`, `pacCompat*`,
+  `board_*`/`BOARD_*`, `bootArgs*`, `feature*`, `telemetry*`, `dmaContract*`).
   Use subdirectory-prefixed `#include`s (`"bootlog/BootLog.h"`, `"bootlog/PrevLog.h"`,
   `"time/ArchTimer.h"`, `"fs/FatFs.h"`, `"fs/Sha256.h"`, `"fs/FirmwareLoader.h"`,
   `"init/InitTable.h"`, `"debug/CmdRegistry.h"`, `"debug/DebugUtil.h"`).

@@ -32,13 +32,13 @@ bool DebugConsole::HandleCommand(const CHAR8 *line, DebugUtil::OutFn out, VOID *
     if (Prefix(p, "log.")) {
         return DebugUtil::HandleCommand(p, out, ctx);
     }
-    if (piano_cmd_dispatch(p, reinterpret_cast<PianoCmdEmitFn>(out), ctx) != FALSE) {
+    if (cmd_reg_dispatch(p, reinterpret_cast<CmdEmitFn>(out), ctx) != FALSE) {
         return true;
     }
     return false;
 }
 
-extern "C" BOOL piano_console_handle_command(const CHAR8 *line, DebugUtil::OutFn out, VOID *ctx)
+extern "C" BOOL debug_console_handle_command(const CHAR8 *line, DebugUtil::OutFn out, VOID *ctx)
 {
     return (DebugConsole::HandleCommand(line, out, ctx) == true) ? TRUE : FALSE;
 }

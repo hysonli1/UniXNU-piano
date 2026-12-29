@@ -26,8 +26,8 @@
  *   - Fixed .bss capacity (PIANO_CMD_MAX_FAMILIES = 32) guarded by a 1-byte TAS atomic spinlock.
  *   - The lock is always released before invoking any handler or emit callback.
  */
-#ifndef PIANO_CMD_REGISTRY_H
-#define PIANO_CMD_REGISTRY_H
+#ifndef CORE_COMMON_CMD_REGISTRY_H
+#define CORE_COMMON_CMD_REGISTRY_H
 
 #include "types.h"
 
@@ -42,14 +42,14 @@
 extern "C" {
 #endif
 
-#define PIANO_CMD_MAX_FAMILIES 32u
-#define PIANO_CMD_FAMILY_MAX   32u
-#define PIANO_CMD_PREFIX_MAX   64u
-#define PIANO_CMD_HELP_MAX     256u
-#define PIANO_CMD_FEATURES_MAX 256u
+#define CMD_REG_MAX_FAMILIES 32u
+#define CMD_REG_FAMILY_MAX   32u
+#define CMD_REG_PREFIX_MAX   64u
+#define CMD_REG_HELP_MAX     256u
+#define CMD_REG_FEATURES_MAX 256u
 
-typedef VOID (*PianoCmdEmitFn)(VOID *ctx, const CHAR8 *str);
-typedef BOOL (*PianoCmdHandlerFn)(const CHAR8 *cmd, PianoCmdEmitFn emit, VOID *ctx);
+typedef VOID (*CmdEmitFn)(VOID *ctx, const CHAR8 *str);
+typedef BOOL (*CmdHandlerFn)(const CHAR8 *cmd, CmdEmitFn emit, VOID *ctx);
 
 /* Register a command family.
  * - `family` and `handler` must be non-NULL (and `family` non-empty).
@@ -57,31 +57,31 @@ typedef BOOL (*PianoCmdHandlerFn)(const CHAR8 *cmd, PianoCmdEmitFn emit, VOID *c
  * - `help_line` and `features` are optional (NULL/"" omitted when emitting help/features).
  * - Idempotent if `family` is already registered with the exact same handler and prefix.
  * - Returns FALSE on invalid args, duplicate family with different handler/prefix, or full table. */
-BOOL piano_cmd_register(const CHAR8 *family, const CHAR8 *prefix, const CHAR8 *help_line,
-                       const CHAR8 *features, PianoCmdHandlerFn handler);
+BOOL cmd_reg_register(const CHAR8 *family, const CHAR8 *prefix, const CHAR8 *help_line,
+                       const CHAR8 *features, CmdHandlerFn handler);
 
 /* Unregister a previously registered command family by exact name.
  * Returns TRUE if removed, FALSE if `family` is NULL/empty or not found. */
-BOOL piano_cmd_unregister(const CHAR8 *family);
+BOOL cmd_reg_unregister(const CHAR8 *family);
 
 /* Dispatch `cmd` to registered families (longest matching prefix first, then fallback matchers).
  * Skips leading spaces/tabs when matching prefixes, passes original `cmd` to each handler.
  * Returns TRUE on the first handler returning TRUE, FALSE if unclaimed. */
-BOOL piano_cmd_dispatch(const CHAR8 *cmd, PianoCmdEmitFn emit, VOID *ctx);
+BOOL cmd_reg_dispatch(const CHAR8 *cmd, CmdEmitFn emit, VOID *ctx);
 
 /* Number of currently registered command families. */
-UINT32 piano_cmd_count(VOID);
+UINT32 cmd_reg_count(VOID);
 
 /* Emit each registered family's non-empty `help_line` in registration order (newline-terminated).
  * Lock is released before invoking `emit`. */
-VOID piano_cmd_emit_help(PianoCmdEmitFn emit, VOID *ctx);
+VOID cmd_reg_emit_help(CmdEmitFn emit, VOID *ctx);
 
 /* Emit space-separated registered `features` tokens in registration order (no leading/trailing
  * whitespace). Lock is released before invoking `emit`. */
-VOID piano_cmd_emit_features(PianoCmdEmitFn emit, VOID *ctx);
+VOID cmd_reg_emit_features(CmdEmitFn emit, VOID *ctx);
 
 /* Clear all registry state in .bss. Intended for host unit tests only. */
-VOID piano_cmd_reset_for_test(VOID);
+VOID cmd_reg_reset_for_test(VOID);
 
 #ifdef __cplusplus
 } /* extern "C" */

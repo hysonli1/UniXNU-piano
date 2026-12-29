@@ -15,8 +15,8 @@ SRCS := \
 	time/ArchTimer.cpp init/InitTable.cpp \
 	fs/FatFs.c fs/Sha256.c bootlog/BootLog.cpp bootlog/PrevLog.cpp
 
-EXPORTS := piano_fat_mount piano_sha256_buffer piano_init_register piano_cmd_register \
-           piano_console_handle_command pianoTimeNowTicks \
+EXPORTS := fatfs_mount sha256_buffer init_table_register cmd_reg_register \
+           debug_console_handle_command archTimerNowTicks \
            boot_log_init boot_log_checkpoint \
-           piano_prev_log_pack piano_prev_log_validate
+           prev_log_pack prev_log_validate
 include $(BUILD_MODULE)

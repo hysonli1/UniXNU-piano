@@ -146,7 +146,7 @@ extern "C" UINT32 boot_log_checkpoint(BootLog *log, UINT32 tag, UINT32 value)
     slot->ringPos     = log->head;
     slot->totalAppend = log->total;
     slot->dropped     = log->dropped;
-    slot->tick        = pianoTimeNowTicks();
+    slot->tick        = archTimerNowTicks();
     return seq;
 }
 

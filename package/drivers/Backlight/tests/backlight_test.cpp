@@ -183,7 +183,7 @@ static BacklightBusOps gOps = { &gMock, mockRead, mockWrite, mockDone, mockGpio 
 static BOOL boot(const char *args, BOOL expectInit)
 {
     BOOL rc;
-    CHECK(pianoBootArgsStoreInit(args, "") == TRUE);
+    CHECK(bootArgsStoreInit(args, "") == TRUE);
     piano_backlight_reset();
     piano_backlight_bind_ops(&gOps);
     rc = piano_backlight_init();
@@ -208,15 +208,15 @@ static void testHelpers(void)
 
     /* Board wiring comes straight from Board/BusMap.h + PinMap.h. */
     CHECK(kAddress == 0x11u);
-    CHECK(kAddress == PIANO_BOARD_I2C_ADDR_KTZ8866);
+    CHECK(kAddress == BOARD_I2C_ADDR_KTZ8866);
     CHECK(kPrimaryBusBase == 0x0098C000ULL);
-    CHECK(kPrimaryBusBase == PIANO_BOARD_BUS_HUB_I2C3_BASE);
+    CHECK(kPrimaryBusBase == BOARD_BUS_HUB_I2C3_BASE);
     CHECK(kSecondaryBusBase == 0x00880000ULL);
-    CHECK(kSecondaryBusBase == PIANO_BOARD_BUS_SE8_I2C_BASE);
+    CHECK(kSecondaryBusBase == BOARD_BUS_SE8_I2C_BASE);
     CHECK(kHwenGpio == 2u);
-    CHECK(kHwenGpio == PIANO_BOARD_PIN_BL_HWEN_GPIO);
+    CHECK(kHwenGpio == BOARD_PIN_BL_HWEN_GPIO);
     CHECK(kPanelIdGpio == 100u);
-    CHECK(kPanelIdGpio == PIANO_BOARD_PIN_LCD_ID_GPIO);
+    CHECK(kPanelIdGpio == BOARD_PIN_LCD_ID_GPIO);
     CHECK(kSurveyCount == 18u);
     CHECK(kFullScale == 2047u);
     CHECK(kDefaultFloor == 32u);
@@ -270,7 +270,7 @@ static void testHelpers(void)
 static void testInert(void)
 {
     mockInit(0x08u, 0x7Fu, 0x5Fu, 400u);
-    CHECK(pianoBootArgsStoreInit("piano-backlight=0", "") == TRUE);
+    CHECK(bootArgsStoreInit("piano-backlight=0", "") == TRUE);
     piano_backlight_reset();
     piano_backlight_bind_ops(&gOps);
     CHECK(piano_backlight_init() == TRUE);
@@ -278,7 +278,7 @@ static void testInert(void)
     CHECK(gMock.writes == 0u);
     CHECK(gMock.gpioReads == 0u);
     CHECK(gMock.doneCalls == 0u);
-    CHECK(piano_backlight_stage() == PIANO_DRV_STAGE_INERT);
+    CHECK(piano_backlight_stage() == DRV_STAGE_INERT);
     CHECK(piano_backlight_set_percent(50u) == FALSE);
     CHECK(piano_backlight_set_code(2047u) == FALSE);
     CHECK(piano_backlight_set_power(TRUE) == FALSE);
@@ -286,21 +286,21 @@ static void testInert(void)
     CHECK(gMock.reads == 0u && gMock.writes == 0u && gMock.gpioReads == 0u);
     CHECK(piano_backlight_get_code() == 0u);
     CHECK(piano_backlight_is_lit() == FALSE);
-    CHECK(piano_backlight_panel_variant() == PIANO_PANEL_UNKNOWN);
+    CHECK(piano_backlight_panel_variant() == PANEL_VARIANT_UNKNOWN);
 
     /* No bootargs at all: the default stage is INERT as well. */
     mockInit(0x08u, 0x7Fu, 0x5Fu, 400u);
-    pianoBootArgsStoreReset();
+    bootArgsStoreReset();
     piano_backlight_reset();
     piano_backlight_bind_ops(&gOps);
     CHECK(piano_backlight_init() == TRUE);
     CHECK(gMock.reads == 0u && gMock.writes == 0u && gMock.gpioReads == 0u);
-    CHECK(piano_backlight_stage() == PIANO_DRV_STAGE_INERT);
+    CHECK(piano_backlight_stage() == DRV_STAGE_INERT);
 
     /* reset() itself touches no bus and clears the cached state. */
     CHECK(piano_backlight_get_code() == 0u);
     piano_backlight_reset();
-    CHECK(piano_backlight_stage() == PIANO_DRV_STAGE_INERT);
+    CHECK(piano_backlight_stage() == DRV_STAGE_INERT);
     CHECK(gMock.reads == 0u && gMock.writes == 0u && gMock.gpioReads == 0u);
 }
 
@@ -309,7 +309,7 @@ static void testSurvey(void)
     /* flags=0: FLAG (0x0F) is NOT read, so the latched faults stay set. */
     mockInit(0x08u, 0x7Fu, 0x5Fu, 400u);
     boot("piano-backlight=1", TRUE);
-    CHECK(piano_backlight_stage() == PIANO_DRV_STAGE_SURVEY);
+    CHECK(piano_backlight_stage() == DRV_STAGE_SURVEY);
     CHECK(gMock.reads == 36u); /* 18 safe registers per IC */
     CHECK(gMock.writes == 0u);
     CHECK(gMock.gpioReads == 1u);
@@ -327,7 +327,7 @@ static void testSurvey(void)
     }
     CHECK(piano_backlight_get_code() == 400u);
     CHECK(piano_backlight_is_lit() == TRUE);
-    CHECK(piano_backlight_panel_variant() == PIANO_PANEL_BOE_NT36532E);
+    CHECK(piano_backlight_panel_variant() == PANEL_VARIANT_BOE_NT36532E);
     CHECK(piano_backlight_set_percent(50u) == FALSE);
     CHECK(piano_backlight_set_code(100u) == FALSE);
     CHECK(piano_backlight_set_power(FALSE) == FALSE);
@@ -353,9 +353,9 @@ static void testSurvey(void)
     /* Panel variant from the read-only GPIO100 strap: 1 BOE, 0 CSOT, <0 unknown. */
     {
         const INT32 levels[4] = { 1, 0, -1, -7 };
-        const PianoPanelVariant expected[4] = {
-            PIANO_PANEL_BOE_NT36532E, PIANO_PANEL_CSOT,
-            PIANO_PANEL_UNKNOWN, PIANO_PANEL_UNKNOWN,
+        const PanelVariant expected[4] = {
+            PANEL_VARIANT_BOE_NT36532E, PANEL_VARIANT_CSOT,
+            PANEL_VARIANT_UNKNOWN, PANEL_VARIANT_UNKNOWN,
         };
         for (UINT32 i = 0u; i < 4u; ++i) {
             mockInit(0x08u, 0x7Fu, 0x5Fu, 400u);
@@ -371,12 +371,12 @@ static void testSurvey(void)
     {
         BacklightBusOps noGpio = gOps;
         noGpio.readGpio100 = 0;
-        CHECK(pianoBootArgsStoreInit("piano-backlight=1", "") == TRUE);
+        CHECK(bootArgsStoreInit("piano-backlight=1", "") == TRUE);
         piano_backlight_reset();
         piano_backlight_bind_ops(&noGpio);
         CHECK(piano_backlight_init() == TRUE);
         CHECK(gMock.gpioReads == 0u);
-        CHECK(piano_backlight_panel_variant() == PIANO_PANEL_UNKNOWN);
+        CHECK(piano_backlight_panel_variant() == PANEL_VARIANT_UNKNOWN);
         CHECK(gMock.writes == 0u);
     }
 }
@@ -385,7 +385,7 @@ static void testInitStage(void)
 {
     mockInit(0x08u, 0x7Fu, 0x5Fu, 400u);
     boot("piano-backlight=2", TRUE);
-    CHECK(piano_backlight_stage() == PIANO_DRV_STAGE_INIT);
+    CHECK(piano_backlight_stage() == DRV_STAGE_INIT);
     CHECK(gMock.reads == 36u);
     CHECK(gMock.writes == 0u);
     CHECK(gMock.gpioReads == 1u);
@@ -417,7 +417,7 @@ static void testSingleIcFailure(void)
     mockInit(0x08u, 0x7Fu, 0x5Fu, 400u);
     gMock.chip[1].present = FALSE;
     CHECK(boot("piano-backlight=3", FALSE) == FALSE);
-    CHECK(piano_backlight_stage() == PIANO_DRV_STAGE_ACTIVE);
+    CHECK(piano_backlight_stage() == DRV_STAGE_ACTIVE);
     CHECK(gMock.writes == 0u);
     CHECK(piano_backlight_set_percent(50u) == FALSE);
     CHECK(piano_backlight_set_code(2047u) == FALSE);
@@ -460,7 +460,7 @@ static void testSingleIcFailure(void)
 
     /* No ops bound: stage 3 init fails cleanly with zero bus access. */
     mockInit(0x08u, 0x7Fu, 0x5Fu, 400u);
-    CHECK(pianoBootArgsStoreInit("piano-backlight=3", "") == TRUE);
+    CHECK(bootArgsStoreInit("piano-backlight=3", "") == TRUE);
     piano_backlight_reset();
     piano_backlight_bind_ops(0);
     CHECK(piano_backlight_init() == FALSE);
@@ -775,7 +775,7 @@ static void testFaultIsolation(void)
     CHECK(piano_backlight_get_code() == 2047u); /* last good code, not corrupted */
 
     /* A fresh init re-surveys and clears the latch (boot=0, zero writes). */
-    CHECK(pianoBootArgsStoreInit("piano-backlight=3", "") == TRUE);
+    CHECK(bootArgsStoreInit("piano-backlight=3", "") == TRUE);
     CHECK(piano_backlight_init() == TRUE);
     CHECK(gMock.writes == base + 8u);
     CHECK(piano_backlight_set_percent(50u) == TRUE);
@@ -805,7 +805,7 @@ static void testControllerDirect(void)
     CHECK(c.faulted() == FALSE);
     CHECK(c.code() == 400u);
     CHECK(c.isLit() == TRUE);
-    CHECK(c.panel() == PIANO_PANEL_BOE_NT36532E);
+    CHECK(c.panel() == PANEL_VARIANT_BOE_NT36532E);
     CHECK(c.exponential() == FALSE);
     CHECK(c.floor() == 32u);
     {
@@ -891,9 +891,9 @@ static void testControllerDirect(void)
 /* Hardware adapter: bounds-checked volatile MMIO, read-only TLMM, GENI I2C responder.      */
 /* ---------------------------------------------------------------------------------------- */
 
-static UINT32 gHwSeMem0[PIANO_BOARD_BUS_QUP_SE_SIZE / 4u];
-static UINT32 gHwSeMem1[PIANO_BOARD_BUS_QUP_SE_SIZE / 4u];
-static UINT32 gHwTlmmWords[(PIANO_BOARD_TLMM_GPIO_COUNT * PIANO_BOARD_TLMM_GPIO_STRIDE) / 4u];
+static UINT32 gHwSeMem0[BOARD_BUS_QUP_SE_SIZE / 4u];
+static UINT32 gHwSeMem1[BOARD_BUS_QUP_SE_SIZE / 4u];
+static UINT32 gHwTlmmWords[(BOARD_TLMM_GPIO_COUNT * BOARD_TLMM_GPIO_STRIDE) / 4u];
 static FakeKtzChip gHwChip0;
 static FakeKtzChip gHwChip1;
 static FakeGeniSe gHwSe0;
@@ -957,8 +957,8 @@ static void testHwAdapterMmio(void)
     CHECK(adapter.busOps()->readGpio100(adapter.busOps()->ctx) == -1);
     CHECK(adapter.tlmmReadCount() == 0u && adapter.tlmmWriteCount() == 0u);
     CHECK(adapter.i2c(0) != 0 && adapter.i2c(1) != 0 && adapter.i2c(2) == 0);
-    CHECK(adapter.i2c(0)->address == PIANO_BOARD_I2C_ADDR_KTZ8866);
-    CHECK(adapter.i2c(1)->address == PIANO_BOARD_I2C_ADDR_KTZ8866);
+    CHECK(adapter.i2c(0)->address == BOARD_I2C_ADDR_KTZ8866);
+    CHECK(adapter.i2c(1)->address == BOARD_I2C_ADDR_KTZ8866);
     /* qcom_geni_i2c_init ran on both SEs and programmed the wanted IRQ set. */
     CHECK(gHwSeMem0[SE_GENI_M_IRQ_EN >> 2] == QCOM_GENI_I2C_M_IRQ_WANTED);
     CHECK(gHwSeMem1[SE_GENI_M_IRQ_EN >> 2] == QCOM_GENI_I2C_M_IRQ_WANTED);
@@ -994,7 +994,7 @@ static void testHwAdapterMmio(void)
     /* A missing or sub-0x4000 SE window is rejected; the adapter is left fully reset. */
     {
         HwAdapterConfig bad = config;
-        bad.primarySize = PIANO_BOARD_BUS_QUP_SE_SIZE - 4u;
+        bad.primarySize = BOARD_BUS_QUP_SE_SIZE - 4u;
         CHECK(adapter.bind(bad) == FALSE);
         CHECK(adapter.bound() == FALSE);
         bad = config;
@@ -1019,8 +1019,8 @@ static void testHwAdapterTlmm(void)
     HwAdapterConfig config = {};
     const BacklightBusOps *ops;
     UINT32 reservedCount = 0u;
-    const UINT32 gpio100Io = (PIANO_BOARD_PIN_LCD_ID_GPIO * PIANO_BOARD_TLMM_GPIO_STRIDE + 4u) >> 2;
-    const UINT32 gpio2Cfg = (PIANO_BOARD_PIN_BL_HWEN_GPIO * PIANO_BOARD_TLMM_GPIO_STRIDE) >> 2;
+    const UINT32 gpio100Io = (BOARD_PIN_LCD_ID_GPIO * BOARD_TLMM_GPIO_STRIDE + 4u) >> 2;
+    const UINT32 gpio2Cfg = (BOARD_PIN_BL_HWEN_GPIO * BOARD_TLMM_GPIO_STRIDE) >> 2;
     const UINT32 gpio2Io = gpio2Cfg + 1u;
 
     hwInitSeMemories();
@@ -1039,15 +1039,15 @@ static void testHwAdapterTlmm(void)
     CHECK(adapter.tlmmReady() == TRUE);
     ops = adapter.busOps();
 
-    for (UINT32 i = 0u; i < PIANO_BOARD_RESERVED_GPIO_COUNT; ++i) {
-        CHECK(qcomTlmmIsReserved(adapter.tlmm(), kPianoReservedGpios[i]) == TRUE);
-        if (qcomTlmmIsReserved(adapter.tlmm(), kPianoReservedGpios[i]) != FALSE) {
+    for (UINT32 i = 0u; i < BOARD_RESERVED_GPIO_COUNT; ++i) {
+        CHECK(qcomTlmmIsReserved(adapter.tlmm(), kBoardReservedGpios[i]) == TRUE);
+        if (qcomTlmmIsReserved(adapter.tlmm(), kBoardReservedGpios[i]) != FALSE) {
             ++reservedCount;
         }
     }
-    CHECK(reservedCount == PIANO_BOARD_RESERVED_GPIO_COUNT);
-    CHECK(qcomTlmmIsReserved(adapter.tlmm(), PIANO_BOARD_PIN_BL_HWEN_GPIO) == FALSE);
-    CHECK(qcomTlmmIsReserved(adapter.tlmm(), PIANO_BOARD_PIN_LCD_ID_GPIO) == FALSE);
+    CHECK(reservedCount == BOARD_RESERVED_GPIO_COUNT);
+    CHECK(qcomTlmmIsReserved(adapter.tlmm(), BOARD_PIN_BL_HWEN_GPIO) == FALSE);
+    CHECK(qcomTlmmIsReserved(adapter.tlmm(), BOARD_PIN_LCD_ID_GPIO) == FALSE);
 
     CHECK(adapter.tlmmReadCount() == 0u);
     CHECK(adapter.tlmmWriteCount() == 0u);
@@ -1092,8 +1092,8 @@ static void testHwAdapterGeniPath(void)
 
     fakeKtzInit(&gHwChip0, 0x08u, 0x7Fu, 400u);
     fakeKtzInit(&gHwChip1, 0x08u, 0x5Fu, 400u);
-    fakeGeniInit(&gHwSe0, &gHwChip0, PIANO_BOARD_I2C_ADDR_KTZ8866);
-    fakeGeniInit(&gHwSe1, &gHwChip1, PIANO_BOARD_I2C_ADDR_KTZ8866);
+    fakeGeniInit(&gHwSe0, &gHwChip0, BOARD_I2C_ADDR_KTZ8866);
+    fakeGeniInit(&gHwSe1, &gHwChip1, BOARD_I2C_ADDR_KTZ8866);
 
     io.primary.ctx = &gHwSe0;
     io.primary.rd = &fakeGeniRead;
@@ -1111,7 +1111,7 @@ static void testHwAdapterGeniPath(void)
     CHECK(gHwSe0.commands == 0u && gHwSe1.commands == 0u); /* init only programs SE regs */
     CHECK(gHwSe0.regs[SE_GENI_M_IRQ_EN >> 2] == QCOM_GENI_I2C_M_IRQ_WANTED);
     CHECK(gHwSe1.regs[SE_GENI_M_IRQ_EN >> 2] == QCOM_GENI_I2C_M_IRQ_WANTED);
-    CHECK(adapter.i2c(0) != 0 && adapter.i2c(0)->address == PIANO_BOARD_I2C_ADDR_KTZ8866);
+    CHECK(adapter.i2c(0) != 0 && adapter.i2c(0)->address == BOARD_I2C_ADDR_KTZ8866);
 
     ops = adapter.busOps();
     CHECK(ops->readReg(ops->ctx, 0u, 0x01u, &value) == TRUE);
@@ -1158,14 +1158,14 @@ static void testHwAdapterGeniPath(void)
     /* Full driver integration through the adapter: stage 1 survey is IC-read-only. */
     fakeKtzInit(&gHwChip0, 0x08u, 0x7Fu, 400u);
     fakeKtzInit(&gHwChip1, 0x08u, 0x5Fu, 400u);
-    fakeGeniInit(&gHwSe0, &gHwChip0, PIANO_BOARD_I2C_ADDR_KTZ8866);
-    fakeGeniInit(&gHwSe1, &gHwChip1, PIANO_BOARD_I2C_ADDR_KTZ8866);
+    fakeGeniInit(&gHwSe0, &gHwChip0, BOARD_I2C_ADDR_KTZ8866);
+    fakeGeniInit(&gHwSe1, &gHwChip1, BOARD_I2C_ADDR_KTZ8866);
     CHECK(adapter.bindIo(io) == TRUE);
-    CHECK(pianoBootArgsStoreInit("piano-backlight=1", "") == TRUE);
+    CHECK(bootArgsStoreInit("piano-backlight=1", "") == TRUE);
     piano_backlight_reset();
     piano_backlight_bind_ops(adapter.busOps());
     CHECK(piano_backlight_init() == TRUE);
-    CHECK(piano_backlight_stage() == PIANO_DRV_STAGE_SURVEY);
+    CHECK(piano_backlight_stage() == DRV_STAGE_SURVEY);
     CHECK(gHwChip0.reads == 18u);
     CHECK(gHwChip1.reads == 18u);
     CHECK(gHwChip0.writes == 0u && gHwChip1.writes == 0u);
@@ -1175,19 +1175,19 @@ static void testHwAdapterGeniPath(void)
     CHECK(gHwSe0.addressErrors == 0u && gHwSe1.addressErrors == 0u);
     CHECK(piano_backlight_get_code() == 400u);
     CHECK(piano_backlight_is_lit() == TRUE);
-    CHECK(piano_backlight_panel_variant() == PIANO_PANEL_UNKNOWN);
+    CHECK(piano_backlight_panel_variant() == PANEL_VARIANT_UNKNOWN);
 
     /* Stage 3 with boot=50: brightness code writes reach both ICs through GENI. */
     fakeKtzInit(&gHwChip0, 0x08u, 0x7Fu, 400u);
     fakeKtzInit(&gHwChip1, 0x08u, 0x5Fu, 400u);
-    fakeGeniInit(&gHwSe0, &gHwChip0, PIANO_BOARD_I2C_ADDR_KTZ8866);
-    fakeGeniInit(&gHwSe1, &gHwChip1, PIANO_BOARD_I2C_ADDR_KTZ8866);
+    fakeGeniInit(&gHwSe0, &gHwChip0, BOARD_I2C_ADDR_KTZ8866);
+    fakeGeniInit(&gHwSe1, &gHwChip1, BOARD_I2C_ADDR_KTZ8866);
     CHECK(adapter.bindIo(io) == TRUE);
-    CHECK(pianoBootArgsStoreInit("piano-backlight=3 piano-backlight-boot=50", "") == TRUE);
+    CHECK(bootArgsStoreInit("piano-backlight=3 piano-backlight-boot=50", "") == TRUE);
     piano_backlight_reset();
     piano_backlight_bind_ops(adapter.busOps());
     CHECK(piano_backlight_init() == TRUE);
-    CHECK(piano_backlight_stage() == PIANO_DRV_STAGE_ACTIVE);
+    CHECK(piano_backlight_stage() == DRV_STAGE_ACTIVE);
     CHECK(piano_backlight_get_code() == 1024u);
     CHECK(gHwChip0.writes == 2u && gHwChip1.writes == 2u);
     CHECK(gHwChip0.reg[0x04] == 0x00u && gHwChip0.reg[0x05] == 0x80u);

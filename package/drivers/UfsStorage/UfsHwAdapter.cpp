@@ -156,12 +156,12 @@ BOOL ufsHwDmaSpanAllowed(const UfsHwDmaSpan *span)
     if (span == 0) {
         return (BOOL)0;
     }
-    PianoDmaSpan dma;
+    DmaSpan dma;
     dma.physAddr = span->physBase;
     dma.iovaAddr = span->iovaBase;
     dma.bytes = span->bytes;
-    dma.coherency = PIANO_DMA_NONCOHERENT;
-    return pianoDmaSpanValid(&dma);
+    dma.coherency = DMA_CONTRACT_NONCOHERENT;
+    return dmaContractSpanValid(&dma);
 }
 
 } /* namespace ufs */

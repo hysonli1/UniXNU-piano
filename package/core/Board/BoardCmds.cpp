@@ -17,7 +17,7 @@
 
 namespace {
 
-#define PIANO_BOARD_CMD_LINE_MAX 384u
+#define BOARD_CMD_LINE_MAX 384u
 
 inline BOOL isSpace(CHAR8 c)
 {
@@ -110,67 +110,67 @@ UINTN appendHexField(CHAR8 *dst, UINTN cap, UINTN pos, UINT64 value, UINT32 minD
     return appendHex(dst, cap, pos, value, minDigits);
 }
 
-const CHAR8 *busProtoName(PianoBoardBusProto proto)
+const CHAR8 *busProtoName(BoardBusProto proto)
 {
     switch (proto) {
-    case PIANO_BOARD_BUS_PROTO_I2C:
+    case BOARD_BUS_PROTO_I2C:
         return "i2c";
-    case PIANO_BOARD_BUS_PROTO_SPI:
+    case BOARD_BUS_PROTO_SPI:
         return "spi";
-    case PIANO_BOARD_BUS_PROTO_UART:
+    case BOARD_BUS_PROTO_UART:
         return "uart";
     default:
         return "?";
     }
 }
 
-const CHAR8 *adcKindName(PianoBoardAdcKind kind)
+const CHAR8 *adcKindName(BoardAdcKind kind)
 {
     switch (kind) {
-    case PIANO_BOARD_ADC_THERMISTOR:
+    case BOARD_ADC_THERMISTOR:
         return "thermistor";
-    case PIANO_BOARD_ADC_VOLTAGE:
+    case BOARD_ADC_VOLTAGE:
         return "voltage";
-    case PIANO_BOARD_ADC_CURRENT:
+    case BOARD_ADC_CURRENT:
         return "current";
-    case PIANO_BOARD_ADC_TEMP:
+    case BOARD_ADC_TEMP:
         return "temp";
     default:
         return "?";
     }
 }
 
-const CHAR8 *rpmhKindName(PianoBoardRpmhKind kind)
+const CHAR8 *rpmhKindName(BoardRpmhKind kind)
 {
     switch (kind) {
-    case PIANO_BOARD_RPMH_ARC:
+    case BOARD_RPMH_ARC:
         return "arc";
-    case PIANO_BOARD_RPMH_BCM:
+    case BOARD_RPMH_BCM:
         return "bcm";
     default:
         return "?";
     }
 }
 
-const CHAR8 *memKindName(PianoBoardMemKind kind)
+const CHAR8 *memKindName(BoardMemKind kind)
 {
     switch (kind) {
-    case PIANO_BOARD_MEM_FIRMWARE:
+    case BOARD_MEM_FIRMWARE:
         return "firmware";
-    case PIANO_BOARD_MEM_CONTAINER:
+    case BOARD_MEM_CONTAINER:
         return "container";
-    case PIANO_BOARD_MEM_CHILD:
+    case BOARD_MEM_CHILD:
         return "child";
-    case PIANO_BOARD_MEM_XNU_WINDOW:
+    case BOARD_MEM_XNU_WINDOW:
         return "xnu-window";
-    case PIANO_BOARD_MEM_PRAM:
+    case BOARD_MEM_PRAM:
         return "pram";
     default:
         return "?";
     }
 }
 
-VOID emitHelp(PianoCmdEmitFn emit, VOID *ctx)
+VOID emitHelp(CmdEmitFn emit, VOID *ctx)
 {
     emit(ctx, "board: read-only piano board truth-table commands\r\n");
     emit(ctx, "  board.info   identity, SoC, CPU layout, GPU, display, firmware baseline\r\n");
@@ -181,52 +181,52 @@ VOID emitHelp(PianoCmdEmitFn emit, VOID *ctx)
     emit(ctx, "  board.help   this text\r\n");
 }
 
-VOID emitInfo(PianoCmdEmitFn emit, VOID *ctx)
+VOID emitInfo(CmdEmitFn emit, VOID *ctx)
 {
-    CHAR8 line[PIANO_BOARD_CMD_LINE_MAX];
+    CHAR8 line[BOARD_CMD_LINE_MAX];
     UINTN pos = 0u;
 
-    emit(ctx, "board: " PIANO_BOARD_MODEL "\r\n");
-    emit(ctx, "board: soc=" PIANO_BOARD_SOC_NAME " platform=" PIANO_BOARD_SOC_PLATFORM
-              " cpu=" PIANO_BOARD_CPU_MODEL " " PIANO_BOARD_CPU_CLUSTER_LAYOUT "\r\n");
+    emit(ctx, "board: " BOARD_MODEL "\r\n");
+    emit(ctx, "board: soc=" BOARD_SOC_NAME " platform=" BOARD_SOC_PLATFORM
+              " cpu=" BOARD_CPU_MODEL " " BOARD_CPU_CLUSTER_LAYOUT "\r\n");
 
     pos = appendStr(line, sizeof(line), pos, "board: cpus=");
-    pos = appendDec(line, sizeof(line), pos, PIANO_BOARD_CPU_COUNT);
+    pos = appendDec(line, sizeof(line), pos, BOARD_CPU_COUNT);
     pos = appendStr(line, sizeof(line), pos, " (E=");
-    pos = appendDec(line, sizeof(line), pos, PIANO_BOARD_CPU_E_COUNT);
+    pos = appendDec(line, sizeof(line), pos, BOARD_CPU_E_COUNT);
     pos = appendStr(line, sizeof(line), pos, " P=");
-    pos = appendDec(line, sizeof(line), pos, PIANO_BOARD_CPU_P_COUNT);
-    pos = appendStr(line, sizeof(line), pos, ") gpu=" PIANO_BOARD_GPU_NAME "\r\n");
+    pos = appendDec(line, sizeof(line), pos, BOARD_CPU_P_COUNT);
+    pos = appendStr(line, sizeof(line), pos, ") gpu=" BOARD_GPU_NAME "\r\n");
     emit(ctx, line);
 
     pos = 0u;
     pos = appendStr(line, sizeof(line), pos, "board: ram=");
-    pos = appendDec(line, sizeof(line), pos, PIANO_BOARD_RAM_GIB);
+    pos = appendDec(line, sizeof(line), pos, BOARD_RAM_GIB);
     pos = appendStr(line, sizeof(line), pos, "GiB storage=");
-    pos = appendDec(line, sizeof(line), pos, PIANO_BOARD_STORAGE_GIB);
+    pos = appendDec(line, sizeof(line), pos, BOARD_STORAGE_GIB);
     pos = appendStr(line, sizeof(line), pos, "GiB display=");
-    pos = appendDec(line, sizeof(line), pos, PIANO_BOARD_DISPLAY_WIDTH);
+    pos = appendDec(line, sizeof(line), pos, BOARD_DISPLAY_WIDTH);
     pos = appendStr(line, sizeof(line), pos, "x");
-    pos = appendDec(line, sizeof(line), pos, PIANO_BOARD_DISPLAY_HEIGHT);
+    pos = appendDec(line, sizeof(line), pos, BOARD_DISPLAY_HEIGHT);
     (VOID)appendStr(line, sizeof(line), pos, "\r\n");
     emit(ctx, line);
 
-    emit(ctx, "board: panels=" PIANO_BOARD_PANEL_PRIMARY "/" PIANO_BOARD_PANEL_SECONDARY
+    emit(ctx, "board: panels=" BOARD_PANEL_PRIMARY "/" BOARD_PANEL_SECONDARY
               " msm-id=0x26a/0x20000 board-id=0x40008/0\r\n");
-    emit(ctx, "board: firmware=" PIANO_BOARD_FIRMWARE_BASELINE " target=" PIANO_BOARD_OS_PROFILE
-              " model=" PIANO_BOARD_ATT_MACHINE_MODEL " chip=" PIANO_BOARD_ATT_CHIP_ID "\r\n");
+    emit(ctx, "board: firmware=" BOARD_FIRMWARE_BASELINE " target=" BOARD_OS_PROFILE
+              " model=" BOARD_ATT_MACHINE_MODEL " chip=" BOARD_ATT_CHIP_ID "\r\n");
 }
 
-VOID emitPins(PianoCmdEmitFn emit, VOID *ctx)
+VOID emitPins(CmdEmitFn emit, VOID *ctx)
 {
-    CHAR8 line[PIANO_BOARD_CMD_LINE_MAX];
+    CHAR8 line[BOARD_CMD_LINE_MAX];
     UINTN index;
 
     emit(ctx, "board.pins: TLMM=0x0F000000+0x01000000 gpio_base=0x0F100000 stride=0x1000 "
               "count=216\r\n");
 
-    for (index = 0u; index < ARRAY_SIZE(kPianoBoardPins); ++index) {
-        const PianoBoardPin *pin = &kPianoBoardPins[index];
+    for (index = 0u; index < ARRAY_SIZE(kBoardPins); ++index) {
+        const BoardPin *pin = &kBoardPins[index];
         UINTN pos = 0u;
 
         pos = appendStr(line, sizeof(line), pos, "  pin ");
@@ -245,30 +245,30 @@ VOID emitPins(PianoCmdEmitFn emit, VOID *ctx)
     }
 
     emit(ctx, "  reserved gpio ranges (firmware-owned, never claim):\r\n");
-    for (index = 0u; index < ARRAY_SIZE(kPianoReservedGpioRanges); ++index) {
+    for (index = 0u; index < ARRAY_SIZE(kBoardReservedGpioRanges); ++index) {
         UINTN pos = 0u;
         pos = appendStr(line, sizeof(line), pos, "  reserved ");
-        pos = appendDec(line, sizeof(line), pos, kPianoReservedGpioRanges[index].first);
-        if (kPianoReservedGpioRanges[index].count > 1u) {
+        pos = appendDec(line, sizeof(line), pos, kBoardReservedGpioRanges[index].first);
+        if (kBoardReservedGpioRanges[index].count > 1u) {
             pos = appendStr(line, sizeof(line), pos, "..");
             pos = appendDec(line, sizeof(line), pos,
-                            kPianoReservedGpioRanges[index].first +
-                                kPianoReservedGpioRanges[index].count - 1u);
+                            kBoardReservedGpioRanges[index].first +
+                                kBoardReservedGpioRanges[index].count - 1u);
         }
         pos = appendStr(line, sizeof(line), pos, "\r\n");
         emit(ctx, line);
     }
 }
 
-VOID emitBuses(PianoCmdEmitFn emit, VOID *ctx)
+VOID emitBuses(CmdEmitFn emit, VOID *ctx)
 {
-    CHAR8 line[PIANO_BOARD_CMD_LINE_MAX];
+    CHAR8 line[BOARD_CMD_LINE_MAX];
     UINTN index;
 
     emit(ctx, "board.buses: QUPv3 SEs (16 KiB each), PCIe0 (WCN7860) and SoundWire windows\r\n");
 
-    for (index = 0u; index < ARRAY_SIZE(kPianoBoardQupSe); ++index) {
-        const PianoBoardQupSe *se = &kPianoBoardQupSe[index];
+    for (index = 0u; index < ARRAY_SIZE(kBoardQupSe); ++index) {
+        const BoardQupSe *se = &kBoardQupSe[index];
         UINTN pos = 0u;
 
         pos = appendStr(line, sizeof(line), pos, "  se ");
@@ -289,8 +289,8 @@ VOID emitBuses(PianoCmdEmitFn emit, VOID *ctx)
         emit(ctx, line);
     }
 
-    for (index = 0u; index < ARRAY_SIZE(kPianoBoardI2cDevices); ++index) {
-        const PianoBoardI2cDevice *dev = &kPianoBoardI2cDevices[index];
+    for (index = 0u; index < ARRAY_SIZE(kBoardI2cDevices); ++index) {
+        const BoardI2cDevice *dev = &kBoardI2cDevices[index];
         UINTN pos = 0u;
 
         pos = appendStr(line, sizeof(line), pos, "  i2c ");
@@ -305,8 +305,8 @@ VOID emitBuses(PianoCmdEmitFn emit, VOID *ctx)
         emit(ctx, line);
     }
 
-    for (index = 0u; index < ARRAY_SIZE(kPianoBoardSpiDevices); ++index) {
-        const PianoBoardSpiDevice *dev = &kPianoBoardSpiDevices[index];
+    for (index = 0u; index < ARRAY_SIZE(kBoardSpiDevices); ++index) {
+        const BoardSpiDevice *dev = &kBoardSpiDevices[index];
         UINTN pos = 0u;
 
         pos = appendStr(line, sizeof(line), pos, "  spi ");
@@ -323,8 +323,8 @@ VOID emitBuses(PianoCmdEmitFn emit, VOID *ctx)
         emit(ctx, line);
     }
 
-    for (index = 0u; index < ARRAY_SIZE(kPianoBoardBusWindows); ++index) {
-        const PianoBoardBusWindow *win = &kPianoBoardBusWindows[index];
+    for (index = 0u; index < ARRAY_SIZE(kBoardBusWindows); ++index) {
+        const BoardBusWindow *win = &kBoardBusWindows[index];
         UINTN pos = 0u;
 
         pos = appendStr(line, sizeof(line), pos, "  window ");
@@ -340,14 +340,14 @@ VOID emitBuses(PianoCmdEmitFn emit, VOID *ctx)
     }
 }
 
-VOID emitPas(PianoCmdEmitFn emit, VOID *ctx)
+VOID emitPas(CmdEmitFn emit, VOID *ctx)
 {
-    CHAR8 line[PIANO_BOARD_CMD_LINE_MAX];
+    CHAR8 line[BOARD_CMD_LINE_MAX];
     UINTN index;
 
     emit(ctx, "board.pas: PAS / PIL carveouts\r\n");
-    for (index = 0u; index < ARRAY_SIZE(kPianoPasRegions); ++index) {
-        const PianoBoardPasRegion *region = &kPianoPasRegions[index];
+    for (index = 0u; index < ARRAY_SIZE(kBoardPasRegions); ++index) {
+        const BoardPasRegion *region = &kBoardPasRegions[index];
         UINTN pos = 0u;
 
         pos = appendStr(line, sizeof(line), pos, "  pas ");
@@ -369,17 +369,17 @@ VOID emitPas(PianoCmdEmitFn emit, VOID *ctx)
     }
 }
 
-VOID emitPower(PianoCmdEmitFn emit, VOID *ctx)
+VOID emitPower(CmdEmitFn emit, VOID *ctx)
 {
-    CHAR8 line[PIANO_BOARD_CMD_LINE_MAX];
+    CHAR8 line[BOARD_CMD_LINE_MAX];
     UINTN index;
 
     emit(ctx, "board.power: ddr_top=0xB00000000 class=12GiB high=0x800000000..0xB00000000 "
               "xnu=0x8C0000000+0x240000000 (9216 MiB) darwinboot=9212 MiB "
               "pram=0xAFFE00000+0x100000\r\n");
 
-    for (index = 0u; index < ARRAY_SIZE(kPianoSpmiPmics); ++index) {
-        const PianoBoardPmic *pmic = &kPianoSpmiPmics[index];
+    for (index = 0u; index < ARRAY_SIZE(kBoardSpmiPmics); ++index) {
+        const BoardPmic *pmic = &kBoardSpmiPmics[index];
         UINTN pos = 0u;
 
         pos = appendStr(line, sizeof(line), pos, "  pmic ");
@@ -392,8 +392,8 @@ VOID emitPower(PianoCmdEmitFn emit, VOID *ctx)
         emit(ctx, line);
     }
 
-    for (index = 0u; index < ARRAY_SIZE(kPianoBoardAdcChannels); ++index) {
-        const PianoBoardAdcChannel *adc = &kPianoBoardAdcChannels[index];
+    for (index = 0u; index < ARRAY_SIZE(kBoardAdcChannels); ++index) {
+        const BoardAdcChannel *adc = &kBoardAdcChannels[index];
         UINTN pos = 0u;
 
         pos = appendStr(line, sizeof(line), pos, "  adc ");
@@ -406,8 +406,8 @@ VOID emitPower(PianoCmdEmitFn emit, VOID *ctx)
         emit(ctx, line);
     }
 
-    for (index = 0u; index < ARRAY_SIZE(kPianoRpmhResources); ++index) {
-        const PianoBoardRpmhResource *rpmh = &kPianoRpmhResources[index];
+    for (index = 0u; index < ARRAY_SIZE(kBoardRpmhResources); ++index) {
+        const BoardRpmhResource *rpmh = &kBoardRpmhResources[index];
         UINTN pos = 0u;
 
         pos = appendStr(line, sizeof(line), pos, "  rpmh ");
@@ -420,8 +420,8 @@ VOID emitPower(PianoCmdEmitFn emit, VOID *ctx)
         emit(ctx, line);
     }
 
-    for (index = 0u; index < ARRAY_SIZE(kPianoReservedMemory); ++index) {
-        const PianoBoardReservedMem *mem = &kPianoReservedMemory[index];
+    for (index = 0u; index < ARRAY_SIZE(kBoardReservedMemory); ++index) {
+        const BoardReservedMem *mem = &kBoardReservedMemory[index];
         UINTN pos = 0u;
 
         pos = appendStr(line, sizeof(line), pos, "  mem ");
@@ -443,7 +443,7 @@ VOID emitPower(PianoCmdEmitFn emit, VOID *ctx)
 
 } /* namespace */
 
-extern "C" BOOL piano_board_handle_command(const CHAR8 *cmd, PianoCmdEmitFn emit, VOID *ctx)
+extern "C" BOOL board_handle_command(const CHAR8 *cmd, CmdEmitFn emit, VOID *ctx)
 {
     if ((cmd == nullptr) || (emit == nullptr)) {
         return FALSE;
@@ -475,12 +475,12 @@ extern "C" BOOL piano_board_handle_command(const CHAR8 *cmd, PianoCmdEmitFn emit
     return FALSE;
 }
 
-extern "C" VOID piano_board_cmds_register_all(VOID)
+extern "C" VOID board_cmds_register_all(VOID)
 {
-    (VOID)piano_cmd_register(
-        PIANO_BOARD_CMD_FAMILY,
+    (VOID)cmd_reg_register(
+        BOARD_CMD_FAMILY,
         "board.,board",
         "  board: board.info / board.pins / board.buses / board.pas / board.power / board.help",
         "board.info board.pins board.buses board.pas board.power board.help",
-        piano_board_handle_command);
+        board_handle_command);
 }

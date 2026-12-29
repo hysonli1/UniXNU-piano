@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: BSD-2-Clause-Patent */
 /* TimeContract.h — awake vs sleep-safe clock domains and exec-context rules (L2.5). */
 #pragma once
-#ifndef PIANO_TIME_CONTRACT_H
-#define PIANO_TIME_CONTRACT_H
+#ifndef CORE_CONTRACTS_TIME_CONTRACT_H
+#define CORE_CONTRACTS_TIME_CONTRACT_H
 
 #include "types.h"
 
@@ -10,18 +10,18 @@
 extern "C" {
 #endif
 
-typedef enum PianoTimeDomain {
-    PIANO_TIME_ABSOLUTE_AWAKE       = 0, /* pauses across suspend */
-    PIANO_TIME_CONTINUOUS_SLEEP_SAFE = 1, /* advances across suspend; required for sensor/ADC freshness */
-} PianoTimeDomain;
+typedef enum TimeDomain {
+    TIME_DOMAIN_ABSOLUTE_AWAKE       = 0, /* pauses across suspend */
+    TIME_DOMAIN_CONTINUOUS_SLEEP_SAFE = 1, /* advances across suspend; required for sensor/ADC freshness */
+} TimeDomain;
 
-typedef enum PianoExecContext {
-    PIANO_CTX_NORMAL = 0,
-    PIANO_CTX_IRQ    = 1,
-    PIANO_CTX_PANIC  = 2,
-} PianoExecContext;
+typedef enum ExecContext {
+    EXEC_CTX_NORMAL = 0,
+    EXEC_CTX_IRQ    = 1,
+    EXEC_CTX_PANIC  = 2,
+} ExecContext;
 
-static inline BOOL pianoTimeIsFresh(UINT64 sampleContinuousUs, UINT64 nowContinuousUs,
+static inline BOOL timeContractIsFresh(UINT64 sampleContinuousUs, UINT64 nowContinuousUs,
                                     UINT64 maxAgeUs)
 {
     if (nowContinuousUs < sampleContinuousUs) {
@@ -30,14 +30,14 @@ static inline BOOL pianoTimeIsFresh(UINT64 sampleContinuousUs, UINT64 nowContinu
     return ((nowContinuousUs - sampleContinuousUs) <= maxAgeUs) ? (BOOL)1 : (BOOL)0;
 }
 
-static inline BOOL pianoExecMayBlock(PianoExecContext ctx)
+static inline BOOL execCtxMayBlock(ExecContext ctx)
 {
-    return (ctx == PIANO_CTX_NORMAL) ? (BOOL)1 : (BOOL)0;
+    return (ctx == EXEC_CTX_NORMAL) ? (BOOL)1 : (BOOL)0;
 }
 
-static inline BOOL pianoExecMayAlloc(PianoExecContext ctx)
+static inline BOOL execCtxMayAlloc(ExecContext ctx)
 {
-    return (ctx == PIANO_CTX_NORMAL) ? (BOOL)1 : (BOOL)0;
+    return (ctx == EXEC_CTX_NORMAL) ? (BOOL)1 : (BOOL)0;
 }
 
 #ifdef __cplusplus

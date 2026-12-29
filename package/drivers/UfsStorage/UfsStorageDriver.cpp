@@ -50,8 +50,8 @@ VOID ZeroBytes(VOID *ptr, UINT32 bytes)
 /* Clear runtime state while keeping the injected platform ops binding. */
 VOID ResetRuntime(UfsDriverState *s)
 {
-    s->stage = PIANO_DRV_STAGE_INERT;
-    s->mode = PIANO_STORAGE_RAM_VOLATILE;
+    s->stage = DRV_STAGE_INERT;
+    s->mode = STORAGE_MODE_RAM_VOLATILE;
     s->writeSwitch = FALSE;
     s->writeEnabled = FALSE;
     s->probeOk = FALSE;
@@ -66,15 +66,15 @@ VOID ResetRuntime(UfsDriverState *s)
     ZeroBytes(&s->stats, (UINT32)sizeof(s->stats));
 }
 
-PianoStoragePublishMode DecodePublishMode(UINT32 raw)
+StoragePublishMode DecodePublishMode(UINT32 raw)
 {
     if (raw == 1u) {
-        return PIANO_STORAGE_OFFICIAL_MULTI_WINDOW;
+        return STORAGE_MODE_OFFICIAL_MULTI_WINDOW;
     }
     if (raw == 2u) {
-        return PIANO_STORAGE_SINGLE_APFS_CONTAINER;
+        return STORAGE_MODE_SINGLE_APFS_CONTAINER;
     }
-    return PIANO_STORAGE_RAM_VOLATILE;
+    return STORAGE_MODE_RAM_VOLATILE;
 }
 
 } /* namespace */
@@ -113,16 +113,16 @@ BOOL piano_ufs_storage_init(VOID)
     UfsDriverState *s = &gUfsStorageState;
 
     /* Stage 0 (default): INERT. Zero MMIO reads/writes, zero platform callbacks. */
-    const PianoDriverStage requested = pianoFeatureGetStage(PIANO_SW_UFS);
-    if (requested == PIANO_DRV_STAGE_INERT) {
-        s->stage = PIANO_DRV_STAGE_INERT;
-        s->mode = PIANO_STORAGE_RAM_VOLATILE;
+    const DriverStage requested = featureGetStage(FEATURE_SW_UFS);
+    if (requested == DRV_STAGE_INERT) {
+        s->stage = DRV_STAGE_INERT;
+        s->mode = STORAGE_MODE_RAM_VOLATILE;
         s->writeSwitch = FALSE;
         s->writeEnabled = FALSE;
         s->probeOk = FALSE;
         s->gptOk = FALSE;
         s->windowOk = FALSE;
-        ufsWriteGuardSetGates(&s->guard, PIANO_DRV_STAGE_INERT, FALSE);
+        ufsWriteGuardSetGates(&s->guard, DRV_STAGE_INERT, FALSE);
         return (BOOL)1;
     }
 
@@ -130,8 +130,8 @@ BOOL piano_ufs_storage_init(VOID)
     ResetRuntime(s);
     s->stage = requested;
 
-    s->mode = DecodePublishMode(pianoFeatureGetParam(PIANO_PARAM_UFS_MODE));
-    s->writeSwitch = (pianoFeatureGetParam(PIANO_PARAM_UFS_WRITE) == 1u) ? (BOOL)1 : (BOOL)0;
+    s->mode = DecodePublishMode(featureGetParam(FEATURE_PARAM_UFS_MODE));
+    s->writeSwitch = (featureGetParam(FEATURE_PARAM_UFS_WRITE) == 1u) ? (BOOL)1 : (BOOL)0;
     s->gicIntid = PIANO_UFS_GIC_INTID;
     s->gicSpi = PIANO_UFS_GIC_SPI;
 
@@ -161,7 +161,7 @@ BOOL piano_ufs_storage_init(VOID)
         }
     }
 
-    if (requested >= PIANO_DRV_STAGE_INIT) {
+    if (requested >= DRV_STAGE_INIT) {
         /* Controller enable: HCE = 1 and wait for UTRDY|UTMRDY|UCRDY. */
         if (qcomRegIoValid(&ops->hcIo) != (BOOL)0) {
             const UINT32 timeoutUs = (ops->timeoutUs != 0u) ? ops->timeoutUs
@@ -205,7 +205,7 @@ BOOL piano_ufs_storage_init(VOID)
         s->engine.init(slots);
     }
 
-    if (requested >= PIANO_DRV_STAGE_ACTIVE) {
+    if (requested >= DRV_STAGE_ACTIVE) {
         /* Publication mode is recorded above; the write window comes from the GPT. */
         if (s->gptOk != (BOOL)0) {
             const CHAR8 *name = (ops->macosWindowName != 0 && ops->macosWindowName[0] != 0)
@@ -239,17 +239,17 @@ BOOL piano_ufs_storage_init(VOID)
     return s->probeOk;
 }
 
-VOID piano_ufs_storage_start(VOID)
+VOID board_ufs_storage_start(VOID)
 {
     (VOID)piano_ufs_storage_init();
 }
 
-PianoDriverStage piano_ufs_storage_stage(VOID)
+DriverStage piano_ufs_storage_stage(VOID)
 {
     return piano::ufs::gUfsStorageState.stage;
 }
 
-PianoStoragePublishMode piano_ufs_storage_publish_mode(VOID)
+StoragePublishMode piano_ufs_storage_publish_mode(VOID)
 {
     return piano::ufs::gUfsStorageState.mode;
 }
@@ -262,7 +262,7 @@ BOOL piano_ufs_storage_write_enabled(VOID)
 BOOL piano_ufs_storage_check_write(UINT32 lun, UINT64 lba, UINT32 blocks)
 {
     const piano::ufs::UfsDriverState *s = &piano::ufs::gUfsStorageState;
-    if (s->stage != PIANO_DRV_STAGE_ACTIVE) {
+    if (s->stage != DRV_STAGE_ACTIVE) {
         return (BOOL)0;
     }
     return piano::ufs::ufsWriteGuardCheck(&s->guard, lun, lba, blocks);

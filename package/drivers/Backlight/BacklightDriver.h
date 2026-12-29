@@ -65,7 +65,7 @@ VOID piano_backlight_reset(VOID);
 /* Binds the bus ops (may be NULL) and invalidates any previous survey/stage. */
 VOID piano_backlight_bind_ops(const BacklightBusOps *ops);
 /* Stage last entered by piano_backlight_init(); INERT before init and after reset. */
-PianoDriverStage piano_backlight_stage(VOID);
+DriverStage piano_backlight_stage(VOID);
 
 /* Runtime brightness/power (stage 3 only; FALSE otherwise or when latched/not taken over).
  * set_percent: 0..100 % of the full 11-bit range, clamped to the floor, panel ends lit.
@@ -78,7 +78,7 @@ BOOL piano_backlight_set_power(BOOL on);
 /* Last known 11-bit code (primary), lit state (both ICs) and GPIO100 panel variant. */
 UINT16 piano_backlight_get_code(VOID);
 BOOL piano_backlight_is_lit(VOID);
-PianoPanelVariant piano_backlight_panel_variant(VOID);
+PanelVariant piano_backlight_panel_variant(VOID);
 
 #ifdef __cplusplus
 }

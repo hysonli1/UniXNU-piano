@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: BSD-2-Clause-Patent */
 /* CallerPrivilegeContract.h — unified caller privilege gating (L2.5). */
 #pragma once
-#ifndef PIANO_CALLER_PRIVILEGE_CONTRACT_H
-#define PIANO_CALLER_PRIVILEGE_CONTRACT_H
+#ifndef CORE_CONTRACTS_CALLER_PRIVILEGE_CONTRACT_H
+#define CORE_CONTRACTS_CALLER_PRIVILEGE_CONTRACT_H
 
 #include "types.h"
 
@@ -10,37 +10,37 @@
 extern "C" {
 #endif
 
-typedef enum PianoPrivilegeLevel {
-    PIANO_PRIV_ANY               = 0,
-    PIANO_PRIV_CONSOLE           = 1,
-    PIANO_PRIV_ROOT              = 2,
-    PIANO_PRIV_PLATFORM_ENTITLED = 3,
-} PianoPrivilegeLevel;
+typedef enum PrivilegeLevel {
+    CALLER_PRIV_ANY               = 0,
+    CALLER_PRIV_CONSOLE           = 1,
+    CALLER_PRIV_ROOT              = 2,
+    CALLER_PRIV_PLATFORM_ENTITLED = 3,
+} PrivilegeLevel;
 
-typedef struct PianoCallerCreds {
+typedef struct CallerCreds {
     BOOL isRoot;
     BOOL isConsole;
     BOOL isPlatformBinary;
     BOOL hasSocLimitEnt;
     BOOL hasSmcAccessEnt;
-} PianoCallerCreds;
+} CallerCreds;
 
-static inline BOOL pianoCallerAllowed(const PianoCallerCreds *creds,
-                                      PianoPrivilegeLevel required)
+static inline BOOL callerPrivAllowed(const CallerCreds *creds,
+                                      PrivilegeLevel required)
 {
-    if (required == PIANO_PRIV_ANY) {
+    if (required == CALLER_PRIV_ANY) {
         return (BOOL)1;
     }
     if (creds == 0) {
         return (BOOL)0;
     }
-    if (required == PIANO_PRIV_CONSOLE) {
+    if (required == CALLER_PRIV_CONSOLE) {
         return (creds->isRoot || creds->isConsole) ? (BOOL)1 : (BOOL)0;
     }
-    if (required == PIANO_PRIV_ROOT) {
+    if (required == CALLER_PRIV_ROOT) {
         return creds->isRoot ? (BOOL)1 : (BOOL)0;
     }
-    if (required == PIANO_PRIV_PLATFORM_ENTITLED) {
+    if (required == CALLER_PRIV_PLATFORM_ENTITLED) {
         return (creds->isPlatformBinary && creds->hasSocLimitEnt && creds->hasSmcAccessEnt)
                ? (BOOL)1 : (BOOL)0;
     }

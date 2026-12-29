@@ -25,10 +25,10 @@ echo "== OsProfile C11/C++20 header probes"
 _Static_assert(sizeof(UINT32) == 4, "UINT32");
 _Static_assert(OS_ABI_OFFSETS_VERIFIED == 0, "ABI slots are TODO sentinels");
 _Static_assert(OS_ABI_DEV_PAGE_SIZE == 4096u, "4 KiB device/SMMU page size");
-_Static_assert(sizeof(PianoKcAbiFixture) > 0, "KC ABI fixture struct");
-int piano_os_profile_c11_probe(void)
+_Static_assert(sizeof(KcAbiFixture) > 0, "KC ABI fixture struct");
+int os_profile_c11_probe(void)
 {
-    return (int)(PIANO_OS_SOC_CHIP_ID + OS_ABI_CPU_PAGE_SIZE + PIANO_PAC_ENABLED);
+    return (int)(OS_PROF_SOC_CHIP_ID + OS_ABI_CPU_PAGE_SIZE + PAC_COMPAT_ENABLED);
 }
 PROBE
 "$CXX" -std=c++20 -Wall -Wextra -Werror -I "$PKG" -I "$COMMON" -x c++ -fsyntax-only - <<'PROBE'
@@ -37,7 +37,7 @@ PROBE
 #include "core/OsProfile/PacCompat.h"
 #include "core/OsProfile/OsAbiOffsets.h"
 static_assert(OS_ABI_OFFSETS_VERIFIED == 0, "ABI slots are TODO sentinels");
-static_assert(sizeof(PianoOsIdentity) >= 7 * sizeof(VOID *), "identity layout");
+static_assert(sizeof(OsIdentity) >= 7 * sizeof(VOID *), "identity layout");
 PROBE
 echo "   ok headers compile as C11 and C++20"
 

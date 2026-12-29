@@ -531,19 +531,19 @@ def generate_late_init_table(late_entries: list[tuple[str, str, str]]) -> str:
         "    const CHAR8 *name;",
         "    const CHAR8 *parent_kext;",
         "    VOID (*init_fn)(VOID);",
-        "} PianoLateInitEntry;",
+        "} BoardLateInitEntry;",
         "",
     ]
     for idx, (_name, _parent, init_sym) in enumerate(late_entries):
-        lines.append(f'extern VOID piano_late_init_fn_{idx}(VOID) __asm__("{init_sym}");')
+        lines.append(f'extern VOID board_late_init_fn_{idx}(VOID) __asm__("{init_sym}");')
     if late_entries:
         lines.append("")
-    lines.append("const PianoLateInitEntry piano_late_init_entries[] = {")
+    lines.append("const BoardLateInitEntry board_late_init_entries[] = {")
     for idx, (name, parent, _init_sym) in enumerate(late_entries):
-        lines.append(f'    {{ "{name}", "{parent}", piano_late_init_fn_{idx} }},')
+        lines.append(f'    {{ "{name}", "{parent}", board_late_init_fn_{idx} }},')
     lines.append("    { 0, 0, 0 },")
     lines.append("};")
-    lines.append(f"const UINT32 piano_late_init_count = {len(late_entries)}u;")
+    lines.append(f"const UINT32 board_late_init_count = {len(late_entries)}u;")
     lines.append("")
     return "\n".join(lines)
 

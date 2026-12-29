@@ -31,8 +31,8 @@ struct UfsDriverStats {
 struct UfsDriverState {
     BOOL opsBound;
     UfsPlatformOps ops;
-    PianoDriverStage stage;
-    PianoStoragePublishMode mode;
+    DriverStage stage;
+    StoragePublishMode mode;
     BOOL writeSwitch;
     BOOL writeEnabled;
     BOOL probeOk;

@@ -24,7 +24,7 @@ public:
 #ifdef __cplusplus
 extern "C" {
 #endif
-BOOL piano_console_handle_command(const CHAR8 *line, DebugUtil::OutFn out, VOID *ctx);
+BOOL debug_console_handle_command(const CHAR8 *line, DebugUtil::OutFn out, VOID *ctx);
 #ifdef __cplusplus
 }
 #endif

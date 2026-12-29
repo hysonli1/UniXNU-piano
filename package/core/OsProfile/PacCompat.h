@@ -13,24 +13,24 @@
  *
  * Pure header, C11 and C++20 compatible, zero constructors, zero IOKit/XNU headers.
  */
-#ifndef PIANO_OS_PROFILE_PAC_COMPAT_H
-#define PIANO_OS_PROFILE_PAC_COMPAT_H
+#ifndef CORE_OS_PROFILE_PAC_COMPAT_H
+#define CORE_OS_PROFILE_PAC_COMPAT_H
 
 #include "types.h"
 #include <string.h>
 
 #if defined(__has_feature)
 #  if __has_feature(ptrauth_calls)
-#    define PIANO_PAC_ENABLED 1
+#    define PAC_COMPAT_ENABLED 1
 #    include <ptrauth.h>
 #  else
-#    define PIANO_PAC_ENABLED 0
+#    define PAC_COMPAT_ENABLED 0
 #  endif
 #else
-#  define PIANO_PAC_ENABLED 0
+#  define PAC_COMPAT_ENABLED 0
 #endif
 
-#if defined(__arm64e__) && !PIANO_PAC_ENABLED
+#if defined(__arm64e__) && !PAC_COMPAT_ENABLED
 /* An arm64e target must be built with ptrauth support; silently stripping signatures would
  * produce code that faults later.  Fail loudly at compile time instead. */
 #  error "arm64e target without __has_feature(ptrauth_calls); build with -arch arm64e on Apple clang"
@@ -44,10 +44,10 @@
 #endif
 
 /* True when the build authenticates pointers (arm64e).  Usable in #if / if constexpr. */
-#define PIANO_PAC_AVAILABLE (PIANO_PAC_ENABLED != 0)
+#define PAC_COMPAT_AVAILABLE (PAC_COMPAT_ENABLED != 0)
 
 /* Release barrier before publishing modified vtable contents / a replacement vtable pointer. */
-static inline VOID pianoPacPublishBarrier(VOID)
+static inline VOID pacCompatPublishBarrier(VOID)
 {
 #if defined(__aarch64__) || defined(__arm64__)
     __asm__ __volatile__("dmb ish" ::: "memory");
@@ -57,12 +57,12 @@ static inline VOID pianoPacPublishBarrier(VOID)
 }
 
 /* Strip the signature from a code pointer (identity on non-PAC builds). */
-static inline UINTN pianoPacStripCodePtr(UINTN rawPtr)
+static inline UINTN pacCompatStripCodePtr(UINTN rawPtr)
 {
     if (rawPtr == 0u) {
         return 0u;
     }
-#if PIANO_PAC_ENABLED
+#if PAC_COMPAT_ENABLED
     return (UINTN)ptrauth_strip((VOID *)rawPtr, ptrauth_key_function_pointer);
 #else
     return rawPtr;
@@ -70,12 +70,12 @@ static inline UINTN pianoPacStripCodePtr(UINTN rawPtr)
 }
 
 /* Sign a code pointer for storage in a vtable slot at `slotAddr`. */
-static inline UINTN pianoPacSignVtableSlot(UINTN fnAddr, const VOID *slotAddr)
+static inline UINTN pacCompatSignVtableSlot(UINTN fnAddr, const VOID *slotAddr)
 {
     if (fnAddr == 0u) {
         return 0u;
     }
-#if PIANO_PAC_ENABLED
+#if PAC_COMPAT_ENABLED
     {
         const VOID *stripped =
             ptrauth_strip((VOID *)fnAddr, ptrauth_key_function_pointer);
@@ -90,12 +90,12 @@ static inline UINTN pianoPacSignVtableSlot(UINTN fnAddr, const VOID *slotAddr)
 }
 
 /* Authenticate a code pointer loaded from a vtable slot at `slotAddr` for a call. */
-static inline UINTN pianoPacAuthVtableSlot(UINTN signedFn, const VOID *slotAddr)
+static inline UINTN pacCompatAuthVtableSlot(UINTN signedFn, const VOID *slotAddr)
 {
     if (signedFn == 0u) {
         return 0u;
     }
-#if PIANO_PAC_ENABLED
+#if PAC_COMPAT_ENABLED
     return (UINTN)ptrauth_auth_and_resign(
         (VOID *)signedFn, ptrauth_key_process_independent_code,
         ptrauth_blend_discriminator(slotAddr, 0),
@@ -107,24 +107,24 @@ static inline UINTN pianoPacAuthVtableSlot(UINTN signedFn, const VOID *slotAddr)
 }
 
 /* Strip / sign / authenticate a data pointer (object vtable slot, fields, etc.). */
-static inline UINTN pianoPacStripDataPtr(UINTN rawPtr)
+static inline UINTN pacCompatStripDataPtr(UINTN rawPtr)
 {
     if (rawPtr == 0u) {
         return 0u;
     }
-#if PIANO_PAC_ENABLED
+#if PAC_COMPAT_ENABLED
     return (UINTN)ptrauth_strip((VOID *)rawPtr, ptrauth_key_asda);
 #else
     return rawPtr;
 #endif
 }
 
-static inline UINTN pianoPacSignDataPtr(UINTN rawPtr, UINTN discriminator)
+static inline UINTN pacCompatSignDataPtr(UINTN rawPtr, UINTN discriminator)
 {
     if (rawPtr == 0u) {
         return 0u;
     }
-#if PIANO_PAC_ENABLED
+#if PAC_COMPAT_ENABLED
     return (UINTN)ptrauth_sign_unauthenticated((VOID *)rawPtr, ptrauth_key_asda,
                                                discriminator);
 #else
@@ -134,7 +134,7 @@ static inline UINTN pianoPacSignDataPtr(UINTN rawPtr, UINTN discriminator)
 }
 
 /* Read a pointer-sized field at `fieldAddr` without strict-aliasing violations. */
-static inline UINTN pianoPacLoadPtr(const VOID *fieldAddr)
+static inline UINTN pacCompatLoadPtr(const VOID *fieldAddr)
 {
     UINTN value = 0u;
 
@@ -146,7 +146,7 @@ static inline UINTN pianoPacLoadPtr(const VOID *fieldAddr)
 }
 
 /* Store a pointer-sized field at `fieldAddr` without strict-aliasing violations. */
-static inline VOID pianoPacStorePtr(VOID *fieldAddr, UINTN value)
+static inline VOID pacCompatStorePtr(VOID *fieldAddr, UINTN value)
 {
     if (fieldAddr == NULL) {
         return;

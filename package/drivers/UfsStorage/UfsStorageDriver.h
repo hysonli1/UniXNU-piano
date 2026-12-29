@@ -66,11 +66,11 @@ typedef struct UfsPlatformOps {
 /* Unified lifecycle entry: TRUE at stage 0 (INERT, zero MMIO/callbacks); at stages 1..3
  * runs the stage machine and returns TRUE when the controller probe succeeded. */
 BOOL piano_ufs_storage_init(VOID);
-VOID piano_ufs_storage_start(VOID);
+VOID board_ufs_storage_start(VOID);
 VOID piano_ufs_storage_reset(VOID);
 VOID piano_ufs_storage_bind_ops(const UfsPlatformOps *ops);
-PianoDriverStage piano_ufs_storage_stage(VOID);
-PianoStoragePublishMode piano_ufs_storage_publish_mode(VOID);
+DriverStage piano_ufs_storage_stage(VOID);
+StoragePublishMode piano_ufs_storage_publish_mode(VOID);
 BOOL piano_ufs_storage_write_enabled(VOID);
 BOOL piano_ufs_storage_check_write(UINT32 lun, UINT64 lba, UINT32 blocks);
 

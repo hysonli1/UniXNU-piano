@@ -46,38 +46,38 @@ static VOID CaptureOut(VOID *ctx, const CHAR8 *str)
  * ========================================================================================== */
 static void TestTime(void)
 {
-    pianoTimeHostSetFreq(PIANO_TIME_CNTFRQ_HZ);
-    pianoTimeHostSetTicks(0u);
-    CHECK(pianoTimeFreq() == 19200000ull);
-    CHECK(pianoTimeNowTicks() == 0u);
-    CHECK(pianoTimeNowNs() == 0u);
-    CHECK(pianoTimeTicksToNs(1u, PIANO_TIME_CNTFRQ_HZ) == 52ull);
-    CHECK(pianoTimeTicksToUs(19200u, PIANO_TIME_CNTFRQ_HZ) == 1000ull);
-    CHECK(pianoTimeTicksToMs(19200000u, PIANO_TIME_CNTFRQ_HZ) == 1000ull);
-    CHECK(pianoTimeTicksToNs(19200000u, PIANO_TIME_CNTFRQ_HZ) == 1000000000ull);
-    CHECK(pianoTimeNsToTicks(1000000000ull, PIANO_TIME_CNTFRQ_HZ) == 19200000ull);
-    CHECK(pianoTimeNsToTicks(1000000ull, PIANO_TIME_CNTFRQ_HZ) == 19200ull);
-    CHECK(pianoTimeUsToTicks(2500ull, PIANO_TIME_CNTFRQ_HZ) == 48000ull);
-    CHECK(pianoTimeMsToTicks(500ull, PIANO_TIME_CNTFRQ_HZ) == 9600000ull);
-    CHECK(pianoTimeTicksToNs(100u, 0u) == 0u);
-    CHECK(pianoTimeNsToTicks(100u, 0u) == 0u);
+    archTimerHostSetFreq(ARCH_TIMER_CNTFRQ_HZ);
+    archTimerHostSetTicks(0u);
+    CHECK(archTimerFreq() == 19200000ull);
+    CHECK(archTimerNowTicks() == 0u);
+    CHECK(archTimerNowNs() == 0u);
+    CHECK(archTimerTicksToNs(1u, ARCH_TIMER_CNTFRQ_HZ) == 52ull);
+    CHECK(archTimerTicksToUs(19200u, ARCH_TIMER_CNTFRQ_HZ) == 1000ull);
+    CHECK(archTimerTicksToMs(19200000u, ARCH_TIMER_CNTFRQ_HZ) == 1000ull);
+    CHECK(archTimerTicksToNs(19200000u, ARCH_TIMER_CNTFRQ_HZ) == 1000000000ull);
+    CHECK(archTimerNsToTicks(1000000000ull, ARCH_TIMER_CNTFRQ_HZ) == 19200000ull);
+    CHECK(archTimerNsToTicks(1000000ull, ARCH_TIMER_CNTFRQ_HZ) == 19200ull);
+    CHECK(archTimerUsToTicks(2500ull, ARCH_TIMER_CNTFRQ_HZ) == 48000ull);
+    CHECK(archTimerMsToTicks(500ull, ARCH_TIMER_CNTFRQ_HZ) == 9600000ull);
+    CHECK(archTimerTicksToNs(100u, 0u) == 0u);
+    CHECK(archTimerNsToTicks(100u, 0u) == 0u);
 
-    pianoTimeHostSetTicks(19200000ull * 3u);
-    CHECK(pianoTimeNowMs() == 3000ull);
-    CHECK(pianoTimeNowUs() == 3000000ull);
-    CHECK(pianoTimeNowNs() == 3000000000ull);
-    CHECK(pianoTimeNowMs32() == 3000u);
-    pianoTimeHostAdvance(9600u);
-    CHECK(pianoTimeNowUs() == 3000500ull);
-    CHECK(pianoTimeHostGetTicks() == 19200000ull * 3u + 9600u);
+    archTimerHostSetTicks(19200000ull * 3u);
+    CHECK(archTimerNowMs() == 3000ull);
+    CHECK(archTimerNowUs() == 3000000ull);
+    CHECK(archTimerNowNs() == 3000000000ull);
+    CHECK(archTimerNowMs32() == 3000u);
+    archTimerHostAdvance(9600u);
+    CHECK(archTimerNowUs() == 3000500ull);
+    CHECK(archTimerHostGetTicks() == 19200000ull * 3u + 9600u);
 
-    pianoTimeHostSetFreq(1000000ull);
-    CHECK(pianoTimeNowMs() == 57609ull); /* 57609600 ticks at 1 MHz */
-    CHECK(pianoTimeHostGetFreq() == 1000000ull);
-    pianoTimeHostSetFreq(0u);
-    CHECK(pianoTimeNowNs() == 0u);
-    pianoTimeHostSetFreq(PIANO_TIME_CNTFRQ_HZ);
-    pianoTimeHostSetTicks(0u);
+    archTimerHostSetFreq(1000000ull);
+    CHECK(archTimerNowMs() == 57609ull); /* 57609600 ticks at 1 MHz */
+    CHECK(archTimerHostGetFreq() == 1000000ull);
+    archTimerHostSetFreq(0u);
+    CHECK(archTimerNowNs() == 0u);
+    archTimerHostSetFreq(ARCH_TIMER_CNTFRQ_HZ);
+    archTimerHostSetTicks(0u);
 }
 
 /* ==========================================================================================
@@ -97,15 +97,15 @@ static void TestDebugUtil(void)
     Capture cap;
 
     /* Boot-arg format constants moved here from the retired PianoCoreBootArgs.h. */
-    CHECK(PIANO_BOOTARG_LEGACY_TEXT_MAX == 1023u);
-    CHECK(PIANO_BOOTARG_LEGACY_BUFFER_MAX == 1024u);
-    CHECK(PIANO_BOOTARG_KEY_MAX == 40u);
-    CHECK(std::strcmp(PIANO_BOOTARG_LOG_PREFIX, "piano-log-") == 0);
-    CHECK(PIANO_BOOTARG_LOG_LEVEL_V == 'v');
-    CHECK(PIANO_BOOTARG_LOG_LEVEL_D == 'd');
-    CHECK(PIANO_BOOTARG_LOG_LEVEL_I == 'i');
-    CHECK(PIANO_BOOTARG_LOG_LEVEL_W == 'w');
-    CHECK(PIANO_BOOTARG_LOG_LEVEL_E == 'e');
+    CHECK(DBG_BOOTARG_LEGACY_TEXT_MAX == 1023u);
+    CHECK(DBG_BOOTARG_LEGACY_BUFFER_MAX == 1024u);
+    CHECK(DBG_BOOTARG_KEY_MAX == 40u);
+    CHECK(std::strcmp(DBG_BOOTARG_LOG_PREFIX, "piano-log-") == 0);
+    CHECK(DBG_BOOTARG_LOG_LEVEL_V == 'v');
+    CHECK(DBG_BOOTARG_LOG_LEVEL_D == 'd');
+    CHECK(DBG_BOOTARG_LOG_LEVEL_I == 'i');
+    CHECK(DBG_BOOTARG_LOG_LEVEL_W == 'w');
+    CHECK(DBG_BOOTARG_LOG_LEVEL_E == 'e');
 
     DebugUtil::Init();
     DebugUtil::Enable(true);
@@ -319,21 +319,21 @@ static void TestSwitchFoundationTags(void)
  * ========================================================================================== */
 static std::string gSeenCmd;
 
-static BOOL HandlerAlpha(const CHAR8 *cmd, PianoCmdEmitFn emit, VOID *ctx)
+static BOOL HandlerAlpha(const CHAR8 *cmd, CmdEmitFn emit, VOID *ctx)
 {
     gSeenCmd = (cmd != nullptr) ? cmd : "";
     emit(ctx, "A");
     return TRUE;
 }
 
-static BOOL HandlerBeta(const CHAR8 *cmd, PianoCmdEmitFn emit, VOID *ctx)
+static BOOL HandlerBeta(const CHAR8 *cmd, CmdEmitFn emit, VOID *ctx)
 {
     gSeenCmd = (cmd != nullptr) ? cmd : "";
     emit(ctx, "B");
     return TRUE;
 }
 
-static BOOL HandlerDecline(const CHAR8 *cmd, PianoCmdEmitFn emit, VOID *ctx)
+static BOOL HandlerDecline(const CHAR8 *cmd, CmdEmitFn emit, VOID *ctx)
 {
     (VOID)cmd;
     emit(ctx, "D");
@@ -344,68 +344,68 @@ static void TestCmdRegistry(void)
 {
     Capture cap;
 
-    piano_cmd_reset_for_test();
-    CHECK(piano_cmd_count() == 0u);
-    CHECK(piano_cmd_register(nullptr, nullptr, nullptr, nullptr, HandlerAlpha) == FALSE);
-    CHECK(piano_cmd_register("alpha", "alpha.", "alpha help", "featA featB", HandlerAlpha) != FALSE);
-    CHECK(piano_cmd_register("alpha", "alpha.", "alpha help", "featA featB", HandlerAlpha) != FALSE);
-    CHECK(piano_cmd_register("alpha", "alpha.", "alpha help", "featA featB", HandlerBeta) == FALSE);
-    CHECK(piano_cmd_register("usb", "usb.", "usb help", "usbFeat", HandlerAlpha) != FALSE);
-    CHECK(piano_cmd_register("usbcdc", "usb.cdc.", "cdc help", nullptr, HandlerDecline) != FALSE);
-    CHECK(piano_cmd_register("fallback", nullptr, "fallback help", "fbFeat", HandlerBeta) != FALSE);
-    CHECK(piano_cmd_register("wild", "", "wild help", nullptr, HandlerBeta) != FALSE);
-    CHECK(piano_cmd_count() == 5u);
+    cmd_reg_reset_for_test();
+    CHECK(cmd_reg_count() == 0u);
+    CHECK(cmd_reg_register(nullptr, nullptr, nullptr, nullptr, HandlerAlpha) == FALSE);
+    CHECK(cmd_reg_register("alpha", "alpha.", "alpha help", "featA featB", HandlerAlpha) != FALSE);
+    CHECK(cmd_reg_register("alpha", "alpha.", "alpha help", "featA featB", HandlerAlpha) != FALSE);
+    CHECK(cmd_reg_register("alpha", "alpha.", "alpha help", "featA featB", HandlerBeta) == FALSE);
+    CHECK(cmd_reg_register("usb", "usb.", "usb help", "usbFeat", HandlerAlpha) != FALSE);
+    CHECK(cmd_reg_register("usbcdc", "usb.cdc.", "cdc help", nullptr, HandlerDecline) != FALSE);
+    CHECK(cmd_reg_register("fallback", nullptr, "fallback help", "fbFeat", HandlerBeta) != FALSE);
+    CHECK(cmd_reg_register("wild", "", "wild help", nullptr, HandlerBeta) != FALSE);
+    CHECK(cmd_reg_count() == 5u);
 
     cap.text.clear();
-    CHECK(piano_cmd_dispatch("alpha.x", CaptureOut, &cap) != FALSE);
+    CHECK(cmd_reg_dispatch("alpha.x", CaptureOut, &cap) != FALSE);
     CHECK(cap.text == "A");
     cap.text.clear();
-    CHECK(piano_cmd_dispatch("  usb.cdc.init", CaptureOut, &cap) != FALSE);
+    CHECK(cmd_reg_dispatch("  usb.cdc.init", CaptureOut, &cap) != FALSE);
     CHECK(gSeenCmd == "  usb.cdc.init"); /* original pointer preserved */
     CHECK(cap.text == "DA");             /* cdc declines, then usb claims */
 
     cap.text.clear();
-    CHECK(piano_cmd_dispatch("other.x", CaptureOut, &cap) != FALSE);
+    CHECK(cmd_reg_dispatch("other.x", CaptureOut, &cap) != FALSE);
     CHECK(cap.text == "B");
 
     cap.text.clear();
-    CHECK(piano_cmd_dispatch("log", CaptureOut, &cap) != FALSE);
+    CHECK(cmd_reg_dispatch("log", CaptureOut, &cap) != FALSE);
     CHECK(cap.text == "B");
 
     cap.text.clear();
-    piano_cmd_emit_help(CaptureOut, &cap);
+    cmd_reg_emit_help(CaptureOut, &cap);
     CHECK(cap.text.find("alpha help\n") != std::string::npos);
     CHECK(cap.text.find("fallback help\n") != std::string::npos);
     cap.text.clear();
-    piano_cmd_emit_features(CaptureOut, &cap);
+    cmd_reg_emit_features(CaptureOut, &cap);
     CHECK(cap.text.find("featA") != std::string::npos);
     CHECK(cap.text.find("featB") != std::string::npos);
     CHECK(cap.text.find("usbFeat") != std::string::npos);
 
-    CHECK(piano_cmd_unregister("usbcdc") != FALSE);
-    CHECK(piano_cmd_unregister("usbcdc") == FALSE);
-    CHECK(piano_cmd_count() == 4u);
+    CHECK(cmd_reg_unregister("usbcdc") != FALSE);
+    CHECK(cmd_reg_unregister("usbcdc") == FALSE);
+    CHECK(cmd_reg_count() == 4u);
     cap.text.clear();
-    CHECK(piano_cmd_dispatch("usb.cdc.init", CaptureOut, &cap) != FALSE);
+    CHECK(cmd_reg_dispatch("usb.cdc.init", CaptureOut, &cap) != FALSE);
     CHECK(cap.text == "A");
 
-    piano_cmd_reset_for_test();
-    CHECK(piano_cmd_count() == 0u);
-    CHECK(piano_cmd_dispatch("alpha.x", CaptureOut, &cap) == FALSE);
+    cmd_reg_reset_for_test();
+    CHECK(cmd_reg_count() == 0u);
+    CHECK(cmd_reg_dispatch("alpha.x", CaptureOut, &cap) == FALSE);
 
     /* DebugConsole routing: log.* -> DebugUtil, everything else -> command registry.
      * The retired trace.* and hwmon.* families are no longer handled in L0. */
-    CHECK(piano_cmd_register("con", "con.", nullptr, nullptr, HandlerAlpha) != FALSE);
+    CHECK(cmd_reg_register("con", "con.", nullptr, nullptr, HandlerAlpha) != FALSE);
     cap.text.clear();
-    CHECK(piano_console_handle_command("con.run", CaptureOut, &cap) != FALSE);
+    CHECK(debug_console_handle_command("con.run", CaptureOut, &cap) != FALSE);
     CHECK(cap.text == "A");
     cap.text.clear();
-    CHECK(piano_console_handle_command("log.status", CaptureOut, &cap) != FALSE);
+    CHECK(debug_console_handle_command("log.status", CaptureOut, &cap) != FALSE);
     CHECK(cap.text.find("log.enable") != std::string::npos);
-    CHECK(piano_console_handle_command("unknown.cmd", CaptureOut, &cap) == FALSE);
-    CHECK(piano_console_handle_command("trace.status", CaptureOut, &cap) == FALSE);
-    CHECK(piano_console_handle_command("hwmon.status", CaptureOut, &cap) == FALSE);
-    piano_cmd_reset_for_test();
+    CHECK(debug_console_handle_command("unknown.cmd", CaptureOut, &cap) == FALSE);
+    CHECK(debug_console_handle_command("trace.status", CaptureOut, &cap) == FALSE);
+    CHECK(debug_console_handle_command("hwmon.status", CaptureOut, &cap) == FALSE);
+    cmd_reg_reset_for_test();
 }
 
 /* ==========================================================================================
@@ -423,89 +423,89 @@ static VOID HookReg(VOID)
 {
     ++gRegHookRan;
     /* Must not deadlock: the table lock is released around hooks. */
-    (VOID)piano_init_register("late", PIANO_INIT_L1_SOC, 0, HookD, 0);
+    (VOID)init_table_register("late", INIT_TBL_L1_SOC, 0, HookD, 0);
 }
 
 static void TestInitTable(void)
 {
-    piano_init_reset_for_test();
+    init_table_reset_for_test();
     gOrderCount = 0;
     gRegHookRan = 0;
-    CHECK(piano_init_entry_count() == 0u);
+    CHECK(init_table_entry_count() == 0u);
 
-    CHECK(piano_init_register(nullptr, PIANO_INIT_L0_CORE, 0, HookA, 0) == FALSE);
-    CHECK(piano_init_register("", PIANO_INIT_L0_CORE, 0, HookA, 0) == FALSE);
-    CHECK(piano_init_register("badlevel", PIANO_INIT_LEVEL_COUNT, 0, HookA, 0) == FALSE);
-    CHECK(piano_init_register("nofn", PIANO_INIT_L0_CORE, 0, nullptr, 0) == FALSE);
-    CHECK(piano_init_register("opt", PIANO_INIT_L0_CORE, 0, nullptr,
-                              PIANO_INIT_FLAG_OPTIONAL) != FALSE);
-    CHECK(piano_init_entry_count() == 0u);
+    CHECK(init_table_register(nullptr, INIT_TBL_L0_CORE, 0, HookA, 0) == FALSE);
+    CHECK(init_table_register("", INIT_TBL_L0_CORE, 0, HookA, 0) == FALSE);
+    CHECK(init_table_register("badlevel", INIT_TBL_LEVEL_COUNT, 0, HookA, 0) == FALSE);
+    CHECK(init_table_register("nofn", INIT_TBL_L0_CORE, 0, nullptr, 0) == FALSE);
+    CHECK(init_table_register("opt", INIT_TBL_L0_CORE, 0, nullptr,
+                              INIT_TBL_FLAG_OPTIONAL) != FALSE);
+    CHECK(init_table_entry_count() == 0u);
 
-    CHECK(piano_init_register("a", PIANO_INIT_L0_CORE, 5, HookA, 0) != FALSE);
-    CHECK(piano_init_register("a", PIANO_INIT_L0_CORE, 5, HookA, 0) != FALSE); /* idempotent */
-    CHECK(piano_init_register("a", PIANO_INIT_L0_CORE, 6, HookA, 0) == FALSE); /* conflict */
-    CHECK(piano_init_register("b", PIANO_INIT_L0_CORE, 1, HookB, 0) != FALSE);
-    CHECK(piano_init_register("c", PIANO_INIT_L0_CORE, 1, HookC, 0) != FALSE);
-    CHECK(piano_init_register("soc", PIANO_INIT_L1_SOC, 0, HookA, 0) != FALSE);
-    CHECK(piano_init_entry_count() == 4u);
+    CHECK(init_table_register("a", INIT_TBL_L0_CORE, 5, HookA, 0) != FALSE);
+    CHECK(init_table_register("a", INIT_TBL_L0_CORE, 5, HookA, 0) != FALSE); /* idempotent */
+    CHECK(init_table_register("a", INIT_TBL_L0_CORE, 6, HookA, 0) == FALSE); /* conflict */
+    CHECK(init_table_register("b", INIT_TBL_L0_CORE, 1, HookB, 0) != FALSE);
+    CHECK(init_table_register("c", INIT_TBL_L0_CORE, 1, HookC, 0) != FALSE);
+    CHECK(init_table_register("soc", INIT_TBL_L1_SOC, 0, HookA, 0) != FALSE);
+    CHECK(init_table_entry_count() == 4u);
 
-    CHECK(piano_init_run_level(PIANO_INIT_L0_CORE) == 3u);
+    CHECK(init_table_run_level(INIT_TBL_L0_CORE) == 3u);
     CHECK(gOrderCount == 3);
     CHECK(gOrder[0] == 'B');
     CHECK(gOrder[1] == 'C'); /* same priority as B: registration order */
     CHECK(gOrder[2] == 'A');
-    CHECK(piano_init_run_level(PIANO_INIT_L0_CORE) == 0u); /* each entry runs once */
-    CHECK(piano_init_has_run("a") != FALSE);
-    CHECK(piano_init_has_run("soc") == FALSE);
-    CHECK(piano_init_has_run("nosuch") == FALSE);
+    CHECK(init_table_run_level(INIT_TBL_L0_CORE) == 0u); /* each entry runs once */
+    CHECK(init_table_has_run("a") != FALSE);
+    CHECK(init_table_has_run("soc") == FALSE);
+    CHECK(init_table_has_run("nosuch") == FALSE);
 
-    PianoInitRecord record = {};
-    CHECK(piano_init_get_record(0u, &record) != FALSE);
-    CHECK(record.level == PIANO_INIT_L0_CORE);
+    InitRecord record = {};
+    CHECK(init_table_get_record(0u, &record) != FALSE);
+    CHECK(record.level == INIT_TBL_L0_CORE);
     CHECK(record.priority == 5u);
     CHECK(record.ran != FALSE);
     CHECK(record.run_seq == 3u);
-    CHECK(piano_init_get_record(100u, &record) == FALSE);
-    CHECK(piano_init_get_record(0u, nullptr) == FALSE);
+    CHECK(init_table_get_record(100u, &record) == FALSE);
+    CHECK(init_table_get_record(0u, nullptr) == FALSE);
 
-    CHECK(piano_init_run_all() == 1u); /* only the L1 entry was pending */
+    CHECK(init_table_run_all() == 1u); /* only the L1 entry was pending */
     CHECK(gOrder[3] == 'A');
-    CHECK(piano_init_run_range(PIANO_INIT_L1_SOC, PIANO_INIT_L0_CORE) == 0u);
-    CHECK(piano_init_run_range(PIANO_INIT_LEVEL_COUNT, PIANO_INIT_L0_CORE) == 0u);
+    CHECK(init_table_run_range(INIT_TBL_L1_SOC, INIT_TBL_L0_CORE) == 0u);
+    CHECK(init_table_run_range(INIT_TBL_LEVEL_COUNT, INIT_TBL_L0_CORE) == 0u);
 
-    CHECK(std::strcmp(piano_init_level_name(PIANO_INIT_L0_CORE), "L0_CORE") == 0);
-    CHECK(std::strcmp(piano_init_level_name(PIANO_INIT_L6_LATE_GPU), "L6_LATE_GPU") == 0);
-    CHECK(std::strcmp(piano_init_level_name(PIANO_INIT_LEVEL_COUNT), "UNKNOWN") == 0);
+    CHECK(std::strcmp(init_table_level_name(INIT_TBL_L0_CORE), "L0_CORE") == 0);
+    CHECK(std::strcmp(init_table_level_name(INIT_TBL_L6_LATE_GPU), "L6_LATE_GPU") == 0);
+    CHECK(std::strcmp(init_table_level_name(INIT_TBL_LEVEL_COUNT), "UNKNOWN") == 0);
 
-    piano_init_reset_for_test();
+    init_table_reset_for_test();
     gOrderCount = 0;
     gRegHookRan = 0;
-    CHECK(piano_init_register("reg", PIANO_INIT_L0_CORE, 0, HookReg, 0) != FALSE);
-    CHECK(piano_init_run_level(PIANO_INIT_L0_CORE) == 1u);
+    CHECK(init_table_register("reg", INIT_TBL_L0_CORE, 0, HookReg, 0) != FALSE);
+    CHECK(init_table_run_level(INIT_TBL_L0_CORE) == 1u);
     CHECK(gRegHookRan == 1);
-    CHECK(piano_init_has_run("reg") != FALSE);
-    CHECK(piano_init_has_run("late") == FALSE); /* registered while L0 ran */
-    CHECK(piano_init_run_level(PIANO_INIT_L1_SOC) == 1u);
-    CHECK(piano_init_has_run("late") != FALSE);
+    CHECK(init_table_has_run("reg") != FALSE);
+    CHECK(init_table_has_run("late") == FALSE); /* registered while L0 ran */
+    CHECK(init_table_run_level(INIT_TBL_L1_SOC) == 1u);
+    CHECK(init_table_has_run("late") != FALSE);
     gRegHookRan = 0;
 
-    piano_init_reset_for_test();
+    init_table_reset_for_test();
     gOrderCount = 0;
-    const PianoInitEntry table[] = {
-        {"t1", PIANO_INIT_L2_STORAGE, 0, HookA, 0},
-        {"t2", PIANO_INIT_L2_STORAGE, 0, nullptr, PIANO_INIT_FLAG_OPTIONAL},
-        {"t3", PIANO_INIT_L3_EARLY_SERVICES, 0, HookB, 0},
+    const InitEntry table[] = {
+        {"t1", INIT_TBL_L2_STORAGE, 0, HookA, 0},
+        {"t2", INIT_TBL_L2_STORAGE, 0, nullptr, INIT_TBL_FLAG_OPTIONAL},
+        {"t3", INIT_TBL_L3_EARLY_SERVICES, 0, HookB, 0},
     };
-    CHECK(piano_init_register_table(nullptr, 0u) != FALSE);
-    CHECK(piano_init_register_table(nullptr, 1u) == FALSE);
-    CHECK(piano_init_register_table(table, static_cast<UINT32>(ARRAY_SIZE(table))) != FALSE);
-    CHECK(piano_init_entry_count() == 2u);
-    CHECK(piano_init_run_all() == 2u);
+    CHECK(init_table_register_table(nullptr, 0u) != FALSE);
+    CHECK(init_table_register_table(nullptr, 1u) == FALSE);
+    CHECK(init_table_register_table(table, static_cast<UINT32>(ARRAY_SIZE(table))) != FALSE);
+    CHECK(init_table_entry_count() == 2u);
+    CHECK(init_table_run_all() == 2u);
     CHECK(gOrderCount == 2);
     CHECK(gOrder[0] == 'A');
     CHECK(gOrder[1] == 'B');
-    piano_init_reset_for_test();
-    CHECK(piano_init_entry_count() == 0u);
+    init_table_reset_for_test();
+    CHECK(init_table_entry_count() == 0u);
 }
 
 /* ==========================================================================================
@@ -566,18 +566,18 @@ static INT32 FatReadBlocks(VOID *context, UINT64 lba4k, UINT32 count4k, UINT8 *d
 {
     (VOID)context;
     ++gFatReadCalls;
-    UINT64 offset = lba4k * PIANO_FAT_BLOCK_BYTES;
-    UINT64 length = static_cast<UINT64>(count4k) * PIANO_FAT_BLOCK_BYTES;
+    UINT64 offset = lba4k * FATFS_BLOCK_BYTES;
+    UINT64 length = static_cast<UINT64>(count4k) * FATFS_BLOCK_BYTES;
     if (offset + length > gFatImage.size()) {
-        return PianoFatIoError;
+        return FatIoError;
     }
     memcpy(dst, gFatImage.data() + offset, static_cast<BYTES>(length));
-    return PianoFatOk;
+    return FatOk;
 }
 
 static std::vector<std::string> gListNames;
 
-static INT32 ListVisitor(VOID *context, const CHAR8 *name, const PianoFatFile *file)
+static INT32 ListVisitor(VOID *context, const CHAR8 *name, const FatFile *file)
 {
     (VOID)context;
     (VOID)file;
@@ -588,7 +588,7 @@ static INT32 ListVisitor(VOID *context, const CHAR8 *name, const PianoFatFile *f
 static std::vector<UINT8> BuildFat32Image(void)
 {
     const UINT32 blocks = 64u;
-    std::vector<UINT8> image(blocks * PIANO_FAT_BLOCK_BYTES, 0u);
+    std::vector<UINT8> image(blocks * FATFS_BLOCK_BYTES, 0u);
     /* BPB: 512-byte sectors, 1 sector/cluster, 1 reserved sector, 1 FAT of 1 sector,
      * 256 total sectors, root cluster 2. */
     Put16(image, 11u, 512u);
@@ -632,8 +632,8 @@ static std::vector<UINT8> BuildFat32Image(void)
     /* firmware/piano/app.mdt: the canonical macos_esp external firmware directory. */
     const BYTES firmwareDir = 3072u; /* cluster 6 */
     PutDirEntry(image, firmwareDir, "PIANO", "", 0x10u, 7u, 0u);
-    const BYTES pianoDir = 3584u; /* cluster 7 */
-    PutDirEntry(image, pianoDir, "APP", "MDT", 0x20u, 8u, 4u);
+    const BYTES fwEspDir = 3584u; /* cluster 7 */
+    PutDirEntry(image, fwEspDir, "APP", "MDT", 0x20u, 8u, 4u);
     const BYTES fwData = 4096u; /* cluster 8 */
     memcpy(image.data() + fwData, "FW42", 4u);
     return image;
@@ -643,11 +643,11 @@ static void TestFatFs(void)
 {
     gFatImage = BuildFat32Image();
     gFatReadCalls = 0;
-    PianoFatVolume vol;
-    CHECK(piano_fat_mount(nullptr, FatReadBlocks, nullptr, 0u, 64u) == PianoFatBadArg);
-    CHECK(piano_fat_mount(&vol, nullptr, nullptr, 0u, 64u) == PianoFatBadArg);
-    CHECK(piano_fat_mount(&vol, FatReadBlocks, nullptr, 0u, 0u) == PianoFatBadArg);
-    CHECK(piano_fat_mount(&vol, FatReadBlocks, nullptr, 0u, 64u) == PianoFatOk);
+    FatVolume vol;
+    CHECK(fatfs_mount(nullptr, FatReadBlocks, nullptr, 0u, 64u) == FatBadArg);
+    CHECK(fatfs_mount(&vol, nullptr, nullptr, 0u, 64u) == FatBadArg);
+    CHECK(fatfs_mount(&vol, FatReadBlocks, nullptr, 0u, 0u) == FatBadArg);
+    CHECK(fatfs_mount(&vol, FatReadBlocks, nullptr, 0u, 64u) == FatOk);
     CHECK(vol.fat_type == 32u);
     CHECK(vol.bytes_per_sector == 512u);
     CHECK(vol.cluster_bytes == 512u);
@@ -655,104 +655,104 @@ static void TestFatFs(void)
     CHECK(vol.cluster_limit == 128u);
     CHECK(gFatReadCalls > 0u);
 
-    PianoFatFile file = {};
-    CHECK(piano_fat_find_path(&vol, "hello.txt", &file) == PianoFatOk);
+    FatFile file = {};
+    CHECK(fatfs_find_path(&vol, "hello.txt", &file) == FatOk);
     CHECK(file.size == 10u);
     CHECK(file.first_cluster == 3u);
     CHECK((file.attr & 0x10u) == 0u);
-    CHECK(piano_fat_find_path(&vol, "/HELLO.TXT", &file) == PianoFatOk);
+    CHECK(fatfs_find_path(&vol, "/HELLO.TXT", &file) == FatOk);
 
     CHAR8 buffer[16] = {};
-    CHECK(piano_fat_read_file(&vol, &file, 0u, buffer, 10u) == PianoFatOk);
+    CHECK(fatfs_read_file(&vol, &file, 0u, buffer, 10u) == FatOk);
     CHECK(memcmp(buffer, "0123456789", 10u) == 0);
-    CHECK(piano_fat_read_file(&vol, &file, 3u, buffer, 4u) == PianoFatOk);
+    CHECK(fatfs_read_file(&vol, &file, 3u, buffer, 4u) == FatOk);
     CHECK(memcmp(buffer, "3456", 4u) == 0);
-    CHECK(piano_fat_read_file(&vol, &file, 8u, buffer, 5u) == PianoFatRange);
-    CHECK(piano_fat_read_file(&vol, &file, 0u, nullptr, 4u) == PianoFatBadArg);
-    CHECK(piano_fat_read_file(&vol, nullptr, 0u, buffer, 4u) == PianoFatBadArg);
+    CHECK(fatfs_read_file(&vol, &file, 8u, buffer, 5u) == FatRange);
+    CHECK(fatfs_read_file(&vol, &file, 0u, nullptr, 4u) == FatBadArg);
+    CHECK(fatfs_read_file(&vol, nullptr, 0u, buffer, 4u) == FatBadArg);
 
-    PianoFatFile sub = {};
-    CHECK(piano_fat_find_path(&vol, "/sub", &sub) == PianoFatOk);
+    FatFile sub = {};
+    CHECK(fatfs_find_path(&vol, "/sub", &sub) == FatOk);
     CHECK((sub.attr & 0x10u) != 0u);
-    CHECK(piano_fat_find_path(&vol, "sub/data.bin", &file) == PianoFatOk);
+    CHECK(fatfs_find_path(&vol, "sub/data.bin", &file) == FatOk);
     CHECK(file.size == 4u);
     CHECK(file.first_cluster == 5u);
-    CHECK(piano_fat_read_file(&vol, &file, 0u, buffer, 4u) == PianoFatOk);
+    CHECK(fatfs_read_file(&vol, &file, 0u, buffer, 4u) == FatOk);
     CHECK(memcmp(buffer, "ABCD", 4u) == 0);
 
-    CHECK(piano_fat_find_path(&vol, "missing.txt", &file) == PianoFatNotFound);
-    CHECK(piano_fat_find_path(&vol, "hello.txt/sub", &file) == PianoFatNotFound);
-    CHECK(piano_fat_find_path(&vol, nullptr, &file) == PianoFatBadArg);
-    CHECK(piano_fat_find_path(&vol, "", &file) == PianoFatBadArg);
+    CHECK(fatfs_find_path(&vol, "missing.txt", &file) == FatNotFound);
+    CHECK(fatfs_find_path(&vol, "hello.txt/sub", &file) == FatNotFound);
+    CHECK(fatfs_find_path(&vol, nullptr, &file) == FatBadArg);
+    CHECK(fatfs_find_path(&vol, "", &file) == FatBadArg);
 
     gListNames.clear();
-    CHECK(piano_fat_list_dir(&vol, "/", ListVisitor, nullptr) == PianoFatOk);
+    CHECK(fatfs_list_dir(&vol, "/", ListVisitor, nullptr) == FatOk);
     CHECK(gListNames.size() == 3u);
     CHECK(std::find(gListNames.begin(), gListNames.end(), "HELLO.TXT") != gListNames.end());
     CHECK(std::find(gListNames.begin(), gListNames.end(), "SUB") != gListNames.end());
     CHECK(std::find(gListNames.begin(), gListNames.end(), "FIRMWARE") != gListNames.end());
     gListNames.clear();
-    CHECK(piano_fat_list_dir(&vol, "sub", ListVisitor, nullptr) == PianoFatOk);
+    CHECK(fatfs_list_dir(&vol, "sub", ListVisitor, nullptr) == FatOk);
     CHECK(gListNames.size() == 1u);
     CHECK(gListNames[0] == "DATA.BIN");
-    CHECK(piano_fat_list_dir(&vol, "hello.txt", ListVisitor, nullptr) == PianoFatNotFound);
-    CHECK(piano_fat_list_dir(&vol, "/", nullptr, nullptr) == PianoFatBadArg);
+    CHECK(fatfs_list_dir(&vol, "hello.txt", ListVisitor, nullptr) == FatNotFound);
+    CHECK(fatfs_list_dir(&vol, "/", nullptr, nullptr) == FatBadArg);
 
     /* Firmware adapter contract: FAT-backed and in-memory readers. */
-    PianoFirmwareReader reader = {};
-    PianoFirmwareFatCtx fctx = {};
-    pianoFirmwareFatInit(&reader, &fctx, &vol, nullptr);
+    FirmwareReader reader = {};
+    FirmwareFatCtx fctx = {};
+    fwLoaderFatInit(&reader, &fctx, &vol, nullptr);
     UINT32 size = 0u;
     UINT32 outLen = 0u;
     CHAR8 fw[16] = {};
-    CHECK(pianoFirmwareSize(&reader, "hello.txt", &size) == PIANO_FW_OK);
+    CHECK(fwLoaderSize(&reader, "hello.txt", &size) == FW_LDR_OK);
     CHECK(size == 10u);
-    CHECK(pianoFirmwareRead(&reader, "hello.txt", 2u, fw, 4u, &outLen) == PIANO_FW_OK);
+    CHECK(fwLoaderRead(&reader, "hello.txt", 2u, fw, 4u, &outLen) == FW_LDR_OK);
     CHECK(outLen == 4u);
     CHECK(memcmp(fw, "2345", 4u) == 0);
-    CHECK(pianoFirmwareRead(&reader, "hello.txt", 10u, fw, 4u, &outLen) == PIANO_FW_OK);
+    CHECK(fwLoaderRead(&reader, "hello.txt", 10u, fw, 4u, &outLen) == FW_LDR_OK);
     CHECK(outLen == 0u);
-    CHECK(pianoFirmwareRead(&reader, "hello.txt", 11u, fw, 4u, &outLen) == PIANO_FW_ERR_RANGE);
-    CHECK(pianoFirmwareSize(&reader, "sub", &size) == PIANO_FW_ERR_ARG);
-    CHECK(pianoFirmwareSize(&reader, "missing", &size) == PIANO_FW_ERR_NOT_FOUND);
+    CHECK(fwLoaderRead(&reader, "hello.txt", 11u, fw, 4u, &outLen) == FW_LDR_ERR_RANGE);
+    CHECK(fwLoaderSize(&reader, "sub", &size) == FW_LDR_ERR_ARG);
+    CHECK(fwLoaderSize(&reader, "missing", &size) == FW_LDR_ERR_NOT_FOUND);
 
     /* Canonical macos_esp firmware directory: PIANO_FW_ESP_DIR == "firmware/piano". */
-    CHECK(std::strcmp(PIANO_FW_ESP_DIR, "firmware/piano") == 0);
-    PianoFirmwareFatCtx espCtx = {};
-    PianoFirmwareReader espReader = {};
-    pianoFirmwareFatInit(&espReader, &espCtx, &vol, PIANO_FW_ESP_DIR);
+    CHECK(std::strcmp(FW_LDR_ESP_DIR, "firmware/piano") == 0);
+    FirmwareFatCtx espCtx = {};
+    FirmwareReader espReader = {};
+    fwLoaderFatInit(&espReader, &espCtx, &vol, FW_LDR_ESP_DIR);
     CHECK(std::strcmp(espCtx.dirPrefix, "firmware/piano") == 0);
-    CHECK(pianoFirmwareSize(&espReader, "app.mdt", &size) == PIANO_FW_OK);
+    CHECK(fwLoaderSize(&espReader, "app.mdt", &size) == FW_LDR_OK);
     CHECK(size == 4u);
     CHAR8 espBuf[4] = {};
-    CHECK(pianoFirmwareRead(&espReader, "app.mdt", 0u, espBuf, 4u, &outLen) == PIANO_FW_OK);
+    CHECK(fwLoaderRead(&espReader, "app.mdt", 0u, espBuf, 4u, &outLen) == FW_LDR_OK);
     CHECK(outLen == 4u && memcmp(espBuf, "FW42", 4u) == 0);
-    CHECK(pianoFirmwareSize(&espReader, "missing.mdt", &size) == PIANO_FW_ERR_NOT_FOUND);
+    CHECK(fwLoaderSize(&espReader, "missing.mdt", &size) == FW_LDR_ERR_NOT_FOUND);
 
     static const UINT8 blobA[8] = {1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u};
     static const UINT8 blobB[4] = {9u, 8u, 7u, 6u};
-    const PianoFirmwareMemEntry entries[] = {
+    const FirmwareMemEntry entries[] = {
         {"app.mdt", blobA, 8u},
         {"modem.b00", blobB, 4u},
     };
-    PianoFirmwareMemCtx mctx = {};
-    PianoFirmwareReader mreader = {};
-    pianoFirmwareMemInit(&mreader, &mctx, entries, static_cast<UINT32>(ARRAY_SIZE(entries)));
-    CHECK(pianoFirmwareSize(&mreader, "APP.MDT", &size) == PIANO_FW_OK);
+    FirmwareMemCtx mctx = {};
+    FirmwareReader mreader = {};
+    fwLoaderMemInit(&mreader, &mctx, entries, static_cast<UINT32>(ARRAY_SIZE(entries)));
+    CHECK(fwLoaderSize(&mreader, "APP.MDT", &size) == FW_LDR_OK);
     CHECK(size == 8u);
-    CHECK(pianoFirmwareRead(&mreader, "app.mdt", 5u, fw, 8u, &outLen) == PIANO_FW_OK);
+    CHECK(fwLoaderRead(&mreader, "app.mdt", 5u, fw, 8u, &outLen) == FW_LDR_OK);
     CHECK(outLen == 3u);
     CHECK(fw[0] == 6 && fw[1] == 7 && fw[2] == 8);
-    CHECK(pianoFirmwareRead(&mreader, "app.mdt", 9u, fw, 8u, &outLen) == PIANO_FW_ERR_RANGE);
-    CHECK(pianoFirmwareRead(&mreader, "app.mdt", 0u, nullptr, 8u, &outLen) == PIANO_FW_ERR_ARG);
-    CHECK(pianoFirmwareSize(&mreader, "missing", &size) == PIANO_FW_ERR_NOT_FOUND);
+    CHECK(fwLoaderRead(&mreader, "app.mdt", 9u, fw, 8u, &outLen) == FW_LDR_ERR_RANGE);
+    CHECK(fwLoaderRead(&mreader, "app.mdt", 0u, nullptr, 8u, &outLen) == FW_LDR_ERR_ARG);
+    CHECK(fwLoaderSize(&mreader, "missing", &size) == FW_LDR_ERR_NOT_FOUND);
 
     CHAR8 seg[32] = {};
-    CHECK(pianoFirmwareFormatSegmentPath("modem", 7u, seg, static_cast<UINT32>(sizeof(seg))) != FALSE);
+    CHECK(fwLoaderFormatSegmentPath("modem", 7u, seg, static_cast<UINT32>(sizeof(seg))) != FALSE);
     CHECK(std::strcmp(seg, "modem.b07") == 0);
-    CHECK(pianoFirmwareFormatSegmentPath("modem", 100u, seg, static_cast<UINT32>(sizeof(seg))) == FALSE);
-    CHECK(pianoFirmwareFormatSegmentPath("modem", 0u, seg, 4u) == FALSE);
-    CHECK(pianoFirmwareFormatSegmentPath(nullptr, 0u, seg, static_cast<UINT32>(sizeof(seg))) == FALSE);
+    CHECK(fwLoaderFormatSegmentPath("modem", 100u, seg, static_cast<UINT32>(sizeof(seg))) == FALSE);
+    CHECK(fwLoaderFormatSegmentPath("modem", 0u, seg, 4u) == FALSE);
+    CHECK(fwLoaderFormatSegmentPath(nullptr, 0u, seg, static_cast<UINT32>(sizeof(seg))) == FALSE);
 }
 
 /* ==========================================================================================
@@ -780,8 +780,8 @@ static void TestBootLog(void)
     CHECK(boot_log_append(nullptr, text, 1u) == 0u);
     CHECK(boot_log_append(&log, nullptr, 0u) == 0u);
 
-    pianoTimeHostSetFreq(PIANO_TIME_CNTFRQ_HZ);
-    pianoTimeHostSetTicks(19200000ull);
+    archTimerHostSetFreq(ARCH_TIMER_CNTFRQ_HZ);
+    archTimerHostSetTicks(19200000ull);
     UINT32 seq = boot_log_checkpoint(&log, 0x10u, 42u);
     CHECK(seq == 1u);
     BootLogCheckpoint cp = {};
@@ -863,9 +863,9 @@ static UINT8 HexNibble(CHAR8 c)
     return 0u;
 }
 
-static VOID DecodeHex32(const CHAR8 *hex, UINT8 out[PIANO_SHA256_BYTES])
+static VOID DecodeHex32(const CHAR8 *hex, UINT8 out[SHA256_BYTES])
 {
-    for (UINT32 i = 0u; i < PIANO_SHA256_BYTES; ++i) {
+    for (UINT32 i = 0u; i < SHA256_BYTES; ++i) {
         out[i] = static_cast<UINT8>((HexNibble(hex[i * 2u]) << 4) | HexNibble(hex[i * 2u + 1u]));
     }
 }
@@ -884,53 +884,53 @@ static void TestSha256AndFirmwareVerify(void)
     };
 
     for (UINTN i = 0u; i < ARRAY_SIZE(kVectors); ++i) {
-        UINT8 expected[PIANO_SHA256_BYTES] = {};
-        UINT8 actual[PIANO_SHA256_BYTES] = {};
+        UINT8 expected[SHA256_BYTES] = {};
+        UINT8 actual[SHA256_BYTES] = {};
         DecodeHex32(kVectors[i].hex, expected);
         const BYTES len = std::strlen(kVectors[i].msg);
-        piano_sha256_buffer(kVectors[i].msg, len, actual);
-        CHECK(piano_sha256_equals(actual, expected) != FALSE);
+        sha256_buffer(kVectors[i].msg, len, actual);
+        CHECK(sha256_equals(actual, expected) != FALSE);
 
         /* Streaming in 7-byte chunks must match one-shot digest. */
-        PianoSha256Ctx ctx;
-        UINT8 streamDigest[PIANO_SHA256_BYTES] = {};
-        piano_sha256_init(&ctx);
+        Sha256Ctx ctx;
+        UINT8 streamDigest[SHA256_BYTES] = {};
+        sha256_init(&ctx);
         for (BYTES off = 0u; off < len; off += 7u) {
             const BYTES take = (len - off < 7u) ? (len - off) : 7u;
-            piano_sha256_update(&ctx, kVectors[i].msg + off, take);
+            sha256_update(&ctx, kVectors[i].msg + off, take);
         }
-        piano_sha256_final(&ctx, streamDigest);
-        CHECK(piano_sha256_equals(streamDigest, expected) != FALSE);
+        sha256_final(&ctx, streamDigest);
+        CHECK(sha256_equals(streamDigest, expected) != FALSE);
 
-        UINT8 flipped[PIANO_SHA256_BYTES];
+        UINT8 flipped[SHA256_BYTES];
         std::memcpy(flipped, expected, sizeof(flipped));
         flipped[31] ^= 0x01u;
-        CHECK(piano_sha256_equals(actual, flipped) == FALSE);
+        CHECK(sha256_equals(actual, flipped) == FALSE);
     }
 
-    CHECK(piano_sha256_equals(nullptr, nullptr) == FALSE);
+    CHECK(sha256_equals(nullptr, nullptr) == FALSE);
 
     static const CHAR8 kPayload[] = "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
     const UINT32 payloadLen = static_cast<UINT32>(sizeof(kPayload) - 1u);
-    static const PianoFirmwareMemEntry kBlobs[] = {
+    static const FirmwareMemEntry kBlobs[] = {
         { "gen80000_zap.mbn", reinterpret_cast<const UINT8 *>(kPayload), payloadLen },
     };
-    PianoFirmwareMemCtx memCtx = {};
-    PianoFirmwareReader reader = {};
-    pianoFirmwareMemInit(&reader, &memCtx, kBlobs, static_cast<UINT32>(ARRAY_SIZE(kBlobs)));
-    UINT8 good[PIANO_SHA256_BYTES] = {};
-    UINT8 bad[PIANO_SHA256_BYTES] = {};
+    FirmwareMemCtx memCtx = {};
+    FirmwareReader reader = {};
+    fwLoaderMemInit(&reader, &memCtx, kBlobs, static_cast<UINT32>(ARRAY_SIZE(kBlobs)));
+    UINT8 good[SHA256_BYTES] = {};
+    UINT8 bad[SHA256_BYTES] = {};
     UINT8 chunk[13] = {};
     DecodeHex32(kVectors[2].hex, good);
     std::memcpy(bad, good, sizeof(bad));
     bad[0] ^= 0x80u;
 
-    CHECK(pianoFirmwareVerifySha256(&reader, "gen80000_zap.mbn", good, chunk, sizeof(chunk)) == PIANO_FW_OK);
-    CHECK(pianoFirmwareVerifySha256(&reader, "gen80000_zap.mbn", bad, chunk, sizeof(chunk)) == PIANO_FW_ERR_HASH);
-    CHECK(pianoFirmwareVerifySha256(&reader, "missing.mbn", good, chunk, sizeof(chunk)) == PIANO_FW_ERR_NOT_FOUND);
-    CHECK(pianoFirmwareVerifySha256(nullptr, "gen80000_zap.mbn", good, chunk, sizeof(chunk)) == PIANO_FW_ERR_ARG);
-    CHECK(pianoFirmwareVerifySha256(&reader, "gen80000_zap.mbn", good, nullptr, 13u) == PIANO_FW_ERR_ARG);
-    CHECK(pianoFirmwareVerifySha256(&reader, "gen80000_zap.mbn", good, chunk, 0u) == PIANO_FW_ERR_ARG);
+    CHECK(fwLoaderVerifySha256(&reader, "gen80000_zap.mbn", good, chunk, sizeof(chunk)) == FW_LDR_OK);
+    CHECK(fwLoaderVerifySha256(&reader, "gen80000_zap.mbn", bad, chunk, sizeof(chunk)) == FW_LDR_ERR_HASH);
+    CHECK(fwLoaderVerifySha256(&reader, "missing.mbn", good, chunk, sizeof(chunk)) == FW_LDR_ERR_NOT_FOUND);
+    CHECK(fwLoaderVerifySha256(nullptr, "gen80000_zap.mbn", good, chunk, sizeof(chunk)) == FW_LDR_ERR_ARG);
+    CHECK(fwLoaderVerifySha256(&reader, "gen80000_zap.mbn", good, nullptr, 13u) == FW_LDR_ERR_ARG);
+    CHECK(fwLoaderVerifySha256(&reader, "gen80000_zap.mbn", good, chunk, 0u) == FW_LDR_ERR_ARG);
 }
 
 /* ==========================================================================================
@@ -938,7 +938,7 @@ static void TestSha256AndFirmwareVerify(void)
  * ========================================================================================== */
 static void TestPrevLog(void)
 {
-    CHECK(piano_prev_log_crc32("123456789", 9u) == 0xCBF43926u);
+    CHECK(prev_log_crc32("123456789", 9u) == 0xCBF43926u);
 
     static BootLog log;
     boot_log_init(&log, 0xCAFEBABE12345678ull);
@@ -948,39 +948,39 @@ static void TestPrevLog(void)
 
     static UINT8 packed[BOOTLOG_CAPACITY + 1024u];
     UINT32 packedLen = 0u;
-    CHECK(piano_prev_log_pack(&log, packed, 16u, &packedLen) == FALSE);
-    CHECK(piano_prev_log_pack(&log, packed, static_cast<UINT32>(sizeof(packed)), &packedLen) != FALSE);
-    CHECK(packedLen > sizeof(PianoPrevLogHeader));
+    CHECK(prev_log_pack(&log, packed, 16u, &packedLen) == FALSE);
+    CHECK(prev_log_pack(&log, packed, static_cast<UINT32>(sizeof(packed)), &packedLen) != FALSE);
+    CHECK(packedLen > sizeof(PrevLogHeader));
 
-    PianoPrevLogHeader hdr = {};
-    CHECK(piano_prev_log_validate(packed, packedLen, &hdr) != FALSE);
-    CHECK(std::memcmp(hdr.magic, "SHPREV01", PIANO_PREV_LOG_MAGIC_LEN) == 0);
-    CHECK(hdr.version == PIANO_PREV_LOG_VERSION);
+    PrevLogHeader hdr = {};
+    CHECK(prev_log_validate(packed, packedLen, &hdr) != FALSE);
+    CHECK(std::memcmp(hdr.magic, "SHPREV01", PREV_LOG_MAGIC_LEN) == 0);
+    CHECK(hdr.version == PREV_LOG_VERSION);
     CHECK(hdr.bootId == 0xCAFEBABE12345678ull);
     CHECK(hdr.checkpointCount == 2u);
     CHECK(hdr.logBytes == 14u);
     CHECK(hdr.dropped == 0u);
 
     /* Reject truncated length, bad magic, bad version, and CRC mismatch. */
-    CHECK(piano_prev_log_validate(packed, packedLen - 1u, &hdr) == FALSE);
+    CHECK(prev_log_validate(packed, packedLen - 1u, &hdr) == FALSE);
 
     UINT8 badMagic[sizeof(packed)];
     std::memcpy(badMagic, packed, packedLen);
     badMagic[0] = 'X';
-    CHECK(piano_prev_log_validate(badMagic, packedLen, &hdr) == FALSE);
+    CHECK(prev_log_validate(badMagic, packedLen, &hdr) == FALSE);
 
     UINT8 badVer[sizeof(packed)];
     std::memcpy(badVer, packed, packedLen);
-    PianoPrevLogHeader verHdr;
+    PrevLogHeader verHdr;
     std::memcpy(&verHdr, badVer, sizeof(verHdr));
     verHdr.version = 99u;
     std::memcpy(badVer, &verHdr, sizeof(verHdr));
-    CHECK(piano_prev_log_validate(badVer, packedLen, &hdr) == FALSE);
+    CHECK(prev_log_validate(badVer, packedLen, &hdr) == FALSE);
 
     UINT8 badPayload[sizeof(packed)];
     std::memcpy(badPayload, packed, packedLen);
     badPayload[packedLen - 1u] ^= 0x01u;
-    CHECK(piano_prev_log_validate(badPayload, packedLen, &hdr) == FALSE);
+    CHECK(prev_log_validate(badPayload, packedLen, &hdr) == FALSE);
 }
 
 int main(void)

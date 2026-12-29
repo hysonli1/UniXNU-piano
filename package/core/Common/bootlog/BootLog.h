@@ -8,8 +8,8 @@
  * Zero heap, zero static constructors, zero libc calls beyond explicit byte copies.
  * C11 and C++20 compatible (extern "C" ABI, plain structs).
  */
-#ifndef PIANO_BOOTLOG_H
-#define PIANO_BOOTLOG_H
+#ifndef CORE_COMMON_BOOTLOG_H
+#define CORE_COMMON_BOOTLOG_H
 
 #include "types.h"
 

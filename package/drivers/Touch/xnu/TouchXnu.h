@@ -45,8 +45,8 @@ public:
      * provider's device memory and reads DT firmware-boe / firmware-csot. */
     void setRegisterIo(const QcomGeniIo *seIo, const QcomRegIo *tlmmIo);
     void setFirmwareImage(const UINT8 *data, UINT32 bytes);
-    void setFirmwareReader(const PianoFirmwareReader *reader);
-    void setFirmwareSha256(const UINT8 expected[PIANO_SHA256_BYTES]);
+    void setFirmwareReader(const FirmwareReader *reader);
+    void setFirmwareSha256(const UINT8 expected[SHA256_BYTES]);
 
 private:
     void releaseMappings();
@@ -62,9 +62,9 @@ private:
     bool hasTlmmOverride_ = false;
     const UINT8 *firmwareImage_ = nullptr;
     UINT32 firmwareImageBytes_ = 0u;
-    const PianoFirmwareReader *firmwareReader_ = nullptr;
+    const FirmwareReader *firmwareReader_ = nullptr;
     bool hasFirmwareSha_ = false;
-    UINT8 firmwareSha_[PIANO_SHA256_BYTES] = {};
+    UINT8 firmwareSha_[SHA256_BYTES] = {};
     UINT8 latestReport_[piano_touch::kScreenReportBytes] = {};
     UINT32 latestReportLength_ = 0u;
     bool started_ = false;

@@ -27,7 +27,7 @@ typedef struct PianoTopState {
     UINT64           freqGpuKhz;
     BOOL             hasDarkIdle;
     UINT64           darkIdleMask;
-    PianoPowerSample power;
+    PowerSample power;
 } PianoTopState;
 
 static void copyStr(CHAR8 *dst, BYTES cap, const CHAR8 *src)
@@ -196,12 +196,12 @@ static BOOL parseStream(PianoTopState *st, FILE *fp)
     return ferror(fp) ? (BOOL)0 : (BOOL)1;
 }
 
-static const CHAR8 *powerSourceName(PianoPowerSource src)
+static const CHAR8 *powerSourceName(PowerSource src)
 {
     switch (src) {
-    case PIANO_POWER_SRC_INPUT: return "input";
-    case PIANO_POWER_SRC_LOAD:  return "load";
-    case PIANO_POWER_SRC_NET:   return "net";
+    case POWER_SRC_INPUT: return "input";
+    case POWER_SRC_LOAD:  return "load";
+    case POWER_SRC_NET:   return "net";
     default:                    return "unknown";
     }
 }
@@ -226,7 +226,7 @@ static void printJsonStrOrNull(FILE *out, const CHAR8 *s)
     fputc('"', out);
 }
 
-static void emitJson(FILE *out, const PianoTopState *st, const PianoPowerDisplay *d)
+static void emitJson(FILE *out, const PianoTopState *st, const PowerDisplay *d)
 {
     fputs("{\n", out);
     fputs("  \"board\": ", out);
@@ -249,7 +249,7 @@ static void emitJson(FILE *out, const PianoTopState *st, const PianoPowerDisplay
 
     fprintf(out, ",\n  \"primary_source\": \"%s\"", powerSourceName(d->primarySource));
     fputs(",\n  \"primary_mw\": ", out);
-    if (d->primarySource != PIANO_POWER_SRC_UNKNOWN) fprintf(out, "%d", (int)d->primaryMw); else fputs("null", out);
+    if (d->primarySource != POWER_SRC_UNKNOWN) fprintf(out, "%d", (int)d->primaryMw); else fputs("null", out);
     fputs(",\n  \"battery_known\": ", out);
     fputs(d->batteryKnown ? "true" : "false", out);
     fputs(",\n  \"battery_power_mw\": ", out);
@@ -270,7 +270,7 @@ static void emitJson(FILE *out, const PianoTopState *st, const PianoPowerDisplay
     fputs("\n}\n", out);
 }
 
-static void emitText(FILE *out, const PianoTopState *st, const PianoPowerDisplay *d)
+static void emitText(FILE *out, const PianoTopState *st, const PowerDisplay *d)
 {
     fprintf(out, "piano-top: board=%s soc=%s\n",
             st->board[0] ? st->board : "unknown",
@@ -292,7 +292,7 @@ static void emitText(FILE *out, const PianoTopState *st, const PianoPowerDisplay
     fputc('\n', out);
 
     fprintf(out, "power: primary=%s", powerSourceName(d->primarySource));
-    if (d->primarySource != PIANO_POWER_SRC_UNKNOWN) {
+    if (d->primarySource != POWER_SRC_UNKNOWN) {
         fprintf(out, "(%dmW)", (int)d->primaryMw);
     }
     if (d->batteryKnown) {
@@ -318,18 +318,18 @@ static int runSelfTest(void)
     int checks = 0;
     int fails = 0;
     PianoTopState st;
-    PianoPowerDisplay d;
+    PowerDisplay d;
 
 #define ST_CHECK(expr) do { ++checks; if (!(expr)) { ++fails; fprintf(stderr, "FAIL: %s\n", #expr); } } while (0)
 
     /* 1. Unknown snapshot never fabricates 0 W. */
     memset(&st, 0, sizeof(st));
     parseBuffer(&st, "board=piano\nsoc=SM8750\n");
-    pianoPowerCompute(&st.power, &d);
+    powerSampleCompute(&st.power, &d);
     ST_CHECK(strcmp(st.board, "piano") == 0);
     ST_CHECK(strcmp(st.soc, "SM8750") == 0);
     ST_CHECK(!d.batteryKnown);
-    ST_CHECK(d.primarySource == PIANO_POWER_SRC_UNKNOWN);
+    ST_CHECK(d.primarySource == POWER_SRC_UNKNOWN);
     ST_CHECK(!d.showSystemLoad);
 
     /* 2. Online contract-only (no measured IBUS): never claims contract as input or load. */
@@ -339,10 +339,10 @@ static int runSelfTest(void)
                 "batt.pack0_mv=4000\nbatt.pack0_ma=-1000\n"
                 "batt.pack1_mv=4000\nbatt.pack1_ma=-500\n"
                 "power.contract_mv=9000\npower.contract_ma=3000\n");
-    pianoPowerCompute(&st.power, &d);
+    powerSampleCompute(&st.power, &d);
     ST_CHECK(d.batteryKnown && d.batteryPowerMw == -6000);
     ST_CHECK(d.systemPowerInMw == 0u && !d.showSystemLoad && d.showContract);
-    ST_CHECK(d.primarySource == PIANO_POWER_SRC_NET && d.primaryMw == -6000);
+    ST_CHECK(d.primarySource == POWER_SRC_NET && d.primaryMw == -6000);
 
     /* 3. Online with measured IBUS + thermals/GPU/dark-idle. */
     memset(&st, 0, sizeof(st));
@@ -353,7 +353,7 @@ static int runSelfTest(void)
                 "batt.pack0_mv=4000\nbatt.pack0_ma=1000\n"
                 "batt.pack1_mv=4000\nbatt.pack1_ma=1000\n"
                 "power.input_measured=1\npower.input_mv=9000\npower.input_ma=2000\n");
-    pianoPowerCompute(&st.power, &d);
+    powerSampleCompute(&st.power, &d);
     ST_CHECK(st.hasTempEacc && st.tempEaccMc == 41000);
     ST_CHECK(st.hasTempPacc && st.tempPaccMc == 44500);
     ST_CHECK(st.hasTempGpu && st.tempGpuMc == 39000);
@@ -362,7 +362,7 @@ static int runSelfTest(void)
     ST_CHECK(st.hasDarkIdle && st.darkIdleMask == 0x5u);
     ST_CHECK(d.systemPowerInMw == 18000u && d.batteryPowerMw == 8000);
     ST_CHECK(d.showSystemLoad && d.systemLoadMw == 10000u && !d.showContract);
-    ST_CHECK(d.primarySource == PIANO_POWER_SRC_INPUT && d.primaryMw == 18000);
+    ST_CHECK(d.primarySource == POWER_SRC_INPUT && d.primaryMw == 18000);
 
     /* 4. Offline battery discharge. */
     memset(&st, 0, sizeof(st));
@@ -370,10 +370,10 @@ static int runSelfTest(void)
                 "batt.source_known=1\nbatt.online=0\n"
                 "batt.pack0_mv=4000\nbatt.pack0_ma=-1500\n"
                 "batt.pack1_mv=4000\nbatt.pack1_ma=-500\n");
-    pianoPowerCompute(&st.power, &d);
+    powerSampleCompute(&st.power, &d);
     ST_CHECK(d.batteryKnown && d.batteryPowerMw == -8000);
     ST_CHECK(d.showSystemLoad && d.systemLoadMw == 8000u);
-    ST_CHECK(d.primarySource == PIANO_POWER_SRC_LOAD && d.primaryMw == 8000);
+    ST_CHECK(d.primarySource == POWER_SRC_LOAD && d.primaryMw == 8000);
 
 #undef ST_CHECK
     if (fails != 0) {
@@ -425,7 +425,7 @@ int main(int argc, char **argv)
     BOOL selfTest = (BOOL)0;
     int i;
     PianoTopState st;
-    PianoPowerDisplay d;
+    PowerDisplay d;
 
     for (i = 1; i < argc; ++i) {
         if (strcmp(argv[i], "--stdin") == 0) {
@@ -474,7 +474,7 @@ int main(int argc, char **argv)
         }
     }
 
-    pianoPowerCompute(&st.power, &d);
+    powerSampleCompute(&st.power, &d);
     if (useJson) {
         emitJson(stdout, &st, &d);
     } else {

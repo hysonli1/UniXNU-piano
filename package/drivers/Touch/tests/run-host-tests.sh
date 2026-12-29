@@ -34,7 +34,7 @@ echo "== Touch C11/C++20 header probes"
 #include "TouchHwAdapter.h"
 _Static_assert(sizeof(TouchPlatformOps) > 0, "ops struct");
 _Static_assert(sizeof(TouchHwAdapter) > 0, "hw adapter struct");
-int piano_touch_c11_probe(void) { return (int)PIANO_SW_TOUCH; }
+int piano_touch_c11_probe(void) { return (int)FEATURE_SW_TOUCH; }
 PROBE
 "$CXX" -std=c++20 -Wall -Wextra -Werror "${INCS[@]}" -x c++ -fsyntax-only - <<'PROBE'
 #include "types.h"

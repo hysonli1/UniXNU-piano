@@ -22,8 +22,8 @@
  * zero MMIO, zero IOKit.
  */
 #pragma once
-#ifndef PIANO_BOARD_POWER_MAP_H
-#define PIANO_BOARD_POWER_MAP_H
+#ifndef BOARD_POWER_MAP_H
+#define BOARD_POWER_MAP_H
 
 #include "types.h"
 
@@ -35,13 +35,13 @@
 #endif
 
 #if defined(__cplusplus) && (__cplusplus >= 201703L)
-#define PIANO_BOARD_POWER_CONSTEXPR inline constexpr
+#define BOARD_POWER_CONSTEXPR inline constexpr
 #elif defined(__cplusplus)
-#define PIANO_BOARD_POWER_CONSTEXPR static constexpr
+#define BOARD_POWER_CONSTEXPR static constexpr
 #elif defined(__GNUC__) || defined(__clang__)
-#define PIANO_BOARD_POWER_CONSTEXPR static const __attribute__((unused))
+#define BOARD_POWER_CONSTEXPR static const __attribute__((unused))
 #else
-#define PIANO_BOARD_POWER_CONSTEXPR static const
+#define BOARD_POWER_CONSTEXPR static const
 #endif
 
 #ifdef __cplusplus
@@ -52,16 +52,16 @@ extern "C" {
  * 1. SPMI0 PMIC Slaves
  * ============================================================================================ */
 
-#define PIANO_BOARD_SPMI_SID_MAX            ((UINT32)15u)
-#define PIANO_BOARD_SPMI_PMIC_COUNT         17u
+#define BOARD_SPMI_SID_MAX            ((UINT32)15u)
+#define BOARD_SPMI_PMIC_COUNT         17u
 
-typedef struct PianoBoardPmic {
+typedef struct BoardPmic {
     const CHAR8 *name;
     const CHAR8 *role;
     UINT32       sid; /* SID on SPMI0, 0..15 */
-} PianoBoardPmic;
+} BoardPmic;
 
-PIANO_BOARD_POWER_CONSTEXPR PianoBoardPmic kPianoSpmiPmics[PIANO_BOARD_SPMI_PMIC_COUNT] = {
+BOARD_POWER_CONSTEXPR BoardPmic kBoardSpmiPmics[BOARD_SPMI_PMIC_COUNT] = {
     { "pmk8550", "primary/xo/rtc", 0u },
     { "pm8550", "primary", 1u },
     { "pm8550vs_c", "bucks-c", 2u },
@@ -85,210 +85,210 @@ PIANO_BOARD_POWER_CONSTEXPR PianoBoardPmic kPianoSpmiPmics[PIANO_BOARD_SPMI_PMIC
  * 2. ADC5-Gen3 Channels (11 Core Thermistors + Key Voltage/Current/Temp Channels)
  * ============================================================================================ */
 
-typedef enum PianoBoardAdcKind {
-    PIANO_BOARD_ADC_THERMISTOR = 1u,
-    PIANO_BOARD_ADC_VOLTAGE    = 2u,
-    PIANO_BOARD_ADC_CURRENT    = 3u,
-    PIANO_BOARD_ADC_TEMP       = 4u,
-} PianoBoardAdcKind;
+typedef enum BoardAdcKind {
+    BOARD_ADC_THERMISTOR = 1u,
+    BOARD_ADC_VOLTAGE    = 2u,
+    BOARD_ADC_CURRENT    = 3u,
+    BOARD_ADC_TEMP       = 4u,
+} BoardAdcKind;
 
-typedef struct PianoBoardAdcChannel {
+typedef struct BoardAdcChannel {
     const CHAR8      *name;
     UINT16            code; /* SPMI SID in bits [11:8], channel in bits [7:0] */
-    PianoBoardAdcKind kind;
-} PianoBoardAdcChannel;
+    BoardAdcKind kind;
+} BoardAdcChannel;
 
-#define PIANO_BOARD_ADC_CHANNEL_COUNT     21u
-#define PIANO_BOARD_ADC_CORE_THERM_COUNT  11u
+#define BOARD_ADC_CHANNEL_COUNT     21u
+#define BOARD_ADC_CORE_THERM_COUNT  11u
 
-PIANO_BOARD_POWER_CONSTEXPR PianoBoardAdcChannel
-    kPianoBoardAdcChannels[PIANO_BOARD_ADC_CHANNEL_COUNT] = {
+BOARD_POWER_CONSTEXPR BoardAdcChannel
+    kBoardAdcChannels[BOARD_ADC_CHANNEL_COUNT] = {
         /* 11 core thermistors (indices 0..10). */
-        { "pmih010x_batt_therm",     (UINT16)0x744u, PIANO_BOARD_ADC_THERMISTOR },
-        { "pmih010x_conn_therm",     (UINT16)0x747u, PIANO_BOARD_ADC_THERMISTOR },
-        { "pmih010x_quiet_therm",    (UINT16)0x74Au, PIANO_BOARD_ADC_THERMISTOR },
-        { "pmih010x_charger1_therm", (UINT16)0x74Du, PIANO_BOARD_ADC_THERMISTOR },
-        { "pm8550_cpu_therm",        (UINT16)0x144u, PIANO_BOARD_ADC_THERMISTOR },
-        { "pm8550_flash_therm",      (UINT16)0x145u, PIANO_BOARD_ADC_THERMISTOR },
-        { "pm8550_wifi_therm",       (UINT16)0x146u, PIANO_BOARD_ADC_THERMISTOR },
-        { "pm8550_display_therm",    (UINT16)0x149u, PIANO_BOARD_ADC_THERMISTOR },
-        { "pm8550_backlight_therm",  (UINT16)0x14Au, PIANO_BOARD_ADC_THERMISTOR },
-        { "pm8550_conn_therm2",      (UINT16)0x14Bu, PIANO_BOARD_ADC_THERMISTOR },
-        { "pmk8550_xo_therm",        (UINT16)0x044u, PIANO_BOARD_ADC_THERMISTOR },
+        { "pmih010x_batt_therm",     (UINT16)0x744u, BOARD_ADC_THERMISTOR },
+        { "pmih010x_conn_therm",     (UINT16)0x747u, BOARD_ADC_THERMISTOR },
+        { "pmih010x_quiet_therm",    (UINT16)0x74Au, BOARD_ADC_THERMISTOR },
+        { "pmih010x_charger1_therm", (UINT16)0x74Du, BOARD_ADC_THERMISTOR },
+        { "pm8550_cpu_therm",        (UINT16)0x144u, BOARD_ADC_THERMISTOR },
+        { "pm8550_flash_therm",      (UINT16)0x145u, BOARD_ADC_THERMISTOR },
+        { "pm8550_wifi_therm",       (UINT16)0x146u, BOARD_ADC_THERMISTOR },
+        { "pm8550_display_therm",    (UINT16)0x149u, BOARD_ADC_THERMISTOR },
+        { "pm8550_backlight_therm",  (UINT16)0x14Au, BOARD_ADC_THERMISTOR },
+        { "pm8550_conn_therm2",      (UINT16)0x14Bu, BOARD_ADC_THERMISTOR },
+        { "pmk8550_xo_therm",        (UINT16)0x044u, BOARD_ADC_THERMISTOR },
 
         /* Auxiliary charger / die / VPH / VBAT / current channels. */
-        { "pmih010x_chg_temp",       (UINT16)0x710u, PIANO_BOARD_ADC_TEMP },
-        { "pmih010x_iin",            (UINT16)0x717u, PIANO_BOARD_ADC_CURRENT },
-        { "pmih010x_lite_die_temp",  (UINT16)0x718u, PIANO_BOARD_ADC_TEMP },
-        { "pmih010x_vph_pwr",        (UINT16)0x78Eu, PIANO_BOARD_ADC_VOLTAGE },
-        { "pmih010x_vbat_sns_qbg",   (UINT16)0x78Fu, PIANO_BOARD_ADC_VOLTAGE },
-        { "pmih010x_ichg_fb",        (UINT16)0x7A1u, PIANO_BOARD_ADC_CURRENT },
-        { "pm8550_vph_pwr",          (UINT16)0x18Eu, PIANO_BOARD_ADC_VOLTAGE },
-        { "pmk8550_die_temp",        (UINT16)0x003u, PIANO_BOARD_ADC_TEMP },
-        { "pm8550_die_temp",         (UINT16)0x103u, PIANO_BOARD_ADC_TEMP },
-        { "pmih010x_die_temp",       (UINT16)0x703u, PIANO_BOARD_ADC_TEMP },
+        { "pmih010x_chg_temp",       (UINT16)0x710u, BOARD_ADC_TEMP },
+        { "pmih010x_iin",            (UINT16)0x717u, BOARD_ADC_CURRENT },
+        { "pmih010x_lite_die_temp",  (UINT16)0x718u, BOARD_ADC_TEMP },
+        { "pmih010x_vph_pwr",        (UINT16)0x78Eu, BOARD_ADC_VOLTAGE },
+        { "pmih010x_vbat_sns_qbg",   (UINT16)0x78Fu, BOARD_ADC_VOLTAGE },
+        { "pmih010x_ichg_fb",        (UINT16)0x7A1u, BOARD_ADC_CURRENT },
+        { "pm8550_vph_pwr",          (UINT16)0x18Eu, BOARD_ADC_VOLTAGE },
+        { "pmk8550_die_temp",        (UINT16)0x003u, BOARD_ADC_TEMP },
+        { "pm8550_die_temp",         (UINT16)0x103u, BOARD_ADC_TEMP },
+        { "pmih010x_die_temp",       (UINT16)0x703u, BOARD_ADC_TEMP },
     };
 
 /* ============================================================================================
  * 3. RPMh Resources (APPS RSC)
  * ============================================================================================ */
 
-typedef enum PianoBoardRpmhKind {
-    PIANO_BOARD_RPMH_ARC = 1u, /* ARC level resource, e.g. gfx.lvl / cx.lvl */
-    PIANO_BOARD_RPMH_BCM = 2u, /* BCM bus clock resource, e.g. MC4 / SH5 */
-} PianoBoardRpmhKind;
+typedef enum BoardRpmhKind {
+    BOARD_RPMH_ARC = 1u, /* ARC level resource, e.g. gfx.lvl / cx.lvl */
+    BOARD_RPMH_BCM = 2u, /* BCM bus clock resource, e.g. MC4 / SH5 */
+} BoardRpmhKind;
 
-typedef struct PianoBoardRpmhResource {
+typedef struct BoardRpmhResource {
     const CHAR8        *name; /* exact AOP cmd-db resource name, <= 8 chars */
-    PianoBoardRpmhKind  kind;
+    BoardRpmhKind  kind;
     const CHAR8        *subsystem;
-} PianoBoardRpmhResource;
+} BoardRpmhResource;
 
-#define PIANO_BOARD_RPMH_RESOURCE_COUNT 6u
+#define BOARD_RPMH_RESOURCE_COUNT 6u
 
-PIANO_BOARD_POWER_CONSTEXPR PianoBoardRpmhResource
-    kPianoRpmhResources[PIANO_BOARD_RPMH_RESOURCE_COUNT] = {
-        { "gfx.lvl", PIANO_BOARD_RPMH_ARC, "gpu" },
-        { "cx.lvl", PIANO_BOARD_RPMH_ARC, "cpu" },
-        { "mx.lvl", PIANO_BOARD_RPMH_ARC, "cpu" },
-        { "mmcx.lvl", PIANO_BOARD_RPMH_ARC, "camera/display" },
-        { "MC4", PIANO_BOARD_RPMH_BCM, "ddr" },
-        { "SH5", PIANO_BOARD_RPMH_BCM, "llcc" },
+BOARD_POWER_CONSTEXPR BoardRpmhResource
+    kBoardRpmhResources[BOARD_RPMH_RESOURCE_COUNT] = {
+        { "gfx.lvl", BOARD_RPMH_ARC, "gpu" },
+        { "cx.lvl", BOARD_RPMH_ARC, "cpu" },
+        { "mx.lvl", BOARD_RPMH_ARC, "cpu" },
+        { "mmcx.lvl", BOARD_RPMH_ARC, "camera/display" },
+        { "MC4", BOARD_RPMH_BCM, "ddr" },
+        { "SH5", BOARD_RPMH_BCM, "llcc" },
     };
 
 /* ============================================================================================
  * 4. 12G Memory Map: DRAM, XNU Window, /pram
  * ============================================================================================ */
 
-#define PIANO_BOARD_DDR_TOP                 0xB00000000ULL
-#define PIANO_BOARD_DDR_CLASS_BYTES         (12ULL * 1024ULL * 1024ULL * 1024ULL) /* nominal 12G class */
-#define PIANO_BOARD_HIGH_DRAM_BASE          0x800000000ULL /* high DRAM: base + class = top */
-#define PIANO_BOARD_LOW_DRAM_BASE           0x80000000ULL /* low 2 GiB DRAM window */
-#define PIANO_BOARD_LOW4G_TOP               0x100000000ULL
+#define BOARD_DDR_TOP                 0xB00000000ULL
+#define BOARD_DDR_CLASS_BYTES         (12ULL * 1024ULL * 1024ULL * 1024ULL) /* nominal 12G class */
+#define BOARD_HIGH_DRAM_BASE          0x800000000ULL /* high DRAM: base + class = top */
+#define BOARD_LOW_DRAM_BASE           0x80000000ULL /* low 2 GiB DRAM window */
+#define BOARD_LOW4G_TOP               0x100000000ULL
 
 /* XNU contiguous window (dts memory@8c0000000 reg = <0x8 0xc0000000 0x2 0x40000000>). */
-#define PIANO_BOARD_XNU_WINDOW_BASE         0x8C0000000ULL
-#define PIANO_BOARD_XNU_WINDOW_SIZE         0x240000000ULL /* 9216 MiB = 9 GiB */
-#define PIANO_BOARD_XNU_DARWINBOOT_SIZE_MIB 9212u
-#define PIANO_BOARD_XNU_DARWINBOOT_BYTES    (9212ULL * 1024ULL * 1024ULL)
+#define BOARD_XNU_WINDOW_BASE         0x8C0000000ULL
+#define BOARD_XNU_WINDOW_SIZE         0x240000000ULL /* 9216 MiB = 9 GiB */
+#define BOARD_XNU_DARWINBOOT_SIZE_MIB 9212u
+#define BOARD_XNU_DARWINBOOT_BYTES    (9212ULL * 1024ULL * 1024ULL)
 
 /* /pram panic region: last-but-one MiB just below the 12G DRAM top, inside the XNU window. */
-#define PIANO_BOARD_PRAM_BASE               0xAFFE00000ULL
-#define PIANO_BOARD_PRAM_SIZE               0x00100000ULL /* 1 MiB */
+#define BOARD_PRAM_BASE               0xAFFE00000ULL
+#define BOARD_PRAM_SIZE               0x00100000ULL /* 1 MiB */
 
 /* ============================================================================================
  * 5. Reserved Memory Table (Low-4G Firmware Map + Named Children + 12G Windows)
  * ============================================================================================ */
 
-typedef enum PianoBoardMemKind {
-    PIANO_BOARD_MEM_FIRMWARE   = 1u, /* top-level firmware memory window below 4 GiB */
-    PIANO_BOARD_MEM_CONTAINER  = 2u, /* top-level window containing named CHILD rows */
-    PIANO_BOARD_MEM_CHILD      = 3u, /* named carveout contained in `parent` */
-    PIANO_BOARD_MEM_XNU_WINDOW = 4u, /* XNU contiguous DRAM window (above 4 GiB) */
-    PIANO_BOARD_MEM_PRAM       = 5u, /* /pram inside the XNU window */
-} PianoBoardMemKind;
+typedef enum BoardMemKind {
+    BOARD_MEM_FIRMWARE   = 1u, /* top-level firmware memory window below 4 GiB */
+    BOARD_MEM_CONTAINER  = 2u, /* top-level window containing named CHILD rows */
+    BOARD_MEM_CHILD      = 3u, /* named carveout contained in `parent` */
+    BOARD_MEM_XNU_WINDOW = 4u, /* XNU contiguous DRAM window (above 4 GiB) */
+    BOARD_MEM_PRAM       = 5u, /* /pram inside the XNU window */
+} BoardMemKind;
 
-typedef struct PianoBoardReservedMem {
+typedef struct BoardReservedMem {
     const CHAR8        *name;
     const CHAR8        *subsystem;
     UINT64              physBase;
     UINT64              size;
     BOOL                noMap;
-    PianoBoardMemKind   kind;
+    BoardMemKind   kind;
     const CHAR8        *parent; /* NULL unless kind == CHILD / PRAM */
-} PianoBoardReservedMem;
+} BoardReservedMem;
 
-#define PIANO_BOARD_RESERVED_MEM_COUNT 39u
+#define BOARD_RESERVED_MEM_COUNT 39u
 
-PIANO_BOARD_POWER_CONSTEXPR PianoBoardReservedMem
-    kPianoReservedMemory[PIANO_BOARD_RESERVED_MEM_COUNT] = {
+BOARD_POWER_CONSTEXPR BoardReservedMem
+    kBoardReservedMemory[BOARD_RESERVED_MEM_COUNT] = {
         { "gunyah_hyp", "el2", 0x80000000ULL, 0x01200000ULL, TRUE,
-          PIANO_BOARD_MEM_FIRMWARE, NULL },
+          BOARD_MEM_FIRMWARE, NULL },
         { "rsrv0", "firmware", 0x81960000ULL, 0x000A0000ULL, TRUE,
-          PIANO_BOARD_MEM_FIRMWARE, NULL },
+          BOARD_MEM_FIRMWARE, NULL },
         { "xbl_dt", "firmware", 0x81A00000ULL, 0x00040000ULL, TRUE,
-          PIANO_BOARD_MEM_FIRMWARE, NULL },
+          BOARD_MEM_FIRMWARE, NULL },
         { "aop", "aop", 0x81C00000ULL, 0x000A0000ULL, TRUE,
-          PIANO_BOARD_MEM_CONTAINER, NULL },
+          BOARD_MEM_CONTAINER, NULL },
         { "aop_cmd_db_mem", "rpmh", 0x81C60000ULL, 0x00020000ULL, TRUE,
-          PIANO_BOARD_MEM_CHILD, "aop" },
+          BOARD_MEM_CHILD, "aop" },
         { "uefi_log", "firmware", 0x81CE4000ULL, 0x00010000ULL, TRUE,
-          PIANO_BOARD_MEM_FIRMWARE, NULL },
+          BOARD_MEM_FIRMWARE, NULL },
         { "smem_mem", "ipc", 0x81D00000ULL, 0x00200000ULL, TRUE,
-          PIANO_BOARD_MEM_FIRMWARE, NULL },
+          BOARD_MEM_FIRMWARE, NULL },
         { "pdp_ns", "firmware", 0x81F00000ULL, 0x00100000ULL, TRUE,
-          PIANO_BOARD_MEM_FIRMWARE, NULL },
+          BOARD_MEM_FIRMWARE, NULL },
         { "pvm_fw", "firmware", 0x824A0000ULL, 0x00100000ULL, TRUE,
-          PIANO_BOARD_MEM_FIRMWARE, NULL },
+          BOARD_MEM_FIRMWARE, NULL },
         { "global_sync", "firmware", 0x82600000ULL, 0x00100000ULL, TRUE,
-          PIANO_BOARD_MEM_FIRMWARE, NULL },
+          BOARD_MEM_FIRMWARE, NULL },
         { "pil_reserved", "firmware", 0x89E00000ULL, 0x19700000ULL, TRUE,
-          PIANO_BOARD_MEM_CONTAINER, NULL },
+          BOARD_MEM_CONTAINER, NULL },
         { "mpss", "modem", 0x8BA00000ULL, 0x0F600000ULL, TRUE,
-          PIANO_BOARD_MEM_CHILD, "pil_reserved" },
+          BOARD_MEM_CHILD, "pil_reserved" },
         { "spss", "security", 0x9B0A0000ULL, 0x001E0000ULL, TRUE,
-          PIANO_BOARD_MEM_CHILD, "pil_reserved" },
+          BOARD_MEM_CHILD, "pil_reserved" },
         { "video", "video", 0x9C300000ULL, 0x00800000ULL, TRUE,
-          PIANO_BOARD_MEM_CHILD, "pil_reserved" },
+          BOARD_MEM_CHILD, "pil_reserved" },
         { "cvp", "cvp", 0x9CB00000ULL, 0x00700000ULL, TRUE,
-          PIANO_BOARD_MEM_CHILD, "pil_reserved" },
+          BOARD_MEM_CHILD, "pil_reserved" },
         { "cdsp", "cdsp", 0x9D200000ULL, 0x01900000ULL, TRUE,
-          PIANO_BOARD_MEM_CHILD, "pil_reserved" },
+          BOARD_MEM_CHILD, "pil_reserved" },
         { "soccp", "soccp", 0x9EC00000ULL, 0x00180000ULL, TRUE,
-          PIANO_BOARD_MEM_CHILD, "pil_reserved" },
+          BOARD_MEM_CHILD, "pil_reserved" },
         { "adsp", "adsp", 0x9EE00000ULL, 0x04580000ULL, TRUE,
-          PIANO_BOARD_MEM_CHILD, "pil_reserved" },
+          BOARD_MEM_CHILD, "pil_reserved" },
         { "display_demura", "display", 0xA3500000ULL, 0x02C80000ULL, TRUE,
-          PIANO_BOARD_MEM_FIRMWARE, NULL },
+          BOARD_MEM_FIRMWARE, NULL },
         { "fd_reserved", "uefi", 0xA7000000ULL, 0x00100000ULL, FALSE,
-          PIANO_BOARD_MEM_FIRMWARE, NULL },
+          BOARD_MEM_FIRMWARE, NULL },
         { "uefi_fd", "uefi", 0xA7100000ULL, 0x00300000ULL, FALSE,
-          PIANO_BOARD_MEM_FIRMWARE, NULL },
+          BOARD_MEM_FIRMWARE, NULL },
         { "uefi_fd_reserved", "uefi", 0xA7400000ULL, 0x00200000ULL, FALSE,
-          PIANO_BOARD_MEM_FIRMWARE, NULL },
+          BOARD_MEM_FIRMWARE, NULL },
         { "cpu_vectors", "uefi", 0xA7600000ULL, 0x00001000ULL, FALSE,
-          PIANO_BOARD_MEM_FIRMWARE, NULL },
+          BOARD_MEM_FIRMWARE, NULL },
         { "info_blk", "uefi", 0xA7601000ULL, 0x00001000ULL, FALSE,
-          PIANO_BOARD_MEM_FIRMWARE, NULL },
+          BOARD_MEM_FIRMWARE, NULL },
         { "mmu_page_tables", "uefi", 0xA7602000ULL, 0x00003000ULL, FALSE,
-          PIANO_BOARD_MEM_FIRMWARE, NULL },
+          BOARD_MEM_FIRMWARE, NULL },
         { "log_buffer", "uefi", 0xA7605000ULL, 0x00008000ULL, FALSE,
-          PIANO_BOARD_MEM_FIRMWARE, NULL },
+          BOARD_MEM_FIRMWARE, NULL },
         { "uefi_stack", "uefi", 0xA760D000ULL, 0x00040000ULL, FALSE,
-          PIANO_BOARD_MEM_FIRMWARE, NULL },
+          BOARD_MEM_FIRMWARE, NULL },
         { "sec_heap", "uefi", 0xA764D000ULL, 0x0008C000ULL, FALSE,
-          PIANO_BOARD_MEM_FIRMWARE, NULL },
+          BOARD_MEM_FIRMWARE, NULL },
         { "sched_heap", "uefi", 0xA76D9000ULL, 0x00400000ULL, FALSE,
-          PIANO_BOARD_MEM_FIRMWARE, NULL },
+          BOARD_MEM_FIRMWARE, NULL },
         { "fv_region", "uefi", 0xA7AD9000ULL, 0x00400000ULL, FALSE,
-          PIANO_BOARD_MEM_FIRMWARE, NULL },
+          BOARD_MEM_FIRMWARE, NULL },
         { "uefi_resv", "uefi", 0xA7ED9000ULL, 0x00127000ULL, FALSE,
-          PIANO_BOARD_MEM_FIRMWARE, NULL },
+          BOARD_MEM_FIRMWARE, NULL },
         { "kernel", "uefi", 0xA8000000ULL, 0x10000000ULL, FALSE,
-          PIANO_BOARD_MEM_FIRMWARE, NULL },
+          BOARD_MEM_FIRMWARE, NULL },
         { "xbl_ramdump", "firmware", 0xB8000000ULL, 0x001C0000ULL, TRUE,
-          PIANO_BOARD_MEM_FIRMWARE, NULL },
+          BOARD_MEM_FIRMWARE, NULL },
         { "dbi_dump", "firmware", 0xB81C0000ULL, 0x05770000ULL, TRUE,
-          PIANO_BOARD_MEM_FIRMWARE, NULL },
+          BOARD_MEM_FIRMWARE, NULL },
         { "dxe_heap", "uefi", 0xBD930000ULL, 0x1A5D0000ULL, FALSE,
-          PIANO_BOARD_MEM_FIRMWARE, NULL },
+          BOARD_MEM_FIRMWARE, NULL },
         { "Piano_Log", "uefi-log", 0xD7F00000ULL, 0x00100000ULL, FALSE,
-          PIANO_BOARD_MEM_FIRMWARE, NULL },
+          BOARD_MEM_FIRMWARE, NULL },
         { "splash_region", "display", 0xFC800000ULL, 0x02B00000ULL, TRUE,
-          PIANO_BOARD_MEM_FIRMWARE, NULL },
+          BOARD_MEM_FIRMWARE, NULL },
 
         /* Above 4 GiB: the 12G SKU XNU window and the /pram carveout inside it. */
-        { "xnu_window", "xnu", PIANO_BOARD_XNU_WINDOW_BASE, PIANO_BOARD_XNU_WINDOW_SIZE, FALSE,
-          PIANO_BOARD_MEM_XNU_WINDOW, NULL },
-        { "pram", "xnu-panic", PIANO_BOARD_PRAM_BASE, PIANO_BOARD_PRAM_SIZE, TRUE,
-          PIANO_BOARD_MEM_PRAM, "xnu_window" },
+        { "xnu_window", "xnu", BOARD_XNU_WINDOW_BASE, BOARD_XNU_WINDOW_SIZE, FALSE,
+          BOARD_MEM_XNU_WINDOW, NULL },
+        { "pram", "xnu-panic", BOARD_PRAM_BASE, BOARD_PRAM_SIZE, TRUE,
+          BOARD_MEM_PRAM, "xnu_window" },
     };
 
 /* ============================================================================================
  * 6. Pure Helpers
  * ============================================================================================ */
 
-static inline BOOL pianoBoardMemRangesOverlap(UINT64 baseA, UINT64 sizeA, UINT64 baseB,
+static inline BOOL boardMemRangesOverlap(UINT64 baseA, UINT64 sizeA, UINT64 baseB,
                                               UINT64 sizeB)
 {
     if ((sizeA == 0u) || (sizeB == 0u)) {
@@ -297,7 +297,7 @@ static inline BOOL pianoBoardMemRangesOverlap(UINT64 baseA, UINT64 sizeA, UINT64
     return ((baseA < (baseB + sizeB)) && (baseB < (baseA + sizeA))) ? TRUE : FALSE;
 }
 
-static inline BOOL pianoBoardMemContains(UINT64 outerBase, UINT64 outerSize, UINT64 innerBase,
+static inline BOOL boardMemContains(UINT64 outerBase, UINT64 outerSize, UINT64 innerBase,
                                          UINT64 innerSize)
 {
     return ((innerBase >= outerBase) && (innerSize <= outerSize) &&

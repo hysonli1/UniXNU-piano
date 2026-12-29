@@ -6,16 +6,16 @@
 #include "types.h"
 #include "time/ArchTimer.h"
 
-#if defined(PIANO_TIME_ARCH_COUNTER)
+#if defined(ARCH_TIMER_ARCH_COUNTER)
 
-extern "C" UINT64 pianoTimeNowTicks(VOID)
+extern "C" UINT64 archTimerNowTicks(VOID)
 {
     UINT64 ticks;
     __asm__ __volatile__("mrs %0, cntvct_el0" : "=r"(ticks));
     return ticks;
 }
 
-extern "C" UINT64 pianoTimeFreq(VOID)
+extern "C" UINT64 archTimerFreq(VOID)
 {
     UINT64 freq;
     __asm__ __volatile__("mrs %0, cntfrq_el0" : "=r"(freq));
@@ -25,42 +25,42 @@ extern "C" UINT64 pianoTimeFreq(VOID)
 #else
 
 extern "C" {
-UINT64 g_pianoTimeHostTicks;
-UINT64 g_pianoTimeHostFreq = PIANO_TIME_CNTFRQ_HZ;
+UINT64 g_archTimerHostTicks;
+UINT64 g_archTimerHostFreq = ARCH_TIMER_CNTFRQ_HZ;
 
-UINT64 pianoTimeNowTicks(VOID)
+UINT64 archTimerNowTicks(VOID)
 {
-    return __atomic_load_n(&g_pianoTimeHostTicks, __ATOMIC_RELAXED);
+    return __atomic_load_n(&g_archTimerHostTicks, __ATOMIC_RELAXED);
 }
 
-UINT64 pianoTimeFreq(VOID)
+UINT64 archTimerFreq(VOID)
 {
-    return __atomic_load_n(&g_pianoTimeHostFreq, __ATOMIC_RELAXED);
+    return __atomic_load_n(&g_archTimerHostFreq, __ATOMIC_RELAXED);
 }
 
-VOID pianoTimeHostSetTicks(UINT64 ticks)
+VOID archTimerHostSetTicks(UINT64 ticks)
 {
-    __atomic_store_n(&g_pianoTimeHostTicks, ticks, __ATOMIC_RELAXED);
+    __atomic_store_n(&g_archTimerHostTicks, ticks, __ATOMIC_RELAXED);
 }
 
-VOID pianoTimeHostSetFreq(UINT64 freqHz)
+VOID archTimerHostSetFreq(UINT64 freqHz)
 {
-    __atomic_store_n(&g_pianoTimeHostFreq, freqHz, __ATOMIC_RELAXED);
+    __atomic_store_n(&g_archTimerHostFreq, freqHz, __ATOMIC_RELAXED);
 }
 
-VOID pianoTimeHostAdvance(UINT64 deltaTicks)
+VOID archTimerHostAdvance(UINT64 deltaTicks)
 {
-    (VOID)__atomic_add_fetch(&g_pianoTimeHostTicks, deltaTicks, __ATOMIC_RELAXED);
+    (VOID)__atomic_add_fetch(&g_archTimerHostTicks, deltaTicks, __ATOMIC_RELAXED);
 }
 
-UINT64 pianoTimeHostGetTicks(VOID)
+UINT64 archTimerHostGetTicks(VOID)
 {
-    return __atomic_load_n(&g_pianoTimeHostTicks, __ATOMIC_RELAXED);
+    return __atomic_load_n(&g_archTimerHostTicks, __ATOMIC_RELAXED);
 }
 
-UINT64 pianoTimeHostGetFreq(VOID)
+UINT64 archTimerHostGetFreq(VOID)
 {
-    return __atomic_load_n(&g_pianoTimeHostFreq, __ATOMIC_RELAXED);
+    return __atomic_load_n(&g_archTimerHostFreq, __ATOMIC_RELAXED);
 }
 }
 
