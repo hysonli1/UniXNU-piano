@@ -80,7 +80,7 @@ static inline BOOL qcomRegIoValid(const QcomRegIo *io)
 
 /* ============================================================================================
  * 2. Clock controllers
- *    FDT: clock-controller@100000 / @af00000 / @3d90000 / @aaf0000 / @ade0000.
+ *    FDT: clock-controller@100000 / @af00000 / @3d90000 / @aaf0000 / @f204008 (tcsrcc).
  * ============================================================================================ */
 #define QCOM_SOC_GCC_BASE                   0x00100000ULL
 #define QCOM_SOC_GCC_SIZE                   ((UINT32)0x001F4200u)
@@ -91,8 +91,8 @@ static inline BOOL qcomRegIoValid(const QcomRegIo *io)
 #define QCOM_SOC_GPUCC_SIZE                 ((UINT32)0x00009800u)
 #define QCOM_SOC_VIDEOCC_BASE               0x0AAF0000ULL
 #define QCOM_SOC_VIDEOCC_SIZE               ((UINT32)0x00010000u)
-#define QCOM_SOC_CAMCC_BASE                 0x0ADE0000ULL
-#define QCOM_SOC_CAMCC_SIZE                 ((UINT32)0x00020000u)
+#define QCOM_SOC_TCSRCC_BASE                0x0F204008ULL
+#define QCOM_SOC_TCSRCC_SIZE                ((UINT32)0x00003004u)
 
 /* ============================================================================================
  * 3. TLMM pin controllers
@@ -212,6 +212,7 @@ static inline UINT64 QcomSocSpmiIntrBase(UINT32 bus)
 #define QCOM_SOC_IPCC_SIZE                  ((UINT32)0x00001000u)
 #define QCOM_SOC_IPCC_GIC_SPI               ((UINT32)0x000000E5u) /* 229 */
 #define QCOM_SOC_IPCC_GIC_INTID             QCOM_SOC_SPI_TO_INTID(QCOM_SOC_IPCC_GIC_SPI)
+#define QCOM_SOC_TCSR_BASE                  0x01FC0000ULL   /* syscon@1fc0000, 0x30000 */
 
 #define QCOM_SOC_TCSR_MUTEX_BASE            0x01F40000ULL
 #define QCOM_SOC_TCSR_MUTEX_SIZE            ((UINT32)0x00020000u)
@@ -227,7 +228,7 @@ static inline UINT64 QcomSocSpmiIntrBase(UINT32 bus)
 #define QCOM_SOC_APPS_SMMU_BASE             0x15000000ULL
 #define QCOM_SOC_APPS_SMMU_SIZE             ((UINT32)0x00100000u)
 #define QCOM_SOC_KGSL_SMMU_BASE             0x03DA0000ULL
-#define QCOM_SOC_KGSL_SMMU_SIZE             ((UINT32)0x00010000u)
+#define QCOM_SOC_KGSL_SMMU_SIZE             ((UINT32)0x00040000u) /* sm8750.dtsi gpu_smmu reg */
 
 /* ============================================================================================
  * 9. TSENS v2: four controllers, TM (0x1FF) and SROT (0x1FF) each.
@@ -261,8 +262,18 @@ static inline UINT64 QcomSocSpmiIntrBase(UINT32 bus)
 #define QCOM_SOC_SCMI_PROTO_PERF            0x13u
 #define QCOM_SOC_SCMI_PROTO_CLK             0x14u
 #define QCOM_SOC_SCMI_PROTO_QCOM            0x80u
-/* The CPUCP mailbox doorbell register is SoC integration; its address is TBD-LIGHTUP and
- * is supplied by the caller (QcomScmiChannel.ring callback). */
+
+/* CPUCP transport: cpucp@17830000 (qcom,cpucp-v2), rx @ 0x16430000 (0x4C08) and
+ * tx @ 0x17830000 (0x300), GIC SPI 26; SCMI mbox channels tx 0 / rx 2 (sun.dtsi).
+ * The doorbell write itself is supplied by the caller as QcomScmiIo.ring(). */
+#define QCOM_SOC_CPUCP_RX_BASE              0x16430000ULL
+#define QCOM_SOC_CPUCP_RX_SIZE              ((UINT32)0x00004C08u)
+#define QCOM_SOC_CPUCP_TX_BASE              0x17830000ULL
+#define QCOM_SOC_CPUCP_TX_SIZE              ((UINT32)0x00000300u)
+#define QCOM_SOC_CPUCP_GIC_SPI              ((UINT32)26u)
+#define QCOM_SOC_CPUCP_GIC_INTID            QCOM_SOC_SPI_TO_INTID(QCOM_SOC_CPUCP_GIC_SPI)
+#define QCOM_SOC_SCMI_MBOX_TX_CH            0u
+#define QCOM_SOC_SCMI_MBOX_RX_CH            2u
 
 /* ============================================================================================
  * 11. UFS (UFSHCI 4.0 + QMP UFS PHY)
@@ -338,13 +349,6 @@ static inline UINT64 QcomSocSpmiIntrBase(UINT32 bus)
 #define QCOM_SOC_DSI1_PLL_BASE              0x0AE97500ULL
 #define QCOM_SOC_DSI1_PLL_SIZE              ((UINT32)0x00000400u)
 
-#define QCOM_SOC_IRIS35_VIDC_BASE           0x0AA00000ULL
-#define QCOM_SOC_IRIS35_VIDC_SIZE           ((UINT32)0x000F0000u)
-#define QCOM_SOC_IRIS35_VIDC_GIC_SPI        ((UINT32)0x000000AEu) /* 174 */
-#define QCOM_SOC_IRIS35_VIDC_GIC_INTID      QCOM_SOC_SPI_TO_INTID(QCOM_SOC_IRIS35_VIDC_GIC_SPI)
-#define QCOM_SOC_CVP_EVASS_BASE             0x0AB00000ULL
-#define QCOM_SOC_CVP_EVASS_SIZE             ((UINT32)0x00010000u) /* TBD-LIGHTUP */
-
 #define QCOM_SOC_GPU_GX_BASE                0x03D00000ULL
 #define QCOM_SOC_GPU_GX_SIZE                ((UINT32)0x00040000u)
 #define QCOM_SOC_GPU_GX_GIC_SPI             ((UINT32)300u)
@@ -376,5 +380,27 @@ static inline UINT64 QcomSocSpmiIntrBase(UINT32 bus)
 #define QCOM_SOC_SOCCP_SIZE                 ((UINT32)0x00010000u)
 #define QCOM_SOC_SPSS_BASE                  0x01880000ULL
 #define QCOM_SOC_SPSS_SIZE                  ((UINT32)0x00001000u) /* TBD-LIGHTUP */
+
+/* ============================================================================================
+ * 15. QFPROM, LLCC and RNG (shared SoC peripherals)
+ *    FDT: qfprom@221c8000 (0x1000, gpu_speed_bin @0x138 bits 0..8),
+ *    cache-controller@24800000 (6 x 0x200000 banks, GIC SPI 266), rng@10c3000 (0x1000).
+ * ============================================================================================ */
+#define QCOM_SOC_QFPROM_BASE                0x221C8000ULL
+#define QCOM_SOC_QFPROM_SIZE                ((UINT32)0x00001000u)
+#define QCOM_SOC_QFPROM_GPU_SPEED_BIN_OFF   0x0138u
+#define QCOM_SOC_QFPROM_GPU_SPEED_BIN_BITS  9u
+
+#define QCOM_SOC_LLCC0_BASE                 0x24800000ULL
+#define QCOM_SOC_LLCC1_BASE                 0x25800000ULL
+#define QCOM_SOC_LLCC2_BASE                 0x24C00000ULL
+#define QCOM_SOC_LLCC3_BASE                 0x25C00000ULL
+#define QCOM_SOC_LLCC_BCAST_OR_BASE         0x26800000ULL
+#define QCOM_SOC_LLCC_BCAST_AND_BASE        0x26C00000ULL
+#define QCOM_SOC_LLCC_BANK_SIZE             ((UINT32)0x00200000u)
+#define QCOM_SOC_LLCC_GIC_SPI               ((UINT32)266u)
+
+#define QCOM_SOC_RNG_BASE                   0x010C3000ULL
+#define QCOM_SOC_RNG_SIZE                   ((UINT32)0x00001000u)
 
 #endif /* QCOM_SOC_CONFIG_H */

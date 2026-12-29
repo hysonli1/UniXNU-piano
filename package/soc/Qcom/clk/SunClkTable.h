@@ -4,8 +4,9 @@
  * Every entry carries `verified`:
  *   TRUE   offset/bits were read from the SM8750 register facts (GCC branch vote words,
  *          UFS/USB/PCIe branch offsets from the SM8750 GCC fact tables; DISPCC branch and
- *          AUX/PIPE sources from the piano display capture notes).
- *   FALSE  placeholder reserved for bring-up calibration; the numeric fields are zero and
+ *          AUX/PIPE sources from the piano display capture notes; DISPCC MDSS core GDSC
+ *          from dispcc-sun.c; TCSRCC clock-reference branches from tcsrcc-sun.c).
+ *   FALSE  reserved for future bring-up calibration; the numeric fields are zero and
  *          qcomSunClockEnable() refuses the entry. Never guess a clock bit: fill it from a
  *          real register capture and flip `verified` only then.
  *
@@ -28,7 +29,7 @@ typedef enum QcomSunClockController {
     QCOM_CLK_CTRL_DISPCC = 1,
     QCOM_CLK_CTRL_GPUCC = 2,
     QCOM_CLK_CTRL_VIDEOCC = 3,
-    QCOM_CLK_CTRL_CAMCC = 4,
+    QCOM_CLK_CTRL_TCSRCC = 4,
     QCOM_CLK_CTRL_COUNT = 5
 } QcomSunClockController;
 
@@ -124,11 +125,14 @@ static const QcomSunClock kQcomSunClockTable[] = {
     {"gpucc_branch_93a8",        QCOM_CLK_CTRL_GPUCC, QCOM_SUN_CLK_KIND_BRANCH, 0x93A8u, 0u, (BOOL)0, (BOOL)1},
     {"gpucc_branch_93e8",        QCOM_CLK_CTRL_GPUCC, QCOM_SUN_CLK_KIND_BRANCH, 0x93E8u, 0u, (BOOL)1, (BOOL)1},
 
-    /* ---- Placeholders: fill offset/bits from a real capture, then set verified ---------- */
-    {"dispcc_mdss_core_gdsc",    QCOM_CLK_CTRL_DISPCC, QCOM_SUN_CLK_KIND_GDSC,   0u, 0u, (BOOL)0, (BOOL)0},
-    {"videocc_mvs0_clk",         QCOM_CLK_CTRL_VIDEOCC, QCOM_SUN_CLK_KIND_BRANCH, 0u, 0u, (BOOL)0, (BOOL)0},
-    {"videocc_mvs0_gdsc",        QCOM_CLK_CTRL_VIDEOCC, QCOM_SUN_CLK_KIND_GDSC,   0u, 0u, (BOOL)0, (BOOL)0},
-    {"camcc_cam_ahb_clk",        QCOM_CLK_CTRL_CAMCC, QCOM_SUN_CLK_KIND_BRANCH,  0u, 0u, (BOOL)0, (BOOL)0},
+    /* ---- DISPCC MDSS core GDSC: dispcc-sun.c disp_cc_mdss_core_gdsc (.gdscr = 0x9000) ----- */
+    {"dispcc_mdss_core_gdsc",    QCOM_CLK_CTRL_DISPCC, QCOM_SUN_CLK_KIND_GDSC,   0x9000u, 0u, (BOOL)0, (BOOL)1},
+
+    /* ---- TCSRCC clock-reference branches: tcsrcc-sun.c enable_reg/halt_reg ---------------- */
+    {"tcsr_pcie_0_clkref_en",    QCOM_CLK_CTRL_TCSRCC, QCOM_SUN_CLK_KIND_BRANCH, 0x0000u, 0u, (BOOL)1, (BOOL)1},
+    {"tcsr_ufs_clkref_en",       QCOM_CLK_CTRL_TCSRCC, QCOM_SUN_CLK_KIND_BRANCH, 0x1000u, 0u, (BOOL)1, (BOOL)1},
+    {"tcsr_usb2_clkref_en",      QCOM_CLK_CTRL_TCSRCC, QCOM_SUN_CLK_KIND_BRANCH, 0x2000u, 0u, (BOOL)1, (BOOL)1},
+    {"tcsr_usb3_clkref_en",      QCOM_CLK_CTRL_TCSRCC, QCOM_SUN_CLK_KIND_BRANCH, 0x3000u, 0u, (BOOL)1, (BOOL)1},
 };
 
 #define QCOM_SUN_CLOCK_COUNT ((UINT32)(sizeof(kQcomSunClockTable) / sizeof(kQcomSunClockTable[0])))

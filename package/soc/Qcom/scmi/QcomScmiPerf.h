@@ -6,8 +6,10 @@
  *   PERF 0x13, CLK 0x14, QCOM 0x80.
  * Channel word offsets (SCMI shared memory): channel status +0x04 (bit0 FREE, bit1 ERROR),
  * flags +0x10, length +0x14, message header +0x18, payload +0x1C. Header: message id [7:0],
- * type [9:8], protocol [17:10], token [27:18]. The mailbox doorbell is integration-specific
- * (TBD-LIGHTUP) and supplied as QcomScmiIo.ring().
+ * type [9:8], protocol [17:10], token [27:18]. The CPUCP transport is cpucp@17830000
+ * (qcom,cpucp-v2): rx @ 0x16430000 (0x4C08), tx @ 0x17830000 (0x300), GIC SPI 26, SCMI mbox
+ * tx channel 0 / rx channel 2 (QCOM_SOC_CPUCP_* / QCOM_SOC_SCMI_MBOX_* in QcomSocConfig.h).
+ * The doorbell write itself is supplied as QcomScmiIo.ring().
  *
  * PERF: DOMAIN_ATTRIBUTES 0x3, DESCRIBE_LEVELS 0x4, LIMITS_SET 0x5, LIMITS_GET 0x6,
  * LEVEL_SET 0x7, LEVEL_GET 0x8. DESCRIBE_LEVELS returns {numLevels[11:0], flags} followed

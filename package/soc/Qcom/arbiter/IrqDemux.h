@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: BSD-2-Clause-Patent */
-/* PianoIrq.h — Layer 1 interrupt attachment, storm guard, and TLMM SPI 208 demux.
+/* IrqDemux.h — Layer 1 interrupt attachment, storm guard, and TLMM SPI 208 demux.
  *
  * Kernel builds bind PianoIrqHostOps to armcpu_spi_attach and GICD_ICENABLER; host tests
  * inject mocks so storm guarding and multi-pin summary dispatch are verified without

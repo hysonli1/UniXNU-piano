@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: BSD-2-Clause-Patent */
-/* QcomClk.h — SM8750 clock primitives: GCC/DISPCC/GPUCC/VIDEOCC branch votes, branch
+/* QcomClk.h — SM8750 clock primitives: GCC/DISPCC/GPUCC/TCSRCC branch votes, branch
  * enable with halt polling, and GDSC power-up/down.
  *
  * Scope (deliberately narrow, matching what bring-up needs before any OS clock framework):
@@ -12,7 +12,7 @@
  *   - no interface clears a vote bit: vote registers are shared by every driver whose
  *     branch they gate, so an AND-clear would switch off a neighbour's clock;
  *   - branch/GDSC writes happen only for callers that were handed the authority to do so
- *     (display and camera branches must never be collapsed from a peripheral probe);
+ *     (display branches must never be collapsed from a peripheral probe);
  *   - every function is pure over caller-supplied QcomRegIo callbacks; no mapping, no lock.
  */
 #pragma once

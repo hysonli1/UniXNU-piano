@@ -1,16 +1,16 @@
 # package/soc/Qcom/build.mk — Layer 1 SM8750 ("Sun v2" / "Pakala") SoC base, libQcom.a.
 #
-# 17 IP families: rpmh spmi clk pinctrl geni ipc scm smmu tsens adc scmi ufs usb
-#                pcie dpu gpr iris.
+# 16 IP families: rpmh spmi clk pinctrl geni ipc scm smmu tsens adc scmi ufs usb
+#                pcie dpu gpr.
 # Depends only on core/Common (types.h); zero IOKit/XNU, zero Board/driver includes,
 # zero heap allocation, zero static constructors.
 DEPS        := Common
 PROBE_TYPES := cxx,c
-INCS        := . arbiter rpmh spmi clk pinctrl geni ipc scm smmu tsens adc scmi ufs usb pcie dpu gpr iris core/Common
+INCS        := . arbiter rpmh spmi clk pinctrl geni ipc scm smmu tsens adc scmi ufs usb pcie dpu gpr core/Common
 
 # Verified core SoC primitives + shared bus arbiter / IRQ demux (compiled in lean kernel builds).
 QCOM_CORE_SRCS := \
-	arbiter/QcomBusArbiter.cpp arbiter/PianoIrq.cpp \
+	arbiter/QcomBusArbiter.cpp arbiter/IrqDemux.cpp \
 	rpmh/QcomRpmh.cpp \
 	spmi/QcomSpmiV7.cpp \
 	clk/QcomClk.cpp \
@@ -29,8 +29,7 @@ BRINGUP_SRCS := \
 	usb/QcomUsbHw.cpp \
 	pcie/QcomPcieRc.cpp \
 	dpu/QcomDpuScanout.cpp \
-	gpr/QcomGpr.c gpr/QcomLpass.c \
-	iris/QcomIris35Power.cpp
+	gpr/QcomGpr.c gpr/QcomLpass.c
 
 SRCS := $(QCOM_CORE_SRCS) $(BRINGUP_SRCS)
 
@@ -88,7 +87,6 @@ EXPORTS := \
 	qcomDpuProbeSnapshot qcomDpuFlipDualVig qcomDpuReadFrameCount qcomDpuReadCtlFlush \
 	qcomDpuReadVig0Addr \
 	qcomGprEncode qcomGprDecode qcomGprBasicResult qcomGprSpfInit qcomGprSpfNext \
-	qcomGprSpfReceive qcomGprSpfTimeout qcomSwrmReset qcomSwrmEnable \
-	qcomIris35PowerInit qcomIris35PowerOn qcomIris35PowerOff
+	qcomGprSpfReceive qcomGprSpfTimeout qcomSwrmReset qcomSwrmEnable
 
 include $(BUILD_MODULE)

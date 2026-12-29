@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: BSD-2-Clause-Patent */
-/* PianoIrq.cpp — Layer 1 interrupt attachment, storm guard, and TLMM SPI 208 demux. */
+/* IrqDemux.cpp — Layer 1 interrupt attachment, storm guard, and TLMM SPI 208 demux. */
 #include "types.h"
-#include "PianoIrq.h"
+#include "IrqDemux.h"
 
 namespace {
 

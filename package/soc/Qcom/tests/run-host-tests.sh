@@ -54,7 +54,7 @@ while IFS= read -r f; do
     OBJS="$OBJS $obj"
     COUNT=$((COUNT + 1))
 done < "$OUT/src.list"
-[ "$COUNT" -ge 27 ] || fail "expected at least 27 IP sources, compiled $COUNT"
+[ "$COUNT" -ge 29 ] || fail "expected at least 29 IP sources, compiled $COUNT"
 
 TEST_OBJ="$OUT/qcom_soc_test.o"
 clang++ -std=c++20 -Wall -Wextra -Werror -O2 -I"$COMMON" -I"$QCOM" -c "$HERE/qcom_soc_test.cpp" -o "$TEST_OBJ"

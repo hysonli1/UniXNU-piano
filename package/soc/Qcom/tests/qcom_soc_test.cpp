@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: BSD-2-Clause-Patent */
-/* qcom_soc_test.cpp — host unit tests for the 17 SM8750 (Sun v2 / Pakala) SoC IP modules.
+/* qcom_soc_test.cpp — host unit tests for the 16 SM8750 (Sun v2 / Pakala) SoC IP modules.
  * Compiled with clang++ -std=c++20 -Wall -Wextra -Werror together with every libQcom source. */
 #include "types.h"
 
@@ -35,9 +35,8 @@
 #include "dpu/QcomDpuScanout.h"
 #include "gpr/QcomGpr.h"
 #include "gpr/QcomLpassRegs.h"
-#include "iris/QcomIris35Power.h"
 #include "arbiter/QcomBusArbiter.h"
-#include "arbiter/PianoIrq.h"
+#include "arbiter/IrqDemux.h"
 
 #ifndef TRUE
 #define TRUE ((BOOL)1)
@@ -84,7 +83,7 @@ static void test_soc_config(void)
     CHECK(QCOM_SOC_GCC_BASE == 0x00100000ULL && QCOM_SOC_GCC_SIZE == 0x1F4200u);
     CHECK(QCOM_SOC_DISPCC_BASE == 0x0AF00000ULL && QCOM_SOC_DISPCC_MX_BASE == 0x0AF02000ULL);
     CHECK(QCOM_SOC_GPUCC_BASE == 0x03D90000ULL && QCOM_SOC_GPUCC_SIZE == 0x9800u);
-    CHECK(QCOM_SOC_VIDEOCC_BASE == 0x0AAF0000ULL && QCOM_SOC_CAMCC_BASE == 0x0ADE0000ULL);
+    CHECK(QCOM_SOC_VIDEOCC_BASE == 0x0AAF0000ULL);
     CHECK(QCOM_SOC_TLMM_BASE == 0x0F000000ULL && QCOM_SOC_TLMM_SIZE == 0x202000u);
     CHECK(QCOM_SOC_TLMM_GIC_SPI == 0xD0u && QCOM_SOC_TLMM_GIC_INTID == 240u);
     CHECK(QCOM_SOC_LPI_TLMM_BASE == 0x07760000ULL);
@@ -117,7 +116,6 @@ static void test_soc_config(void)
     CHECK(QCOM_SOC_MDSS_MDP_GIC_SPI == 0x53u && QCOM_SOC_MDSS_MDP_GIC_INTID == 115u);
     CHECK(QCOM_SOC_DSI0_BASE == 0x0AE94000ULL && QCOM_SOC_DSI0_PHY_BASE == 0x0AE95000ULL);
     CHECK(QCOM_SOC_DSI1_PLL_BASE == 0x0AE97500ULL);
-    CHECK(QCOM_SOC_IRIS35_VIDC_BASE == 0x0AA00000ULL && QCOM_SOC_IRIS35_VIDC_GIC_SPI == 0xAEu);
     CHECK(QCOM_SOC_GPU_GX_BASE == 0x03D00000ULL && QCOM_SOC_GPU_GMU_BASE == 0x03D37000ULL);
     CHECK(QCOM_SOC_GPU_GMU_HFI_GIC_SPI == 304u && QCOM_SOC_GPU_GMU_GIC_SPI == 305u);
     CHECK(QCOM_SOC_LPASS_SWR_RX_BASE == 0x06AD0000ULL && QCOM_SOC_LPASS_SWR_RX_GIC_SPI == 0x9Bu);
@@ -125,6 +123,22 @@ static void test_soc_config(void)
     CHECK(QCOM_SOC_ADSP_QDSP6SS_BASE == 0x03000000ULL && QCOM_SOC_CDSP_QDSP6SS_BASE == 0x32300000ULL);
     CHECK(QCOM_SOC_SPSS_BASE == 0x01880000ULL && QCOM_SOC_SOCCP_BASE == 0xA3380000ULL);
     CHECK(QCOM_SOC_PCIE_PDC_BASE == 0x0B360000ULL);
+
+    /* R3 calibrated constants (sun.dtsi / sm8750.dtsi). */
+    CHECK(QCOM_SOC_KGSL_SMMU_SIZE == 0x00040000u);
+    CHECK(QCOM_SOC_CPUCP_RX_BASE == 0x16430000ULL && QCOM_SOC_CPUCP_RX_SIZE == 0x4C08u);
+    CHECK(QCOM_SOC_CPUCP_TX_BASE == 0x17830000ULL && QCOM_SOC_CPUCP_TX_SIZE == 0x300u);
+    CHECK(QCOM_SOC_CPUCP_GIC_SPI == 26u && QCOM_SOC_CPUCP_GIC_INTID == 58u);
+    CHECK(QCOM_SOC_SCMI_MBOX_TX_CH == 0u && QCOM_SOC_SCMI_MBOX_RX_CH == 2u);
+    CHECK(QCOM_SOC_TCSRCC_BASE == 0x0F204008ULL && QCOM_SOC_TCSRCC_SIZE == 0x3004u);
+    CHECK(QCOM_SOC_TCSR_BASE == 0x01FC0000ULL);
+    CHECK(QCOM_SOC_QFPROM_BASE == 0x221C8000ULL && QCOM_SOC_QFPROM_SIZE == 0x1000u);
+    CHECK(QCOM_SOC_QFPROM_GPU_SPEED_BIN_OFF == 0x138u && QCOM_SOC_QFPROM_GPU_SPEED_BIN_BITS == 9u);
+    CHECK(QCOM_SOC_LLCC0_BASE == 0x24800000ULL && QCOM_SOC_LLCC1_BASE == 0x25800000ULL);
+    CHECK(QCOM_SOC_LLCC2_BASE == 0x24C00000ULL && QCOM_SOC_LLCC3_BASE == 0x25C00000ULL);
+    CHECK(QCOM_SOC_LLCC_BCAST_OR_BASE == 0x26800000ULL && QCOM_SOC_LLCC_BCAST_AND_BASE == 0x26C00000ULL);
+    CHECK(QCOM_SOC_LLCC_BANK_SIZE == 0x200000u && QCOM_SOC_LLCC_GIC_SPI == 266u);
+    CHECK(QCOM_SOC_RNG_BASE == 0x010C3000ULL && QCOM_SOC_RNG_SIZE == 0x1000u);
 }
 
 /* ============================================================================================
@@ -503,10 +517,23 @@ static void test_clk(void)
     const QcomSunClock *c = qcomSunClockFind("gcc_pcie0_slv_axi");
     CHECK(c != 0 && c->verified && c->kind == QCOM_SUN_CLK_KIND_VOTE);
     CHECK(qcomSunClockFind("no_such_clock") == 0);
-    CHECK(qcomSunClockFind("videocc_mvs0_clk") != 0 && !qcomSunClockFind("videocc_mvs0_clk")->verified);
+    /* R3 calibrated table: DISPCC MDSS core GDSC + 4 TCSRCC clock-reference branches. */
+    const QcomSunClock *dispGdsc = qcomSunClockFind("dispcc_mdss_core_gdsc");
+    CHECK(dispGdsc != 0 && dispGdsc->verified && dispGdsc->kind == QCOM_SUN_CLK_KIND_GDSC &&
+          dispGdsc->offset == 0x9000u && dispGdsc->controller == QCOM_CLK_CTRL_DISPCC);
+    const CHAR8 *tcsrNames[4] = { "tcsr_pcie_0_clkref_en", "tcsr_ufs_clkref_en",
+                                  "tcsr_usb2_clkref_en", "tcsr_usb3_clkref_en" };
+    const UINT32 tcsrOffsets[4] = { 0x0000u, 0x1000u, 0x2000u, 0x3000u };
+    for (UINT32 i = 0u; i < 4u; ++i) {
+        const QcomSunClock *t = qcomSunClockFind(tcsrNames[i]);
+        CHECK(t != 0 && t->verified && t->kind == QCOM_SUN_CLK_KIND_BRANCH && t->hwcgOk &&
+              t->controller == QCOM_CLK_CTRL_TCSRCC && t->offset == tcsrOffsets[i]);
+    }
+    for (UINT32 i = 0u; i < QCOM_SUN_CLOCK_COUNT; ++i) {
+        CHECK(kQcomSunClockTable[i].verified); /* zero remaining placeholders */
+    }
     CHECK(qcomSunClockEnable(&io, c, 10u, 1u) == QCOM_OK);
     CHECK((gClkRegs[0x52008u / 4u] & 1u) != 0u);
-    CHECK(qcomSunClockEnable(&io, qcomSunClockFind("videocc_mvs0_clk"), 10u, 1u) == QCOM_ERR_UNSUPPORTED);
     const QcomSunClock *ufs = qcomSunClockFind("gcc_ufs_phy_axi");
     CHECK(ufs != 0 && ufs->verified && ufs->kind == QCOM_SUN_CLK_KIND_BRANCH);
     gClkRegs[ufs->offset / 4u] = 0u;
@@ -2270,120 +2297,6 @@ static void test_gpr_lpass(void)
     CHECK(qcomSwrmReset(0) == QCOM_ERR_ARG);
 }
 
-/* ============================================================================================
- * IRIS VPU 3.5 power sequence
- * ============================================================================================ */
-static std::vector<UINT32> gIrisRegs, gVideoCcRegs, gIrisGccRegs;
-static BOOL gIrisStallPll = FALSE;
-
-static UINT32 IrisRd(VOID *ctx, UINT32 window, UINT32 off)
-{
-    (VOID)ctx;
-    std::vector<UINT32> *w = (window == QCOM_IRIS35_WIN_IRIS) ? &gIrisRegs :
-                             (window == QCOM_IRIS35_WIN_VIDEOCC) ? &gVideoCcRegs : &gIrisGccRegs;
-    return (off + 4u <= w->size() * 4u) ? (*w)[off / 4u] : 0u;
-}
-
-static VOID IrisWr(VOID *ctx, UINT32 window, UINT32 off, UINT32 value)
-{
-    (VOID)ctx;
-    std::vector<UINT32> *w = (window == QCOM_IRIS35_WIN_IRIS) ? &gIrisRegs :
-                             (window == QCOM_IRIS35_WIN_VIDEOCC) ? &gVideoCcRegs : &gIrisGccRegs;
-    if (off + 4u > w->size() * 4u) {
-        return;
-    }
-    if (window == QCOM_IRIS35_WIN_VIDEOCC) {
-        if (off == QCOM_VIDEOCC_PLL0) {
-            if (!gIrisStallPll && (value & QCOM_VIDEOCC_PLL_MODE_RESETN) != 0u &&
-                (value & QCOM_VIDEOCC_PLL_MODE_OUTCTRL) != 0u) {
-                value |= QCOM_VIDEOCC_PLL_MODE_LOCK;
-            }
-            (*w)[off / 4u] = value;
-            return;
-        }
-        if (off == QCOM_VIDEOCC_MVS0C_GDSC || off == QCOM_VIDEOCC_MVS0_GDSC) {
-            (*w)[off / 4u] = value;
-            if ((value & QCOM_GDSC_SW_COLLAPSE) != 0u) {
-                (*w)[(off + QCOM_GDSC_CFG_OFF) / 4u] |= QCOM_GDSC_CFG_DOWN;
-                (*w)[(off + QCOM_GDSC_CFG_OFF) / 4u] &= ~QCOM_GDSC_CFG_UP;
-            } else {
-                (*w)[(off + QCOM_GDSC_CFG_OFF) / 4u] |= QCOM_GDSC_CFG_UP;
-                (*w)[(off + QCOM_GDSC_CFG_OFF) / 4u] &= ~QCOM_GDSC_CFG_DOWN;
-            }
-            return;
-        }
-        if (off == QCOM_VIDEOCC_AHB_CLK || off == QCOM_VIDEOCC_XO_CLK || off == QCOM_VIDEOCC_SLEEP_CLK ||
-            off == QCOM_VIDEOCC_MVS0C_CLK || off == QCOM_VIDEOCC_MVS0_CLK) {
-            value = (value & 1u) ? (value & ~((UINT32)1u << 31)) : (value | ((UINT32)1u << 31));
-            (*w)[off / 4u] = value;
-            return;
-        }
-    }
-    if (window == QCOM_IRIS35_WIN_IRIS && off == QCOM_IRIS_CTRL_INIT) {
-        (*w)[off / 4u] = value;
-        if ((value & 1u) != 0u) {
-            (*w)[QCOM_IRIS_CTRL_STATUS / 4u] |= QCOM_IRIS_CTRL_STATUS_DONE;
-        } else {
-            (*w)[QCOM_IRIS_CTRL_STATUS / 4u] &= ~QCOM_IRIS_CTRL_STATUS_DONE;
-        }
-        return;
-    }
-    (*w)[off / 4u] = value;
-}
-
-static void test_iris(void)
-{
-    gIrisRegs.assign(0xC0000u / 4u, 0u);
-    gVideoCcRegs.assign(0x10000u / 4u, 0u);
-    gIrisGccRegs.assign(0x60000u / 4u, 0u);
-    gIrisStallPll = FALSE;
-    gVideoCcRegs[QCOM_VIDEOCC_MVS0C_GDSC / 4u] = QCOM_GDSC_SW_COLLAPSE;
-    gVideoCcRegs[QCOM_VIDEOCC_MVS0_GDSC / 4u] = QCOM_GDSC_SW_COLLAPSE;
-    QcomIris35Io io;
-    io.ctx = 0; io.rd32 = IrisRd; io.wr32 = IrisWr; io.udelay = 0;
-    QcomIris35Power pwr;
-    CHECK(qcomIris35PowerInit(&pwr, &io) == QCOM_OK);
-    CHECK(qcomIris35PowerInit(&pwr, 0) == QCOM_ERR_ARG);
-    CHECK(qcomIris35PowerOn(&pwr, 20u) == QCOM_OK);
-    CHECK(pwr.powered && pwr.stage == QCOM_IRIS35_STAGE_ON && pwr.pllConfigured);
-    CHECK((gVideoCcRegs[QCOM_VIDEOCC_PLL0 / 4u] & QCOM_VIDEOCC_PLL_MODE_LOCK) != 0u);
-    CHECK(gVideoCcRegs[QCOM_VIDEOCC_PLL0_L / 4u] == QCOM_VIDEOCC_PLL0_L_CONFIG);
-    CHECK(gVideoCcRegs[QCOM_VIDEOCC_PLL0_ALPHA / 4u] == QCOM_VIDEOCC_PLL0_ALPHA_CONFIG);
-    CHECK(gVideoCcRegs[QCOM_VIDEOCC_PLL0_OPMODE / 4u] == 1u);
-    CHECK((gVideoCcRegs[QCOM_VIDEOCC_MVS0C_GDSC / 4u] & QCOM_GDSC_SW_COLLAPSE) == 0u);
-    CHECK((gVideoCcRegs[(QCOM_VIDEOCC_MVS0C_GDSC + QCOM_GDSC_CFG_OFF) / 4u] & QCOM_GDSC_CFG_UP) != 0u);
-    CHECK((gVideoCcRegs[QCOM_VIDEOCC_MVS0_GDSC / 4u] & QCOM_GDSC_SW_COLLAPSE) == 0u);
-    CHECK((gVideoCcRegs[(QCOM_VIDEOCC_MVS0_GDSC + QCOM_GDSC_CFG_OFF) / 4u] & QCOM_GDSC_CFG_UP) != 0u);
-    CHECK((gVideoCcRegs[QCOM_VIDEOCC_AHB_CLK / 4u] & 1u) != 0u);
-    CHECK((gVideoCcRegs[QCOM_VIDEOCC_MVS0C_CLK / 4u] & 1u) != 0u);
-    CHECK((gVideoCcRegs[QCOM_VIDEOCC_MVS0_CLK / 4u] & 1u) != 0u);
-    CHECK((gVideoCcRegs[QCOM_VIDEOCC_MVS0_CLK / 4u] & ((UINT32)1u << 31)) == 0u);
-    CHECK(gIrisRegs[QCOM_IRIS_WRAPPER_SPARE0 / 4u] == 1u);
-    CHECK(gIrisRegs[QCOM_IRIS_X2RPMH / 4u] == 0u);
-    CHECK((gIrisRegs[QCOM_IRIS_CTRL_STATUS / 4u] & QCOM_IRIS_CTRL_STATUS_DONE) != 0u);
-    CHECK(qcomIris35PowerOn(&pwr, 20u) == QCOM_OK); /* idempotent */
-    CHECK(qcomIris35PowerOff(&pwr, 20u) == QCOM_OK);
-    CHECK(!pwr.powered && pwr.stage == QCOM_IRIS35_STAGE_OFF);
-    CHECK((gVideoCcRegs[QCOM_VIDEOCC_MVS0_GDSC / 4u] & QCOM_GDSC_SW_COLLAPSE) != 0u);
-    CHECK((gVideoCcRegs[(QCOM_VIDEOCC_MVS0_GDSC + QCOM_GDSC_CFG_OFF) / 4u] & QCOM_GDSC_CFG_DOWN) != 0u);
-    CHECK((gVideoCcRegs[QCOM_VIDEOCC_MVS0C_GDSC / 4u] & QCOM_GDSC_SW_COLLAPSE) != 0u);
-    CHECK((gVideoCcRegs[(QCOM_VIDEOCC_MVS0C_GDSC + QCOM_GDSC_CFG_OFF) / 4u] & QCOM_GDSC_CFG_DOWN) != 0u);
-    CHECK((gVideoCcRegs[QCOM_VIDEOCC_MVS0_CLK / 4u] & 1u) == 0u);
-    CHECK(gVideoCcRegs[QCOM_VIDEOCC_PLL0_OPMODE / 4u] == 0u);
-    CHECK((gIrisRegs[QCOM_IRIS_X2RPMH / 4u] & QCOM_IRIS_X2RPMH_MASK_ALL) == QCOM_IRIS_X2RPMH_MASK_ALL);
-    CHECK((gIrisRegs[QCOM_IRIS_CTRL_INIT / 4u] & 1u) == 0u);
-
-    /* PLL never locks: power-on fails at the first stage, nothing is left "on" in software */
-    gIrisStallPll = TRUE;
-    gIrisRegs.assign(gIrisRegs.size(), 0u);
-    gVideoCcRegs.assign(gVideoCcRegs.size(), 0u);
-    gVideoCcRegs[QCOM_VIDEOCC_MVS0C_GDSC / 4u] = QCOM_GDSC_SW_COLLAPSE;
-    gVideoCcRegs[QCOM_VIDEOCC_MVS0_GDSC / 4u] = QCOM_GDSC_SW_COLLAPSE;
-    CHECK(qcomIris35PowerOn(&pwr, 3u) == QCOM_ERR_TIMEOUT);
-    CHECK(!pwr.powered);
-    CHECK((gVideoCcRegs[QCOM_VIDEOCC_MVS0_GDSC / 4u] & QCOM_GDSC_SW_COLLAPSE) != 0u);
-    gIrisStallPll = FALSE;
-}
 
 static UINT64 gArbNowTick = 0u;
 static UINT64 ArbNowTicks(VOID *) { return gArbNowTick; }
@@ -2502,7 +2415,7 @@ static VOID   MuxTlmmWr(VOID *, UINT32 off, UINT32 v)
     }
 }
 
-static VOID test_piano_irq(void)
+static VOID test_irq_demux(void)
 {
     gIrqAttachedSpi = 0u;
     gIrqDisabledSpi = 0u;
@@ -2565,9 +2478,8 @@ int main(void)
     test_pcie();
     test_dpu();
     test_gpr_lpass();
-    test_iris();
     test_bus_arbiter();
-    test_piano_irq();
+    test_irq_demux();
     std::printf("Qcom host tests: %d PASS, %d FAIL\n", g_pass, g_fail);
     return (g_fail == 0) ? 0 : 1;
 }
