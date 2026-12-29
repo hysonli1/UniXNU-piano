@@ -2,14 +2,17 @@
 /* BootstrapXnu.cpp — XNU IOKit adapter for the L4 piano bootstrap service.
  *
  * Owns the PianoBootstrapService IOService, reads the legacy boot-args and the /chosen
- * piano-boot-args property, and registers the 6 string-only L3 driver personalities in
- * gIOCatalogue from start() (never from a static constructor).
+ * piano-boot-args property, publishes declarative PianoBoardNub software nubs for
+ * < 16 MiB QUPv3 engines and Stage 2 Batch 2 devices, and registers the string-only
+ * L3 driver personalities from BootstrapDevices.def in gIOCatalogue from start()
+ * (never from a static constructor).
  *
  * The two large buffers live in zero-initialised .bss so every stack frame stays well
  * below the 2048-byte kernel budget.  This TU is compiled from KERNEL_SRCS with the real
  * XNU headers; host tests use scripts/piano/mock_xnu. */
 #include "types.h"
 #include "../BootstrapService.h"
+#include "BootstrapXnu.h"
 
 #include "BootArgsContract.h"
 #include "bootlog/BootLog.h"
@@ -17,6 +20,7 @@
 #include <pexpert/pexpert.h>
 #include <IOKit/IOLib.h>
 #include <IOKit/IOService.h>
+#include <IOKit/IODeviceMemory.h>
 #include <IOKit/IOCatalogue.h>
 #include <libkern/c++/OSContainers.h>
 
@@ -152,24 +156,124 @@ VOID piano_xnu_register_catalogue_personalities(VOID)
     array->release();
 }
 
+VOID PublishBoardNubs(IOService *parent)
+{
+    UINT32 nubCount = 0u;
+    const PianoBoardNubDesc *nubs;
+
+    if (parent == nullptr) {
+        return;
+    }
+    nubs = piano_bootstrap_board_nubs(&nubCount);
+    if ((nubs == nullptr) || (nubCount == 0u)) {
+        return;
+    }
+    for (UINT32 i = 0u; i < nubCount; ++i) {
+        const PianoBoardNubDesc *desc = &nubs[i];
+        PianoBoardNub *nub = new PianoBoardNub();
+        UINT32 propLimit;
+        UINT32 winLimit;
+
+        if (nub == nullptr) {
+            continue;
+        }
+        if (!nub->init(nullptr)) {
+            nub->release();
+            continue;
+        }
+        (VOID)nub->setName(desc->name);
+        (VOID)nub->setProperty("name", desc->name);
+        (VOID)nub->setProperty("compatible", desc->compatible);
+
+        if (desc->gicIntId != 0u) {
+            OSNumber *intId = OSNumber::withNumber((unsigned long long)desc->gicIntId, 32u);
+            if (intId != nullptr) {
+                (VOID)nub->setProperty("gic-intid", intId);
+                intId->release();
+            }
+        }
+
+        propLimit = (desc->propCount <= PIANO_BOARD_NUB_MAX_PROPS)
+                        ? desc->propCount
+                        : PIANO_BOARD_NUB_MAX_PROPS;
+        for (UINT32 p = 0u; p < propLimit; ++p) {
+            if ((desc->props[p].key != nullptr) && (desc->props[p].value != nullptr)) {
+                (VOID)nub->setProperty(desc->props[p].key, desc->props[p].value);
+            }
+        }
+
+        winLimit = (desc->windowCount <= PIANO_BOARD_NUB_MAX_WINDOWS)
+                       ? desc->windowCount
+                       : PIANO_BOARD_NUB_MAX_WINDOWS;
+        if (winLimit > 0u) {
+            OSArray *memArray = OSArray::withCapacity(winLimit);
+            if (memArray != nullptr) {
+                UINT32 added = 0u;
+                for (UINT32 w = 0u; w < winLimit; ++w) {
+                    const PianoBoardMmioWindow *win = &desc->windows[w];
+                    IODeviceMemory *mem = IODeviceMemory::withRange(
+                        (IOPhysicalAddress)win->base, (IOByteCount)win->size);
+                    if (mem != nullptr) {
+                        if (memArray->setObject(added, mem)) {
+                            ++added;
+                        }
+                        mem->release();
+                    }
+                }
+                if (added > 0u) {
+                    nub->setDeviceMemory(memArray);
+                }
+                memArray->release();
+            }
+        }
+
+        /* Never call map() or mapDeviceMemoryWithIndex() here: zero MMIO at stage 0.
+         * attach(parent) retains nub; release() transfers ownership to parent. */
+        if (nub->attach(parent)) {
+            (VOID)nub->registerService();
+        }
+        nub->release();
+    }
+}
+
 } /* namespace */
 
-class PianoBootstrapService : public IOService {
-    OSDeclareDefaultStructors(PianoBootstrapService)
-public:
-    bool start(IOService *provider) override;
-};
+OSDefineMetaClassAndStructors(PianoBoardNub, IOService)
+
+bool PianoBoardNub::compareName(OSString *name, OSString **matched) const
+{
+    if (IOService::compareName(name, matched)) {
+        return true;
+    }
+    if (name == nullptr) {
+        return false;
+    }
+    const OSString *compat = OSDynamicCast(OSString, getProperty("compatible"));
+    if ((compat != nullptr) && compat->isEqualTo(name)) {
+        if (matched != nullptr) {
+            name->retain();
+            *matched = name;
+        }
+        return true;
+    }
+    return false;
+}
 
 OSDefineMetaClassAndStructors(PianoBootstrapService, IOService)
 
 bool PianoBootstrapService::start(IOService *provider)
 {
     const char *legacyArgs = "";
+    const BOOL wasBootstrapDone = piano_bootstrap_is_done();
     boot_args *bootArgs;
     IORegistryEntry *chosen;
 
     if (!IOService::start(provider)) {
         return false;
+    }
+
+    if (wasBootstrapDone == FALSE) {
+        gCataloguePersonalitiesRegistered = false;
     }
 
     bootArgs = PE_boot_args();
@@ -184,8 +288,14 @@ bool PianoBootstrapService::start(IOService *provider)
         chosen->release();
     }
 
+    /* Merge boot-args before publishing nubs/personalities so stage switches are live. */
     (VOID)piano_bootstrap_run(legacyArgs, gAdtBootArgsScratch, &gBootLog,
                               (UINT32)sizeof(gBootLog));
+
+    if (!nubsPublished_) {
+        PublishBoardNubs(this);
+        nubsPublished_ = true;
+    }
 
     piano_xnu_register_catalogue_personalities();
     piano_bootstrap_run_late();

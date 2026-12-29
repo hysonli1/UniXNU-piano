@@ -11,7 +11,8 @@ STAGE       := kernel
 SRCS        := BootstrapService.cpp
 KERNEL_SRCS := xnu/BootstrapXnu.cpp
 
-EXPORTS     := piano_bootstrap_personalities piano_bootstrap_run piano_bootstrap_run_late \
+EXPORTS     := piano_bootstrap_personalities piano_bootstrap_board_nubs \
+               piano_bootstrap_run piano_bootstrap_run_late \
                piano_bootstrap_reset piano_bootstrap_is_done piano_bootstrap_is_late_done
 
 include $(BUILD_MODULE)

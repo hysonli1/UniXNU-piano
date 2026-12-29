@@ -121,7 +121,7 @@ $(foreach m,$(ALL_MODULES),$(eval $(call _wire_deps,$(m))))
 # ---- top-level targets -------------------------------------------------------------------
 .PHONY: all list clean print-kit
 
-all: $(foreach m,$(ALL_MODULES),$(ARCHIVE_$(m)))
+all: $(ALL_MODULES)
 	@echo "piano.mk: $(words $(ALL_MODULES)) module(s) ok ($(ALL_MODULES))"
 
 list:

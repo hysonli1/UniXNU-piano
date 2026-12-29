@@ -17,7 +17,8 @@
 extern "C" {
 #endif
 
-#define PIANO_BOOTSTRAP_PERSONALITY_COUNT ((UINT32)7u)
+#define PIANO_BOARD_NUB_MAX_WINDOWS ((UINT32)8u)
+#define PIANO_BOARD_NUB_MAX_PROPS   ((UINT32)4u)
 
 /* BootLog checkpoint recorded by piano_bootstrap_run(): tag "EBRL" (early-bootstrap),
  * value 1.  The checkpoint is written only when a BootLog-sized buffer is supplied. */
@@ -34,8 +35,37 @@ typedef struct PianoDtPersonality {
     UINT32       probeScore;
 } PianoDtPersonality;
 
-/* Return the static 7-entry personality table and (when outCount != NULL) its count. */
+/* One physical MMIO window exported on a software-published PianoBoardNub. */
+typedef struct PianoBoardMmioWindow {
+    UINT64 base;
+    UINT64 size;
+} PianoBoardMmioWindow;
+
+/* One static string property exported on a software-published PianoBoardNub. */
+typedef struct PianoBoardStringProp {
+    const CHAR8 *key;
+    const CHAR8 *value;
+} PianoBoardStringProp;
+
+/* One software-published PianoBoardNub descriptor (for < 16 MiB QUPv3 engines and
+ * Stage 2 Batch 2 board devices).  All pointers are static string literals. */
+typedef struct PianoBoardNubDesc {
+    const CHAR8         *name;
+    const CHAR8         *compatible;
+    UINT32               gicIntId;
+    UINT32               windowCount;
+    PianoBoardMmioWindow windows[PIANO_BOARD_NUB_MAX_WINDOWS];
+    UINT32               propCount;
+    PianoBoardStringProp props[PIANO_BOARD_NUB_MAX_PROPS];
+} PianoBoardNubDesc;
+
+/* Return the static personality table (from BootstrapDevices.def) and (when
+ * outCount != NULL) its entry count. */
 const PianoDtPersonality *piano_bootstrap_personalities(UINT32 *outCount);
+
+/* Return the static software board nub table (from BootstrapDevices.def) and (when
+ * outCount != NULL) its entry count. */
+const PianoBoardNubDesc *piano_bootstrap_board_nubs(UINT32 *outCount);
 
 /* Idempotently run the early bootstrap:
  *   1. merge legacyBootArgs + adtPianoBootArgs into the 4 KiB Contracts boot-args store;

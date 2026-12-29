@@ -41,6 +41,10 @@ $(if $(wildcard $(DEVICE)/package/$(1)),$(DEVICE)/package/$(1),\
 $(firstword $(wildcard $(DEVICE)/package/core/$(1) $(DEVICE)/package/soc/$(1)))))))
 endef
 
+define _kernel_obj_for_src
+$(if $(filter /%,$(call _rel_src,$(1))),$(_OBJ_DIR)/.kernel/$(basename $(notdir $(1))).kobj.o,$(_OBJ_DIR)/.kernel/$(basename $(call _rel_src,$(1))).kobj.o)
+endef
+
 # Source path relative to the module directory, and its object path.  Internal source
 # subdirectories are preserved (gmu/Init.cpp vs power/Init.cpp) so basenames never collide;
 # an absolute source outside the module directory falls back to its basename.
@@ -110,6 +114,45 @@ $(foreach s,$(CTOR_SRCS),$(eval $(call _gen_cc_rule,$(_MOD),$(call _resolve_src,
 $(foreach s,$(STRIP_SRCS),$(eval $(call _gen_cc_rule,$(_MOD),$(call _resolve_src,$(s)),$(call _obj_for_src,$(s)),$(_PRE_COMPILE_DEPS))))
 $(foreach s,$(UNCHECKED_SRCS),$(eval $(call _gen_cc_rule,$(_MOD),$(call _resolve_src,$(s)),$(call _obj_for_src,$(s)),$(_PRE_COMPILE_DEPS))))
 
+# ---- kernel-source compile rules (KERNEL_SRCS) --------------------------------------------
+# KERNEL_SRCS are the real-XNU IOKit TUs (xnu/<Driver>Xnu.cpp).  The host smoke build compiles
+# each one against scripts/piano/mock_xnu into a separate .kobj.o under $(_OBJ_DIR)/.kernel
+# (never added to lib<Mod>.a), then rejects static constructors with nm unless STAGE is late
+# (Apple-parent subclasses whose constructors are stripped by build-piano-core.py).
+_KERNEL_OBJS :=
+
+ifneq ($(STAGE),late)
+define _kernel_ctor_gate
+	@if $(NM) -a "$(3)" 2>/dev/null | grep -Eq '__GLOBAL__sub_I|_GLOBAL__I_|___cxx_global_var_init'; then \
+		echo "  GATE FAIL: $(1): $(2) has a static constructor" >&2; \
+		$(NM) -a "$(3)" 2>/dev/null | grep -E '__GLOBAL__sub_I|_GLOBAL__I_|___cxx_global_var_init' >&2; \
+		exit 1; \
+	fi
+endef
+else
+define _kernel_ctor_gate
+	@:
+endef
+endif
+
+define _gen_kernel_cc_rule
+_KERNEL_OBJS += $(3)
+$(3): $(2) $(4) | $(_OBJ_DIR)/.kernel
+	@mkdir -p "$$(dir $$@)"
+	@echo "  KEXT [$(1)] $$(notdir $(2))"
+	@$(CXX) -std=c++20 $(PIANO_CXXFLAGS) \
+		$(foreach q,$(_IQUOTE_DIRS),-iquote "$(q)") \
+		$(foreach i,$(_INC_DIRS),-I"$(i)") \
+		-I"$(DEVICE)/scripts/piano/mock_xnu" \
+		$(FLAGS) $(FLAGS_$(basename $(notdir $(2)))) \
+		$(foreach d,$(DEFINES),-D$(d)) $(foreach d,$(PIANO_DEFINES),-D$(d)) \
+		-DPIANO_KERNEL_BUILD=1 \
+		-MMD -MF "$(3:.o=.d)" -MT "$(3)" -c "$(2)" -o "$(3)"
+$(_kernel_ctor_gate)
+endef
+
+$(foreach s,$(KERNEL_SRCS),$(eval $(call _gen_kernel_cc_rule,$(_MOD),$(call _resolve_src,$(s)),$(call _kernel_obj_for_src,$(s)),$(_PRE_COMPILE_DEPS))))
+
 _MOD_OBJS    := $(PRE_OBJS) $(_MOD_OBJS) $(EXTRA_OBJS)
 OBJS_$(_MOD) := $(_MOD_OBJS)
 
@@ -125,13 +168,17 @@ endef
 
 $(eval $(call _gen_archive_rule,$(_MOD),$(_ARCHIVE),$(_MOD_OBJS)))
 
+$(_OBJ_DIR)/.kernel: | $(_OBJ_DIR)
+	@mkdir -p "$@"
+
 $(_OBJ_DIR):
 	@mkdir -p "$@"
 
 -include $(wildcard $(_OBJ_DIR)/*.d) $(wildcard $(_OBJ_DIR)/*/*.d)
+-include $(wildcard $(_OBJ_DIR)/.kernel/*.d) $(wildcard $(_OBJ_DIR)/.kernel/*/*.d) $(wildcard $(_OBJ_DIR)/.kernel/*/*/*.d)
 
 .PHONY: $(_MOD) clean-$(_MOD)
-$(_MOD): $(_ARCHIVE)
+$(_MOD): $(_ARCHIVE) $(_KERNEL_OBJS)
 clean-$(_MOD):
 	@rm -rf "$(_OBJ_DIR)" "$(_ARCHIVE)"
 	@echo "  CLEAN $(_MOD)"
@@ -156,3 +203,5 @@ PROBE_TYPES          :=
 EXPECT_SLOTS         :=
 EXPORTS              :=
 OVERLAP_WITH         :=
+KERNEL_SRCS          :=
+STAGE                :=

@@ -12,6 +12,9 @@
 
 #include "BootArgsContract.h"
 #include "BoardInit.h"
+#include "BusMap.h"
+#include "PinMap.h"
+#include "QcomSocConfig.h"
 #include "bootlog/BootLog.h"
 #include "debug/DebugUtil.h"
 
@@ -20,27 +23,35 @@ namespace {
 BOOL gBootstrapDone = FALSE;
 BOOL gBootstrapLateDone = FALSE;
 
-/* Static const table: string literals only (no L3 driver symbol or include). */
-constexpr PianoDtPersonality kPersonalities[PIANO_BOOTSTRAP_PERSONALITY_COUNT] = {
-    { "PianoUfsStorageService", "IOPlatformDevice", "xiaomi,piano-ufs",
-      "org.unixnu.piano.UfsStorage", 1000u },
-    { "PianoUfsStorageService", "IOPlatformDevice", "qcom,sm8750-ufshc",
-      "org.unixnu.piano.UfsStorage", 1000u },
-    { "PianoUfsStorageService", "IOPlatformDevice", "qcom,ufshc",
-      "org.unixnu.piano.UfsStorage", 1000u },
-    { "PianoBacklightService", "IOPlatformDevice", "xiaomi,piano-backlight",
-      "org.unixnu.piano.Backlight", 1000u },
-    { "PianoBacklightService", "IOPlatformDevice", "kinetic,ktz8866",
-      "org.unixnu.piano.Backlight", 1000u },
-    { "PianoTouchService", "IOPlatformDevice", "xiaomi,piano-touch",
-      "org.unixnu.piano.Touch", 1000u },
-    { "PianoTouchService", "IOPlatformDevice", "novatek,nt36532e",
-      "org.unixnu.piano.Touch", 1000u },
+/* Static const tables expanded from BootstrapDevices.def (string literals + verified
+ * SoC/Board constants only; no L3 driver symbol or include). */
+constexpr PianoDtPersonality kPersonalities[] = {
+#define PIANO_DT_PERSONALITY(ioClass, providerClass, ionameMatch, bundleId, probeScore) \
+    { (ioClass), (providerClass), (ionameMatch), (bundleId), (probeScore) },
+#include "BootstrapDevices.def"
+#undef PIANO_DT_PERSONALITY
 };
 
-static_assert(sizeof(kPersonalities) / sizeof(kPersonalities[0]) ==
-                  PIANO_BOOTSTRAP_PERSONALITY_COUNT,
-              "PianoDtPersonality table count mismatch");
+static_assert(ARRAY_SIZE(kPersonalities) > 0u,
+              "PianoDtPersonality table must not be empty");
+
+#define PIANO_NUB_WINDOWS(...) { __VA_ARGS__ }
+#define PIANO_NUB_PROPS(...)   { __VA_ARGS__ }
+
+constexpr PianoBoardNubDesc kBoardNubs[] = {
+#define PIANO_BOARD_NUB(var_tag, nub_name, compatible_str, gic_intid, \
+                        win_count, win_init_list, prop_count, prop_init_list) \
+    { (nub_name), (compatible_str), (gic_intid), (win_count), win_init_list, \
+      (prop_count), prop_init_list },
+#include "BootstrapDevices.def"
+#undef PIANO_BOARD_NUB
+};
+
+#undef PIANO_NUB_WINDOWS
+#undef PIANO_NUB_PROPS
+
+static_assert(ARRAY_SIZE(kBoardNubs) > 0u,
+              "PianoBoardNubDesc table must not be empty");
 
 /* DebugUtil::BootArgLookupFn wrapper over the Contracts merged 4 KiB store. */
 BOOL BootstrapBootArgLookup(const CHAR8 *key, UINT64 *outValue)
@@ -53,9 +64,17 @@ BOOL BootstrapBootArgLookup(const CHAR8 *key, UINT64 *outValue)
 extern "C" const PianoDtPersonality *piano_bootstrap_personalities(UINT32 *outCount)
 {
     if (outCount != nullptr) {
-        *outCount = PIANO_BOOTSTRAP_PERSONALITY_COUNT;
+        *outCount = (UINT32)ARRAY_SIZE(kPersonalities);
     }
     return kPersonalities;
+}
+
+extern "C" const PianoBoardNubDesc *piano_bootstrap_board_nubs(UINT32 *outCount)
+{
+    if (outCount != nullptr) {
+        *outCount = (UINT32)ARRAY_SIZE(kBoardNubs);
+    }
+    return kBoardNubs;
 }
 
 extern "C" BOOL piano_bootstrap_run(const CHAR8 *legacyBootArgs, const CHAR8 *adtPianoBootArgs,

@@ -7,15 +7,18 @@
  * BoardInit.cpp, InitTable.cpp, BootLog.cpp, ArchTimer.cpp and DebugUtil.cpp.
  *
  * Covers:
- *   1. the 7 string-only L3 DT personalities (classes, compatibles, bundles, scores);
- *   2. end-to-end PianoBootstrapService::start(): legacy boot-args + /chosen OSData
+ *   1. all 12 string-only L3 DT personalities (7 IOPlatformDevice + 5 PianoBoardNub);
+ *   2. the 5 declarative PianoBoardNub descriptors (< 16 MiB QUPv3 / SPMI / TSENS / TLMM)
+ *      and their published IOService children (compareName, properties, device memory,
+ *      zero stage-0 map() calls, idempotency, and ASan/LSan clean teardown);
+ *   3. end-to-end PianoBootstrapService::start(): legacy boot-args + /chosen OSData
  *      piano-boot-args, DebugUtil TAG_CORE masks, feature stage switches, telemetry
- *      identity, all 7 personalities in gIOCatalogue, early/storage/late hook order,
+ *      identity, all 12 personalities in gIOCatalogue, early/storage/late hook order,
  *      and idempotency on a second start()/run();
- *   3. direct piano_bootstrap_run()/run_late()/reset() with a caller BootLog: checkpoint
+ *   4. direct piano_bootstrap_run()/run_late()/reset() with a caller BootLog: checkpoint
  *      tag/value, no-op repeat, too-small boot-log buffer left untouched, oversized
  *      merged boot-args falling back to INERT;
- *   4. the /chosen OSString path (no trailing NUL) and OSData truncation at 4096 chars.
+ *   5. the /chosen OSString path (no trailing NUL) and OSData truncation at 4096 chars.
  */
 #include "types.h"
 
@@ -27,25 +30,22 @@
 #include "PowerTelemetryContract.h"
 #include "BoardInit.h"
 #include "BoardIdentity.h"
+#include "BusMap.h"
+#include "QcomSocConfig.h"
 #include "bootlog/BootLog.h"
 #include "debug/DebugUtil.h"
 
 #include <pexpert/pexpert.h>
 #include <IOKit/IOLib.h>
 #include <IOKit/IOService.h>
+#include <IOKit/IODeviceMemory.h>
 #include <IOKit/IOCatalogue.h>
 #include <libkern/c++/OSContainers.h>
+#include "xnu/BootstrapXnu.h"
 
 /* Strong XNU seams provided by xnu/BootstrapXnu.cpp. */
 extern "C" BOOL debug_bootarg_u64(const CHAR8 *key, UINT64 *outValue);
 extern "C" VOID debug_console_log_write(const CHAR8 *str);
-
-/* Defined in xnu/BootstrapXnu.cpp (OSDefineMetaClassAndStructors + start). */
-class PianoBootstrapService : public IOService {
-    OSDeclareDefaultStructors(PianoBootstrapService)
-public:
-    bool start(IOService *provider) override;
-};
 
 namespace {
 
@@ -120,19 +120,40 @@ CHAR8 gBigBootArgs[BOOTARGS_EXTENDED_MAX + 64u];
 
 struct PersonalityExpect {
     const char *ioClass;
+    const char *providerClass;
     const char *ionameMatch;
     const char *bundleId;
 };
 
-const PersonalityExpect kPersonalityExpect[7] = {
-    { "PianoUfsStorageService", "xiaomi,piano-ufs", "org.unixnu.piano.UfsStorage" },
-    { "PianoUfsStorageService", "qcom,sm8750-ufshc", "org.unixnu.piano.UfsStorage" },
-    { "PianoUfsStorageService", "qcom,ufshc", "org.unixnu.piano.UfsStorage" },
-    { "PianoBacklightService", "xiaomi,piano-backlight", "org.unixnu.piano.Backlight" },
-    { "PianoBacklightService", "kinetic,ktz8866", "org.unixnu.piano.Backlight" },
-    { "PianoTouchService", "xiaomi,piano-touch", "org.unixnu.piano.Touch" },
-    { "PianoTouchService", "novatek,nt36532e", "org.unixnu.piano.Touch" },
+const PersonalityExpect kPersonalityExpect[] = {
+    { "PianoUfsStorageService", "IOPlatformDevice", "xiaomi,piano-ufs",
+      "org.unixnu.piano.UfsStorage" },
+    { "PianoUfsStorageService", "IOPlatformDevice", "qcom,sm8750-ufshc",
+      "org.unixnu.piano.UfsStorage" },
+    { "PianoUfsStorageService", "IOPlatformDevice", "qcom,ufshc",
+      "org.unixnu.piano.UfsStorage" },
+    { "PianoBacklightService", "IOPlatformDevice", "xiaomi,piano-backlight",
+      "org.unixnu.piano.Backlight" },
+    { "PianoBacklightService", "IOPlatformDevice", "kinetic,ktz8866",
+      "org.unixnu.piano.Backlight" },
+    { "PianoTouchService", "IOPlatformDevice", "xiaomi,piano-touch",
+      "org.unixnu.piano.Touch" },
+    { "PianoTouchService", "IOPlatformDevice", "novatek,nt36532e",
+      "org.unixnu.piano.Touch" },
+    { "PianoBacklightService", "PianoBoardNub", "xiaomi,piano-backlight",
+      "org.unixnu.piano.Backlight" },
+    { "PianoTouchService", "PianoBoardNub", "xiaomi,piano-touch",
+      "org.unixnu.piano.Touch" },
+    { "PianoPowerBatteryService", "PianoBoardNub", "xiaomi,piano-power",
+      "org.unixnu.piano.PowerBattery" },
+    { "PianoThermalService", "PianoBoardNub", "xiaomi,piano-thermal",
+      "org.unixnu.piano.Thermal" },
+    { "PianoKeyboardService", "PianoBoardNub", "xiaomi,piano-keyboard",
+      "org.unixnu.piano.Keyboard" },
 };
+
+constexpr UINT32 kExpectedPersonalityCount = (UINT32)ARRAY_SIZE(kPersonalityExpect);
+constexpr UINT32 kExpectedNubCount = 5u;
 
 void TestPersonalities(void)
 {
@@ -140,13 +161,12 @@ void TestPersonalities(void)
     const PianoDtPersonality *table = piano_bootstrap_personalities(&count);
 
     CHECK(table != nullptr);
-    CHECK(count == PIANO_BOOTSTRAP_PERSONALITY_COUNT);
-    CHECK(count == 7u);
+    CHECK(count == kExpectedPersonalityCount);
     CHECK(piano_bootstrap_personalities(nullptr) == table);
     if (table == nullptr) {
         return;
     }
-    for (UINT32 i = 0u; i < 7u; ++i) {
+    for (UINT32 i = 0u; i < kExpectedPersonalityCount; ++i) {
         CHECK(table[i].ioClass != nullptr);
         CHECK(table[i].providerClass != nullptr);
         CHECK(table[i].ionameMatch != nullptr);
@@ -155,11 +175,189 @@ void TestPersonalities(void)
         if ((table[i].ioClass != nullptr) && (table[i].ionameMatch != nullptr) &&
             (table[i].bundleId != nullptr) && (table[i].providerClass != nullptr)) {
             CHECK(std::strcmp(table[i].ioClass, kPersonalityExpect[i].ioClass) == 0);
-            CHECK(std::strcmp(table[i].providerClass, "IOPlatformDevice") == 0);
+            CHECK(std::strcmp(table[i].providerClass, kPersonalityExpect[i].providerClass) == 0);
             CHECK(std::strcmp(table[i].ionameMatch, kPersonalityExpect[i].ionameMatch) == 0);
             CHECK(std::strcmp(table[i].bundleId, kPersonalityExpect[i].bundleId) == 0);
         }
     }
+}
+
+void CheckNubPropertyString(IORegistryEntry *entry, const char *key, const char *expected)
+{
+    OSString *str = OSDynamicCast(OSString, entry->getProperty(key));
+
+    CHECK(str != nullptr);
+    if (str != nullptr) {
+        CHECK(std::strcmp(str->getCStringNoCopy(), expected) == 0);
+    }
+}
+
+void VerifyBoardNub(IOService *parent, const PianoBoardNubDesc &desc, IOService *child)
+{
+    PianoBoardNub *nub = OSDynamicCast(PianoBoardNub, child);
+    OSString *nameStr = OSString::withCString(desc.name);
+    OSString *compatStr = OSString::withCString(desc.compatible);
+    OSString *missStr = OSString::withCString("nonexistent,device");
+    OSString *matched = nullptr;
+    OSNumber *intId;
+
+    CHECK(nub != nullptr);
+    CHECK(nameStr != nullptr);
+    CHECK(compatStr != nullptr);
+    CHECK(missStr != nullptr);
+    if ((nub == nullptr) || (nameStr == nullptr) || (compatStr == nullptr) ||
+        (missStr == nullptr)) {
+        if (nameStr != nullptr) {
+            nameStr->release();
+        }
+        if (compatStr != nullptr) {
+            compatStr->release();
+        }
+        if (missStr != nullptr) {
+            missStr->release();
+        }
+        return;
+    }
+
+    CHECK(nub->mockRegistered());
+    CHECK(nub->getProvider() == parent);
+    CHECK(nub->mockMapCount() == 0u);
+    CHECK(std::strcmp(nub->getName(), desc.name) == 0);
+    CheckNubPropertyString(nub, "name", desc.name);
+    CheckNubPropertyString(nub, "compatible", desc.compatible);
+
+    CHECK(nub->compareName(nameStr, &matched) == true);
+    CHECK(matched == nameStr);
+    if (matched != nullptr) {
+        matched->release();
+        matched = nullptr;
+    }
+    CHECK(nub->compareName(compatStr, &matched) == true);
+    CHECK(matched == compatStr);
+    if (matched != nullptr) {
+        matched->release();
+        matched = nullptr;
+    }
+    CHECK(nub->compareName(missStr, &matched) == false);
+    CHECK(matched == nullptr);
+    CHECK(nub->compareName(static_cast<OSString *>(nullptr), &matched) == false);
+
+    intId = OSDynamicCast(OSNumber, nub->getProperty("gic-intid"));
+    if (desc.gicIntId != 0u) {
+        CHECK(intId != nullptr);
+        if (intId != nullptr) {
+            CHECK(intId->unsigned32BitValue() == desc.gicIntId);
+        }
+    } else {
+        CHECK(intId == nullptr);
+    }
+
+    for (UINT32 p = 0u; p < desc.propCount; ++p) {
+        CheckNubPropertyString(nub, desc.props[p].key, desc.props[p].value);
+    }
+
+    CHECK(nub->getDeviceMemory() != nullptr);
+    if (nub->getDeviceMemory() != nullptr) {
+        CHECK(nub->getDeviceMemory()->getCount() == desc.windowCount);
+    }
+    for (UINT32 w = 0u; w < desc.windowCount; ++w) {
+        IODeviceMemory *mem = nub->getDeviceMemoryWithIndex(w);
+        CHECK(mem != nullptr);
+        if (mem != nullptr) {
+            CHECK(mem->getPhysicalAddress() == (IOPhysicalAddress)desc.windows[w].base);
+            CHECK(mem->getLength() == (IOByteCount)desc.windows[w].size);
+        }
+    }
+    CHECK(nub->getDeviceMemoryWithIndex(desc.windowCount) == nullptr);
+    CHECK(nub->mockMapCount() == 0u);
+
+    nameStr->release();
+    compatStr->release();
+    missStr->release();
+}
+
+void TestBoardNubs(void)
+{
+    UINT32 count = 0u;
+    const PianoBoardNubDesc *nubs = piano_bootstrap_board_nubs(&count);
+    IORegistryEntry *chosen = new IORegistryEntry();
+    IOService *provider = new IOService();
+    PianoBootstrapService *service = new PianoBootstrapService();
+
+    CHECK(nubs != nullptr);
+    CHECK(count == kExpectedNubCount);
+    CHECK(piano_bootstrap_board_nubs(nullptr) == nubs);
+    if (nubs == nullptr) {
+        service->release();
+        provider->release();
+        chosen->release();
+        return;
+    }
+
+    for (UINT32 i = 0u; i < count; ++i) {
+        CHECK(nubs[i].name != nullptr);
+        CHECK(nubs[i].compatible != nullptr);
+        CHECK(nubs[i].windowCount > 0u);
+        CHECK(nubs[i].windowCount <= PIANO_BOARD_NUB_MAX_WINDOWS);
+        CHECK(nubs[i].propCount <= PIANO_BOARD_NUB_MAX_PROPS);
+        for (UINT32 w = 0u; w < nubs[i].windowCount; ++w) {
+            CHECK(nubs[i].windows[w].base != 0u);
+            CHECK(nubs[i].windows[w].size != 0u);
+        }
+    }
+
+    /* Spot-check key verified board bases and window counts. */
+    CHECK(std::strcmp(nubs[0].name, "piano-backlight") == 0);
+    CHECK(nubs[0].windowCount == 3u);
+    CHECK(nubs[0].windows[0].base == BOARD_BUS_HUB_I2C3_BASE);
+    CHECK(nubs[0].windows[1].base == BOARD_BUS_SE8_I2C_BASE);
+    CHECK(nubs[0].windows[2].base == QCOM_SOC_TLMM_BASE);
+    CHECK(std::strcmp(nubs[1].name, "piano-touch") == 0);
+    CHECK(nubs[1].windowCount == 2u);
+    CHECK(nubs[1].windows[0].base == BOARD_BUS_SE2_SPI_BASE);
+    CHECK(nubs[1].windows[1].base == QCOM_SOC_TLMM_BASE);
+    CHECK(nubs[1].gicIntId == QCOM_SOC_SPI_TO_INTID(BOARD_BUS_SE2_SPI_GIC_SPI));
+    CHECK(std::strcmp(nubs[2].name, "piano-power") == 0);
+    CHECK(nubs[2].windowCount == 6u);
+    CHECK(nubs[2].windows[0].base == QCOM_SOC_SPMI_CORE_BASE);
+    CHECK(nubs[2].windows[4].base == BOARD_BUS_SE5_I2C_BASE);
+    CHECK(nubs[2].windows[5].base == BOARD_BUS_SE11_I2C_BASE);
+    CHECK(std::strcmp(nubs[3].name, "piano-thermal") == 0);
+    CHECK(nubs[3].windowCount == 8u);
+    CHECK(nubs[3].windows[0].base == QCOM_SOC_TSENS0_TM_BASE);
+    CHECK(nubs[3].windows[4].base == QCOM_SOC_TSENS0_SROT_BASE);
+    CHECK(nubs[3].windows[7].base == QCOM_SOC_TSENS3_SROT_BASE);
+    CHECK(nubs[3].windows[0].size == 0x1000ULL);
+    CHECK(nubs[3].gicIntId == QCOM_SOC_SPI_TO_INTID(QCOM_SOC_TSENS_TM_SPI_BASE));
+    CHECK(nubs[3].propCount == 0u);
+    CHECK(std::strcmp(nubs[4].name, "piano-keyboard") == 0);
+    CHECK(nubs[4].windowCount == 3u);
+    CHECK(nubs[4].windows[0].base == BOARD_BUS_SE6_I2C_BASE);
+    CHECK(nubs[4].windows[1].base == BOARD_BUS_SE13_I2C_BASE);
+    CHECK(nubs[4].gicIntId == QCOM_SOC_SPI_TO_INTID(BOARD_BUS_SE6_I2C_GIC_SPI));
+
+    ResetAll();
+    gIOCatalogue->mockReset();
+    IORegistryEntry::mockClearPaths();
+    CHECK(chosen->setProperty(BOOTARGS_ADT_PROP, "piano-backlight=0 piano-touch=0") != false);
+    IORegistryEntry::mockSetPathEntry("/chosen", chosen, gIODTPlane);
+    mock_pe_set_boot_args("");
+
+    CHECK(service->start(provider) == true);
+    CHECK(service->mockChildCount() == kExpectedNubCount);
+    for (UINT32 i = 0u; i < kExpectedNubCount; ++i) {
+        VerifyBoardNub(service, nubs[i], service->mockChildAt(i));
+    }
+
+    /* Idempotency: repeat start() publishes no duplicate nubs. */
+    CHECK(service->start(provider) == true);
+    CHECK(service->mockChildCount() == kExpectedNubCount);
+
+    /* Ownership: parent release() frees all 5 attached PianoBoardNub children cleanly. */
+    service->release();
+    provider->release();
+    IORegistryEntry::mockClearPaths();
+    chosen->release();
 }
 
 void CheckCatalogueEntry(OSDictionary *dict, const PersonalityExpect &expect)
@@ -179,7 +377,7 @@ void CheckCatalogueEntry(OSDictionary *dict, const PersonalityExpect &expect)
     str = OSDynamicCast(OSString, dict->getObject("IOProviderClass"));
     CHECK(str != nullptr);
     if (str != nullptr) {
-        CHECK(std::strcmp(str->getCStringNoCopy(), "IOPlatformDevice") == 0);
+        CHECK(std::strcmp(str->getCStringNoCopy(), expect.providerClass) == 0);
     }
     str = OSDynamicCast(OSString, dict->getObject("IONameMatch"));
     CHECK(str != nullptr);
@@ -267,15 +465,16 @@ void TestServiceStart(void)
     debug_console_log_write(nullptr);
     debug_console_log_write("bootstrap seam test\n");
 
-    /* All 7 L3 personalities submitted to gIOCatalogue. */
-    CHECK(gIOCatalogue->mockPersonalityCount() == 7u);
-    for (UINT32 i = 0u; i < 7u; ++i) {
+    /* All 12 L3 personalities submitted to gIOCatalogue. */
+    CHECK(gIOCatalogue->mockPersonalityCount() == kExpectedPersonalityCount);
+    for (UINT32 i = 0u; i < kExpectedPersonalityCount; ++i) {
         CheckCatalogueEntry(gIOCatalogue->mockPersonalityAt(i), kPersonalityExpect[i]);
     }
 
     /* Idempotency: second start() and second run() neither re-register nor re-merge. */
     CHECK(service->start(provider) == true);
-    CHECK(gIOCatalogue->mockPersonalityCount() == 7u);
+    CHECK(gIOCatalogue->mockPersonalityCount() == kExpectedPersonalityCount);
+    CHECK(service->mockChildCount() == kExpectedNubCount);
     CHECK(gHookOrderCount == 4u);
     CHECK(piano_bootstrap_run("piano-touch=3 piano-backlight=3", "piano-touch=3",
                               nullptr, 0u) != FALSE);
@@ -435,6 +634,7 @@ void TestOversizedAdtProperty(void)
 int main()
 {
     TestPersonalities();
+    TestBoardNubs();
     TestServiceStart();
     TestDirectRunAndReset();
     TestOsStringAdtProperty();

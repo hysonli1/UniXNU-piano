@@ -3,10 +3,10 @@
 #
 # Gates (all -Wall -Wextra -Werror):
 #   1. C11 and C++20 header probes on BootstrapService.h (types.h direct include,
-#      C-compatible ABI, static personality count).
+#      C-compatible ABI, board nub descriptor limits).
 #   2. Production compile of BootstrapService.cpp (no host-test defines) with
 #      -Wframe-larger-than=2048 -fno-exceptions -fno-rtti, then archive-gate.sh on
-#      libBootstrap.a: zero static constructors + all 6 exported symbols.
+#      libBootstrap.a: zero static constructors + all 7 exported symbols.
 #   3. Kernel-adapter + end-to-end host test: compile xnu/BootstrapXnu.cpp against
 #      scripts/piano/mock_xnu (-DPIANO_KERNEL_BUILD=1) and link it with the real
 #      BootstrapService.cpp, BoardInit.cpp (host-test hooks), Contracts.c, InitTable.cpp,
@@ -51,22 +51,24 @@ echo "== bootstrap: C11/C++20 header probes"
 cat > "$OUT/header_probe.c" <<'PROBE'
 #include "types.h"
 #include "services/Bootstrap/BootstrapService.h"
-
-_Static_assert(PIANO_BOOTSTRAP_PERSONALITY_COUNT == 7u, "personality count");
+_Static_assert(PIANO_BOARD_NUB_MAX_WINDOWS == 8u, "nub max windows");
+_Static_assert(PIANO_BOARD_NUB_MAX_PROPS == 4u, "nub max props");
 _Static_assert(offsetof(PianoDtPersonality, probeScore) == sizeof(const CHAR8 *) * 4u,
                "PianoDtPersonality layout");
 
 int main(void)
 {
     PianoDtPersonality p = { "IOClass", "IOProviderClass", "ioname", "bundle", 1000u };
-    return (p.probeScore == 1000u && PIANO_BOOTSTRAP_PERSONALITY_COUNT == 7u) ? 0 : 1;
+    PianoBoardNubDesc d = { "piano-touch", "xiaomi,piano-touch", 0u, 0u, {{ 0u, 0u }}, 0u, {{ 0, 0 }} };
+    return (p.probeScore == 1000u && d.windowCount == 0u && PIANO_BOARD_NUB_MAX_WINDOWS == 8u) ? 0 : 1;
 }
 PROBE
 cat > "$OUT/header_probe.cpp" <<'PROBE'
 #include "types.h"
 #include "services/Bootstrap/BootstrapService.h"
 
-static_assert(PIANO_BOOTSTRAP_PERSONALITY_COUNT == 7u, "personality count");
+static_assert(PIANO_BOARD_NUB_MAX_WINDOWS == 8u, "nub max windows");
+static_assert(PIANO_BOARD_NUB_MAX_PROPS == 4u, "nub max props");
 static_assert(offsetof(PianoDtPersonality, probeScore) == sizeof(const CHAR8 *) * 4u,
               "PianoDtPersonality layout");
 static_assert(PIANO_BOOTLOG_TAG_EARLY_BOOTSTRAP == 0x4542524Cu, "checkpoint tag");
@@ -74,7 +76,8 @@ static_assert(PIANO_BOOTLOG_TAG_EARLY_BOOTSTRAP == 0x4542524Cu, "checkpoint tag"
 int main()
 {
     PianoDtPersonality p = { "IOClass", "IOProviderClass", "ioname", "bundle", 1000u };
-    return (p.probeScore == 1000u) ? 0 : 1;
+    PianoBoardNubDesc d = { "piano-touch", "xiaomi,piano-touch", 0u, 0u, {}, 0u, {} };
+    return (p.probeScore == 1000u && d.propCount == 0u) ? 0 : 1;
 }
 PROBE
 # shellcheck disable=SC2086
@@ -89,17 +92,18 @@ $CXX $SYSROOT_FLAG -std=c++20 -O1 -fno-exceptions -fno-rtti -Wall -Wextra -Werro
 "$OUT/header-probe-cxx"
 echo "   header probes: PASS"
 
-echo "== bootstrap: production compile + archive gate (0 ctors, 6 exports)"
+echo "== bootstrap: production compile + archive gate (0 ctors, 7 exports)"
 # shellcheck disable=SC2086
 $CXX $SYSROOT_FLAG $COMMON_FLAGS $PROD_STACK_FLAG -std=c++20 -Wall -Wextra -Werror \
-    -I"$PKG" -I"$COMMON" -I"$CONTRACTS" -I"$BOARD" \
+    -I"$PKG" -I"$COMMON" -I"$CONTRACTS" -I"$BOARD" -I"$PKG/soc/Qcom" \
     -c "$SVC/BootstrapService.cpp" -o "$OUT/BootstrapService.o"
 "$AR" rcs "$OUT/libBootstrap.a" "$OUT/BootstrapService.o"
 
 GATE="$DEVICE/scripts/piano/archive-gate.sh"
 if [ -x "$GATE" ]; then
     "$GATE" "$OUT/libBootstrap.a" "$NM" "$OTOOL" \
-        piano_bootstrap_personalities piano_bootstrap_run piano_bootstrap_run_late \
+        piano_bootstrap_personalities piano_bootstrap_board_nubs \
+        piano_bootstrap_run piano_bootstrap_run_late \
         piano_bootstrap_reset piano_bootstrap_is_done piano_bootstrap_is_late_done
 else
     if "$NM" -a "$OUT/libBootstrap.a" 2>/dev/null | grep -Eq '__GLOBAL__sub_I|_GLOBAL__I_'; then
@@ -121,7 +125,7 @@ $CC $SYSROOT_FLAG -std=c11 -O1 -Wall -Wextra -Werror \
 $CXX $SYSROOT_FLAG -O1 -fno-exceptions -fno-rtti -std=c++20 -Wall -Wextra -Werror \
     $PROD_STACK_FLAG \
     -DPIANO_KERNEL_BUILD=1 -DBOARD_INIT_HOST_TEST=1 -DDEBUGUTIL_HOSTED=1 \
-    -I"$MOCK" -I"$PKG" -I"$COMMON" -I"$CONTRACTS" -I"$BOARD" -I"$SVC" \
+    -I"$MOCK" -I"$PKG" -I"$COMMON" -I"$CONTRACTS" -I"$BOARD" -I"$PKG/soc/Qcom" -I"$SVC" \
     $SAN_FLAGS \
     "$HERE/bootstrap_test.cpp" \
     "$SVC/BootstrapService.cpp" \
@@ -146,4 +150,6 @@ if [ -z "$CHECKS" ]; then
     exit 1
 fi
 
+echo "TOTAL_CHECKS: $CHECKS"
+echo "PASS: $CHECKS checks"
 echo "== services/Bootstrap: all host suites PASS ($CHECKS checks)"

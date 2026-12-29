@@ -33,6 +33,7 @@ typedef int32_t kern_return_t;
 typedef uint64_t IOPhysicalAddress;
 typedef uint64_t IOVirtualAddress;
 typedef uint64_t IOByteCount;
+typedef IOByteCount IOPhysicalLength;
 typedef uint32_t IOOptionBits;
 
 enum {

@@ -10,6 +10,9 @@
  *   mockSetProvider(IOService *provider)          non-owning provider pointer
  *   mockAddDeviceMemory(memory[, index])           retains memory; service releases on free()
  *   mockAddChild(IOService *child)                 non-owning registry child link
+ *   attach(provider) / detach(provider)            attach retains this; provider owns and releases it
+ *   mockSetWorkLoop(IOWorkLoop *workLoop)          non-owning work-loop override
+ *   getWorkLoop() / setDeviceMemory(OSArray *)     XNU-compatible accessors
  *   mockRegistered()                               whether registerService() was called
  *   mockMapCount() / mockResetMapCount()           maps handed out by mapDeviceMemoryWithIndex()
  */
@@ -20,6 +23,7 @@
 
 #include <IOKit/IOLib.h>
 #include <IOKit/IOMemoryDescriptor.h>
+#include <IOKit/IOWorkLoop.h>
 #include <libkern/c++/OSContainers.h>
 #include <libkern/c++/OSObject.h>
 
@@ -102,6 +106,35 @@ public:
         (void)plane;
         name_ = name;
         return true;
+    }
+    /* XNU-compatible name match: compares the entry name against name and, when
+     * matched != nullptr and the names are equal, returns a retained reference to name.
+     * Matches real XNU 12377 (IORegistryEntry::compareName takes non-const OSString *);
+     * a non-virtual const overload delegates to it for host-test convenience. */
+    virtual bool compareName(OSString *name, OSString **matched = nullptr) const
+    {
+        const char *entryName;
+        const char *candidate;
+
+        if (name == nullptr) {
+            return false;
+        }
+        entryName = getName();
+        candidate = name->getCStringNoCopy();
+        if (entryName == nullptr || candidate == nullptr ||
+            std::strcmp(entryName, candidate) != 0) {
+            return false;
+        }
+        if (matched != nullptr) {
+            name->retain();
+            *matched = name;
+        }
+        return true;
+    }
+
+    bool compareName(const OSString *name, OSString **matched = nullptr) const
+    {
+        return compareName(const_cast<OSString *>(name), matched);
     }
 
     virtual OSObject *getProperty(const char *aKey) const
@@ -241,6 +274,25 @@ public:
 
     void free() override
     {
+        while (childCount_ > 0u) {
+            unsigned int index = childCount_ - 1u;
+            IOService *child = children_[index];
+            bool owned = childOwned_[index];
+
+            /* Clear the slot before release(): a re-entrant free()/detach() must not
+             * see (and release) the same child twice. */
+            children_[index] = nullptr;
+            childOwned_[index] = false;
+            childCount_--;
+            if (child != nullptr) {
+                if (child->provider_ == this) {
+                    child->provider_ = nullptr;
+                }
+                if (owned) {
+                    child->release();
+                }
+            }
+        }
         for (unsigned int i = 0; i < kMockMaxDeviceMemory; i++) {
             if (deviceMemory_[i] != nullptr) {
                 deviceMemory_[i]->release();
@@ -248,28 +300,43 @@ public:
             }
         }
         deviceMemoryCount_ = 0;
-        childCount_ = 0;
+        if (lazyWorkLoop_ != nullptr) {
+            lazyWorkLoop_->release();
+            lazyWorkLoop_ = nullptr;
+        }
+        workLoop_ = nullptr;
         provider_ = nullptr;
         IORegistryEntry::free();
     }
 
+    /* Attach retains this service and records an owned child entry on the provider. */
     virtual bool attach(IOService *provider)
     {
         if (provider == nullptr) {
             return false;
         }
         provider_ = provider;
-        provider->mockAddChild(this);
+        if (!provider->mockAddChildInternal(this, true)) {
+            provider_ = nullptr;
+            return false;
+        }
         return true;
     }
 
+    /* Detach releases this service only when the provider entry was created by attach().
+     * release() is the last action because it may delete this. */
     virtual void detach(IOService *provider)
     {
+        bool owned = false;
+
         if (provider != nullptr) {
-            provider->mockRemoveChild(this);
+            (void)provider->mockDetachChild(this, &owned);
         }
         if (provider_ == provider || provider == nullptr) {
             provider_ = nullptr;
+        }
+        if (owned) {
+            this->release();
         }
     }
 
@@ -354,6 +421,69 @@ public:
         return mapping;
     }
 
+    virtual OSArray *getDeviceMemory() const
+    {
+        if (properties_ == nullptr) {
+            return nullptr;
+        }
+        return OSDynamicCast(OSArray, properties_->getObject("IODeviceMemory"));
+    }
+
+    /* Stores array under the "IODeviceMemory" property and mirrors its IODeviceMemory
+     * entries into deviceMemory_[] (retaining each; capped at kMockMaxDeviceMemory). */
+    virtual void setDeviceMemory(OSArray *array)
+    {
+        unsigned int count;
+
+        for (unsigned int i = 0; i < kMockMaxDeviceMemory; i++) {
+            if (deviceMemory_[i] != nullptr) {
+                deviceMemory_[i]->release();
+                deviceMemory_[i] = nullptr;
+            }
+        }
+        deviceMemoryCount_ = 0;
+        if (array == nullptr) {
+            if (properties_ != nullptr) {
+                (void)properties_->removeObject("IODeviceMemory");
+            }
+            return;
+        }
+        count = array->getCount();
+        if (count > kMockMaxDeviceMemory) {
+            count = kMockMaxDeviceMemory;
+        }
+        for (unsigned int i = 0; i < count; i++) {
+            IODeviceMemory *memory = OSDynamicCast(IODeviceMemory, array->getObject(i));
+
+            if (memory != nullptr) {
+                memory->retain();
+                deviceMemory_[i] = memory;
+            }
+            if (i + 1u > deviceMemoryCount_) {
+                deviceMemoryCount_ = i + 1u;
+            }
+        }
+        (void)setProperty("IODeviceMemory", array);
+    }
+
+    /* Returns the work loop set by mockSetWorkLoop(), otherwise the provider's work loop,
+     * otherwise a lazily allocated work loop owned by this service (released in free()). */
+    virtual IOWorkLoop *getWorkLoop() const
+    {
+        if (workLoop_ != nullptr) {
+            return workLoop_;
+        }
+        if (provider_ != nullptr) {
+            return provider_->getWorkLoop();
+        }
+        if (lazyWorkLoop_ == nullptr) {
+            lazyWorkLoop_ = IOWorkLoop::workLoop();
+        }
+        return lazyWorkLoop_;
+    }
+
+    void mockSetWorkLoop(IOWorkLoop *workLoop) { workLoop_ = workLoop; }
+
     /* ---- host-test helpers (not part of the XNU IOService ABI) ---- */
 
     void mockSetProvider(IOService *provider) { provider_ = provider; }
@@ -375,33 +505,15 @@ public:
 
     void mockAddChild(IOService *child)
     {
-        if (child == nullptr) {
-            return;
-        }
-        if (child->provider_ == nullptr) {
-            child->provider_ = this;
-        }
-        for (unsigned int i = 0; i < childCount_; i++) {
-            if (children_[i] == child) {
-                return;
-            }
-        }
-        if (childCount_ < kMockMaxChildren) {
-            children_[childCount_++] = child;
-        }
+        (void)mockAddChildInternal(child, false);
     }
 
     void mockRemoveChild(IOService *child)
     {
-        for (unsigned int i = 0; i < childCount_; i++) {
-            if (children_[i] == child) {
-                for (unsigned int j = i + 1u; j < childCount_; j++) {
-                    children_[j - 1u] = children_[j];
-                }
-                childCount_--;
-                children_[childCount_] = nullptr;
-                return;
-            }
+        bool owned = false;
+
+        if (mockDetachChild(child, &owned) && owned && child != nullptr) {
+            child->release();
         }
     }
 
@@ -409,6 +521,10 @@ public:
     unsigned int mockMapCount() const { return mapCount_; }
     void mockResetMapCount() { mapCount_ = 0; }
     unsigned int mockChildCount() const { return childCount_; }
+    IOService *mockChildAt(unsigned int index) const
+    {
+        return index < childCount_ ? children_[index] : nullptr;
+    }
 
     PIANO_MOCK_CLASS_NAME(IOService, IORegistryEntry)
 
@@ -433,11 +549,72 @@ protected:
         }
     }
 
+    /* Adds child to this provider.  owned == true takes a retain on the child (used by
+     * attach()); owned == false is the legacy non-owning mockAddChild() link. */
+    bool mockAddChildInternal(IOService *child, bool owned)
+    {
+        if (child == nullptr) {
+            return false;
+        }
+        if (child->provider_ == nullptr) {
+            child->provider_ = this;
+        }
+        for (unsigned int i = 0; i < childCount_; i++) {
+            if (children_[i] == child) {
+                if (owned && !childOwned_[i]) {
+                    child->retain();
+                    childOwned_[i] = true;
+                }
+                return true;
+            }
+        }
+        if (childCount_ >= kMockMaxChildren) {
+            return false;
+        }
+        if (owned) {
+            child->retain();
+        }
+        children_[childCount_] = child;
+        childOwned_[childCount_] = owned;
+        childCount_++;
+        return true;
+    }
+
+    /* Removes child from the list without releasing it; reports whether the entry was
+     * owned so the caller can release exactly once after clearing its own state. */
+    bool mockDetachChild(IOService *child, bool *outOwned)
+    {
+        if (outOwned != nullptr) {
+            *outOwned = false;
+        }
+        for (unsigned int i = 0; i < childCount_; i++) {
+            if (children_[i] == child) {
+                bool owned = childOwned_[i];
+
+                for (unsigned int j = i + 1u; j < childCount_; j++) {
+                    children_[j - 1u] = children_[j];
+                    childOwned_[j - 1u] = childOwned_[j];
+                }
+                childCount_--;
+                children_[childCount_] = nullptr;
+                childOwned_[childCount_] = false;
+                if (outOwned != nullptr) {
+                    *outOwned = owned;
+                }
+                return true;
+            }
+        }
+        return false;
+    }
+
     IOService *provider_ = nullptr;
     IOService *children_[kMockMaxChildren] = {};
+    bool childOwned_[kMockMaxChildren] = {};
     unsigned int childCount_ = 0;
     IODeviceMemory *deviceMemory_[kMockMaxDeviceMemory] = {};
     unsigned int deviceMemoryCount_ = 0;
+    IOWorkLoop *workLoop_ = nullptr;              /* non-owning mockSetWorkLoop() override */
+    mutable IOWorkLoop *lazyWorkLoop_ = nullptr;  /* owned; lazily created by getWorkLoop() */
     unsigned int mapCount_ = 0;
     bool registered_ = false;
 };
