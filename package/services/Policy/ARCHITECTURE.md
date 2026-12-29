@@ -22,7 +22,7 @@ Two independent switches in `FeatureSwitches.def` govern this module:
 
 | Switch | Boot-arg | Controls |
 | --- | --- | --- |
-| `FEATURE_SW_POLICY` | `"piano-policy"` | `PolicyEngine`, `PianoPolicyService`, observe reads |
+| `FEATURE_SW_POLICY` | `"piano-policy"` | `PolicyEngine`, `PolicyService`, observe reads |
 | `FEATURE_SW_MAILBOX` | `"piano-mailbox"` | `BootMailbox` SPMI0 `CHNLS` writes |
 
 **Zero SPMI `CHNLS` reads or writes occur unless BOTH switches equal `DRV_STAGE_ACTIVE`
@@ -65,7 +65,7 @@ Informed by the BSD-2-Clause-Patent `Sm8750Policy/Policy.h`, `ErhaiBootMailbox.c
 - **Android + macOS dual-boot only**: valid targets are `NONE` (0, clear), `ANDROID` (1),
   `MACOS` (2), `MENU` (4), and `FASTBOOT` (5). Target value `3` and any other OS names are
   explicitly rejected; `decodeInstalledOsMask()` strips all bits outside
-  `PIANO_BOOT_OS_DUAL_MASK` (`BIT(1) | BIT(2)`).
+  `BOOT_OS_DUAL_MASK` (`BIT(1) | BIT(2)`).
 - **Paired-byte invariant**: active requests encode `[target, ~target]` (writing `~target`
   first so a torn write never decodes as valid); clear writes `[0x00, 0x00]` (value byte
   first). Any unpaired bytes or unsupported targets decode truthfully as `NONE` with
@@ -77,7 +77,7 @@ Informed by the BSD-2-Clause-Patent `Sm8750Policy/Policy.h`, `ErhaiBootMailbox.c
 
 ### 3. `userland/piano-top/piano-top.c` observe schema match
 
-`piano_observe_read()` formats snapshots via `telemetryFormatObserveKv()` (L2.5
+`observe_read()` formats snapshots via `telemetryFormatObserveKv()` (L2.5
 `Contracts.c`) into a static `.bss` 64 KiB buffer (`gObserveBuf[OBSERVE_TEXT_MAX_BYTES]`,
 never placed on the 2048 B stack). All 19 keys match `userland/piano-top/piano-top.c`
 byte-for-byte:
@@ -104,11 +104,11 @@ matching `sysctlbyname("machdep.piano.observe", NULL, &sz, NULL, 0)`.
   `gpuCeilingKhz` (min-wins `CeilingArbiter` using `CEILING_SLOT_POLICY_LPM`),
   `darkIdleMask` (`DARK_IDLE_*`, published at Stage 3 via `telemetryPublishDarkIdle()`).
 - **Platform functions**: handles `CROSS_PFN_SLEEP_CANCEL`, `CROSS_PFN_PERF_INPUT`,
-  `PIANO_PFN_POLICY_POWER_KEY`, and `PIANO_PFN_POLICY_OBSERVE`.
+  `POLICY_PFN_POWER_KEY`, and `POLICY_PFN_OBSERVE`.
 
 ## Stage ladder & `BootstrapDevices.def` nub contract
 
-Matches `PianoBoardNub` `"xiaomi,piano-policy"` (property `"sdam-mailbox" = "pmk8550-sdam2"`):
+Matches `BoardNub` `"xiaomi,piano-policy"` (property `"sdam-mailbox" = "pmk8550-sdam2"`):
 
 - `[0]` `QCOM_SOC_SPMI_CORE_BASE` (`QCOM_SOC_SPMI_CORE_SIZE`) — mandatory
 - `[1]` `QCOM_SOC_SPMI0_CNFG_BASE` (`QCOM_SOC_SPMI_CNFG_SIZE`) — mandatory
@@ -136,7 +136,7 @@ release every `IOMemoryMap`.
 | `BootMailbox.h` | Pure Android/macOS dual-boot PMK8550 SDAM2 paired codec |
 | `PolicyService.cpp` | Static `.bss` service state + 64 KiB observe buffer + C ABI |
 | `PolicyHwAdapter.h/.cpp` | SPMI0 v7 + `QcomBusArbiter` (`'MBOX'`) defense-in-depth adapter |
-| `xnu/PolicyXnu.h/.cpp` | `PianoPolicyService : IOService` wrapper |
+| `xnu/PolicyXnu.h/.cpp` | `PolicyService : IOService` wrapper |
 | `tests/policy_test.cpp` | Host ASan/UBSan suite for engine, mailbox, adapter, observe schema |
-| `tests/policy_xnu_test.cpp` | Host ASan/UBSan suite for `PianoPolicyService` (`mock_xnu`) |
+| `tests/policy_xnu_test.cpp` | Host ASan/UBSan suite for `PolicyService` (`mock_xnu`) |
 | `tests/run-host-tests.sh` | Host test entry point via `scripts/piano/host-test-common.sh` |

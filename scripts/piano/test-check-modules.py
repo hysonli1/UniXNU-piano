@@ -248,6 +248,43 @@ class TwoLevelModuleTests(unittest.TestCase):
             proc = _run_gate(root)
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
 
+    def test_codename_identifier_in_service_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            _make_minimal_repo(root)
+            _add_module(root, "services/MockSvc", files={
+                "svc.c": "#include <stdint.h>\nint piano_svc_helper(void) { return 0; }\n",
+            })
+            proc = _run_gate(root)
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn("codename identifier", proc.stdout)
+            self.assertIn("piano_svc_helper", proc.stdout)
+
+    def test_codename_identifier_in_def_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            _make_minimal_repo(root)
+            _add_module(root, "services/MockSvc", files={
+                "Items.def": "PIANO_ITEM(\"xiaomi,piano-mock\")\n",
+            })
+            proc = _run_gate(root)
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn("codename identifier", proc.stdout)
+            self.assertIn("PIANO_ITEM", proc.stdout)
+
+    def test_codename_in_build_mk_exports_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            _make_minimal_repo(root)
+            _add_module(root, "services/MockSvc", files={
+                "build.mk": "DEPS := Common\nSRCS := mod.c\nEXPORTS := ok_sym piano_bad_sym\n",
+                "mod.c": "#include <stdint.h>\n",
+            })
+            proc = _run_gate(root)
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn("codename EXPORTS token", proc.stdout)
+            self.assertIn("piano_bad_sym", proc.stdout)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

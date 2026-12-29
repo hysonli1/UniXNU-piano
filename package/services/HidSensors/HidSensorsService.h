@@ -16,22 +16,22 @@
  *   1 SURVEY : one telemetryReadSnapshot() at init fills the survey metadata (identity,
  *              channel availability, sample timestamp); activeMask stays 0.
  *   2 INIT   : survey + the static descriptor table becomes visible
- *              (piano_hidsensors_descriptors() != NULL); reads stay gated.
- *   3 ACTIVE : piano_hidsensors_refresh()/piano_hidsensors_read() serve live readings and
+ *              (hidsensors_descriptors() != NULL); reads stay gated.
+ *   3 ACTIVE : hidsensors_refresh()/hidsensors_read() serve live readings and
  *              maintain activeMask.  Every failed/missing/stale/backwards check clears the
  *              affected bit and returns { valid = FALSE, fixed16_16 = 0 }.
  *
  * Truthfulness comes from the contract helpers hidSensorReadFresh() and
  * hidSensorFixed16_16(): the default maximum age is 10 s of the continuous clock
- * (PIANO_HIDSENSORS_DEFAULT_MAX_AGE_US, configurable with piano_hidsensors_set_max_age_us).
+ * (HIDSENSORS_DEFAULT_MAX_AGE_US, configurable with hidsensors_set_max_age_us).
  * A reading that is no longer fresh is withdrawn — never repeated and never replaced with
  * a fabricated zero.
  *
  * Zero heap, zero floating point, zero static constructors, C11/C++20 compatible.
  */
 #pragma once
-#ifndef PIANO_SERVICES_HID_SENSORS_SERVICE_H
-#define PIANO_SERVICES_HID_SENSORS_SERVICE_H
+#ifndef SERVICES_HID_SENSORS_SERVICE_H
+#define SERVICES_HID_SENSORS_SERVICE_H
 
 #include "types.h"
 #include "BootArgsContract.h"
@@ -45,24 +45,24 @@
 #endif
 
 /* IOKit personality match (registered by L4 Bootstrap; this module never edits it). */
-#define PIANO_HIDSENSORS_COMPATIBLE           "xiaomi,piano-hidsensors"
+#define HIDSENSORS_COMPATIBLE           "xiaomi,piano-hidsensors"
 
 /* Default freshness window in microseconds of the continuous clock. */
-#define PIANO_HIDSENSORS_DEFAULT_MAX_AGE_US   ((UINT64)10000000u)
+#define HIDSENSORS_DEFAULT_MAX_AGE_US   ((UINT64)10000000u)
 
 /* Fixed-width survey identity buffers (same width as TELEMETRY_ID_MAX). */
-#define PIANO_HIDSENSORS_SURVEY_ID_MAX        ((UINT32)16u)
+#define HIDSENSORS_SURVEY_ID_MAX        ((UINT32)16u)
 
 /* Sensor indexes (bit positions in activeMask / survey.channelMask). */
-#define PIANO_HIDSENSORS_INDEX_EACC_TEMP      ((UINT32)0u)
-#define PIANO_HIDSENSORS_INDEX_PACC_TEMP      ((UINT32)1u)
-#define PIANO_HIDSENSORS_INDEX_GPU_TEMP       ((UINT32)2u)
-#define PIANO_HIDSENSORS_INDEX_BATT_TEMP      ((UINT32)3u)
-#define PIANO_HIDSENSORS_INDEX_BATT_CURRENT   ((UINT32)4u)
-#define PIANO_HIDSENSORS_INDEX_BATT_VOLTAGE   ((UINT32)5u)
-#define PIANO_HIDSENSORS_ACTIVE_MASK_ALL      ((UINT32)((1u << 6) - 1u))
+#define HIDSENSORS_INDEX_EACC_TEMP      ((UINT32)0u)
+#define HIDSENSORS_INDEX_PACC_TEMP      ((UINT32)1u)
+#define HIDSENSORS_INDEX_GPU_TEMP       ((UINT32)2u)
+#define HIDSENSORS_INDEX_BATT_TEMP      ((UINT32)3u)
+#define HIDSENSORS_INDEX_BATT_CURRENT   ((UINT32)4u)
+#define HIDSENSORS_INDEX_BATT_VOLTAGE   ((UINT32)5u)
+#define HIDSENSORS_ACTIVE_MASK_ALL      ((UINT32)((1u << 6) - 1u))
 
-/* IORegistry property keys published by PianoHidSensorsService.
+/* IORegistry property keys published by HidSensorsService.
  *
  *   SensorCount / ActiveSensorMask / PrimaryUsagePage / PrimaryUsage : OSNumber (32 bits)
  *   SurveySnapshotReadable / SurveyChannelMask                       : OSNumber (32 bits)
@@ -76,18 +76,18 @@
  *                                 marker rather than a deleted key; ActiveSensorMask is the
  *                                 authoritative validity mask.
  */
-#define PIANO_HIDSENSORS_PROP_SENSOR_COUNT        "SensorCount"
-#define PIANO_HIDSENSORS_PROP_ACTIVE_MASK         "ActiveSensorMask"
-#define PIANO_HIDSENSORS_PROP_PRIMARY_USAGE_PAGE  "PrimaryUsagePage"
-#define PIANO_HIDSENSORS_PROP_PRIMARY_USAGE       "PrimaryUsage"
-#define PIANO_HIDSENSORS_PROP_SURVEY_READABLE     "SurveySnapshotReadable"
-#define PIANO_HIDSENSORS_PROP_SURVEY_CHANNEL_MASK "SurveyChannelMask"
-#define PIANO_HIDSENSORS_PROP_SENSOR_PREFIX       "HidSensor"
-#define PIANO_HIDSENSORS_PROP_NAME_SUFFIX         "Name"
-#define PIANO_HIDSENSORS_PROP_USAGE_PAGE_SUFFIX   "UsagePage"
-#define PIANO_HIDSENSORS_PROP_USAGE_SUFFIX        "Usage"
-#define PIANO_HIDSENSORS_PROP_VALUE_SUFFIX        "Value"
-#define PIANO_HIDSENSORS_PROP_ABSENT              "absent"
+#define HIDSENSORS_PROP_SENSOR_COUNT        "SensorCount"
+#define HIDSENSORS_PROP_ACTIVE_MASK         "ActiveSensorMask"
+#define HIDSENSORS_PROP_PRIMARY_USAGE_PAGE  "PrimaryUsagePage"
+#define HIDSENSORS_PROP_PRIMARY_USAGE       "PrimaryUsage"
+#define HIDSENSORS_PROP_SURVEY_READABLE     "SurveySnapshotReadable"
+#define HIDSENSORS_PROP_SURVEY_CHANNEL_MASK "SurveyChannelMask"
+#define HIDSENSORS_PROP_SENSOR_PREFIX       "HidSensor"
+#define HIDSENSORS_PROP_NAME_SUFFIX         "Name"
+#define HIDSENSORS_PROP_USAGE_PAGE_SUFFIX   "UsagePage"
+#define HIDSENSORS_PROP_USAGE_SUFFIX        "Usage"
+#define HIDSENSORS_PROP_VALUE_SUFFIX        "Value"
+#define HIDSENSORS_PROP_ABSENT              "absent"
 
 #ifdef __cplusplus
 extern "C" {
@@ -113,16 +113,16 @@ typedef struct HidSensorDescriptor {
 typedef struct HidSensorSurvey {
     BOOL   snapshotReadable;
     BOOL   identityValid;
-    CHAR8  board[PIANO_HIDSENSORS_SURVEY_ID_MAX];
-    CHAR8  soc[PIANO_HIDSENSORS_SURVEY_ID_MAX];
+    CHAR8  board[HIDSENSORS_SURVEY_ID_MAX];
+    CHAR8  soc[HIDSENSORS_SURVEY_ID_MAX];
     UINT32 cpuCount;
     UINT32 channelMask;
     UINT64 sampleContinuousUs;
 } HidSensorSurvey;
 
-/* Static six-entry descriptor table (always linkable; use piano_hidsensors_descriptors()
+/* Static six-entry descriptor table (always linkable; use hidsensors_descriptors()
  * to observe the stage >= INIT exposure rule). */
-extern const HidSensorDescriptor piano_hidsensors_descriptor[HID_SENSOR_SENSOR_COUNT];
+extern const HidSensorDescriptor hidsensors_descriptor[HID_SENSOR_SENSOR_COUNT];
 
 /* Stage-aware initialisation.  Reads featureGetStage(FEATURE_SW_HIDSENSOR) and clears the
  * previous runtime state first.  A previously configured max age is preserved.
@@ -131,54 +131,54 @@ extern const HidSensorDescriptor piano_hidsensors_descriptor[HID_SENSOR_SENSOR_C
  *   stage 2 -> as stage 1; descriptor table exposed, reads gated
  *   stage 3 -> as stage 1; live state begins empty until refresh()/read()
  */
-BOOL piano_hidsensors_init(VOID);
+BOOL hidsensors_init(VOID);
 
 /* Restore INERT stage, empty survey/readings/mask and the default 10 s max age. */
-VOID piano_hidsensors_reset(VOID);
+VOID hidsensors_reset(VOID);
 
 /* Current stage (DRV_STAGE_INERT until a successful init). */
-DriverStage piano_hidsensors_stage(VOID);
+DriverStage hidsensors_stage(VOID);
 
 /* Descriptor table at stage INIT or ACTIVE; NULL at INERT/SURVEY. */
-const HidSensorDescriptor *piano_hidsensors_descriptors(VOID);
+const HidSensorDescriptor *hidsensors_descriptors(VOID);
 
 /* Survey metadata from the most recent snapshot read: snapshotReadable records whether
  * that read succeeded; the other fields retain the last successful snapshot (zeroed at
  * INERT).  Never NULL. */
-const HidSensorSurvey *piano_hidsensors_survey(VOID);
+const HidSensorSurvey *hidsensors_survey(VOID);
 /* ACTIVE only: read one telemetry snapshot, evaluate all six sensors against nowUs and
  * replace activeMask/readings atomically with the result.  Returns TRUE when a stable
  * snapshot was read (even if every channel was stale/missing); FALSE at stage < ACTIVE,
  * or when telemetryReadSnapshot() failed (activeMask/readings are cleared and
  * survey.snapshotReadable becomes FALSE then).
  */
-BOOL piano_hidsensors_refresh(UINT64 nowUs);
+BOOL hidsensors_refresh(UINT64 nowUs);
 
 /* ACTIVE only: refresh at nowUs, then return sensor index's reading.  On any failure
  * (non-ACTIVE stage, invalid index, NULL out, unstable snapshot, missing channel,
  * backwards timestamp, stale sample) *out is { valid = FALSE, fixed16_16 = 0 } and the
  * affected activeMask bits are cleared.  Returns TRUE only for a fresh valid reading.
  */
-BOOL piano_hidsensors_read(UINT32 index, UINT64 nowUs, HidReading *out);
+BOOL hidsensors_read(UINT32 index, UINT64 nowUs, HidReading *out);
 
 
 /* Reading computed by the most recent successful refresh()/read() for sensor index.  This
  * never touches the telemetry slot; it is consistent with activeMask and returns FALSE
  * (and a zeroed *out) when that sensor was not fresh and valid. */
-BOOL piano_hidsensors_last_reading(UINT32 index, HidReading *out);
+BOOL hidsensors_last_reading(UINT32 index, HidReading *out);
 /* Bitmask of sensors that are fresh and valid as of the last refresh/read (0 before
  * ACTIVE, and 0 after a failed/stale refresh). */
-UINT32 piano_hidsensors_active_mask(VOID);
+UINT32 hidsensors_active_mask(VOID);
 
 /* Configure the continuous-clock freshness window (default 10,000,000 us).  A value of 0
  * accepts only an exact sample timestamp.  Takes effect on the next refresh/read; reset
  * restores the default. */
-VOID piano_hidsensors_set_max_age_us(UINT64 maxAgeUs);
+VOID hidsensors_set_max_age_us(UINT64 maxAgeUs);
 
 /* Currently effective freshness window in microseconds. */
-UINT64 piano_hidsensors_max_age_us(VOID);
+UINT64 hidsensors_max_age_us(VOID);
 
 #ifdef __cplusplus
 }
 #endif
-#endif /* PIANO_SERVICES_HID_SENSORS_SERVICE_H */
+#endif /* SERVICES_HID_SENSORS_SERVICE_H */

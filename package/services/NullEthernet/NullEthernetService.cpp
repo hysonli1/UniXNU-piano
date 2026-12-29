@@ -14,15 +14,15 @@
 namespace {
 
 /* 02:50:49:41:4e:01 — locally administered unicast ("PIAN", last byte 0x01). */
-constexpr UINT8 kMac[PIANO_NULLETH_MAC_LENGTH] = {
+constexpr UINT8 kMac[NULLETH_MAC_LENGTH] = {
     0x02u, 0x50u, 0x49u, 0x41u, 0x4Eu, 0x01u
 };
 
-static_assert(PIANO_NULLETH_MAC_LENGTH == 6u, "MAC must be six bytes");
+static_assert(NULLETH_MAC_LENGTH == 6u, "MAC must be six bytes");
 static_assert((kMac[0] & 0x01u) == 0u, "MAC must be unicast (I/G bit clear)");
 static_assert((kMac[0] & 0x02u) != 0u, "MAC must be locally administered (U/L bit set)");
-static_assert(PIANO_NULLETH_LINK_SPEED == 1000000000ULL, "link speed is 1 Gbps");
-static_assert(PIANO_NULLETH_FEATURE_NO_BSD_WAIT == 0x001u, "NoBSDWait feature flag");
+static_assert(NULLETH_LINK_SPEED == 1000000000ULL, "link speed is 1 Gbps");
+static_assert(NULLETH_FEATURE_NO_BSD_WAIT == 0x001u, "NoBSDWait feature flag");
 
 /* Zero-initialised .bss state.  gStage == DRV_STAGE_INERT (0) is the inert default. */
 DriverStage gStage = DRV_STAGE_INERT;
@@ -39,14 +39,14 @@ BOOL NullEthernetConfigValid(VOID)
 
     return (((octet0 & 0x01u) == 0u) &&
             ((octet0 & 0x02u) != 0u) &&
-            (PIANO_NULLETH_MAC_LENGTH == 6u) &&
-            (PIANO_NULLETH_LINK_SPEED != 0u) &&
-            (PIANO_NULLETH_FEATURE_NO_BSD_WAIT == 0x001u)) ? TRUE : FALSE;
+            (NULLETH_MAC_LENGTH == 6u) &&
+            (NULLETH_LINK_SPEED != 0u) &&
+            (NULLETH_FEATURE_NO_BSD_WAIT == 0x001u)) ? TRUE : FALSE;
 }
 
 } /* namespace */
 
-extern "C" BOOL piano_nulleth_init(VOID)
+extern "C" BOOL nulleth_init(VOID)
 {
     gStage = DRV_STAGE_INERT;
     gActive = FALSE;
@@ -79,7 +79,7 @@ extern "C" BOOL piano_nulleth_init(VOID)
     return TRUE;
 }
 
-extern "C" VOID piano_nulleth_reset(VOID)
+extern "C" VOID nulleth_reset(VOID)
 {
     gStage = DRV_STAGE_INERT;
     gStoodDown = FALSE;
@@ -88,7 +88,7 @@ extern "C" VOID piano_nulleth_reset(VOID)
     gTxDrops = 0u;
 }
 
-extern "C" VOID piano_nulleth_stop(VOID)
+extern "C" VOID nulleth_stop(VOID)
 {
     /* Runtime off; the boot-wide latch and the TX drop total are preserved. */
     gStage = DRV_STAGE_INERT;
@@ -96,7 +96,7 @@ extern "C" VOID piano_nulleth_stop(VOID)
     gLinkUp = FALSE;
 }
 
-extern "C" VOID piano_nulleth_stand_down(VOID)
+extern "C" VOID nulleth_stand_down(VOID)
 {
     /* Boot-wide latch: stays set until the explicit host-test reset(). */
     gStoodDown = TRUE;
@@ -105,27 +105,27 @@ extern "C" VOID piano_nulleth_stand_down(VOID)
     gLinkUp = FALSE;
 }
 
-extern "C" DriverStage piano_nulleth_stage(VOID)
+extern "C" DriverStage nulleth_stage(VOID)
 {
     return gStage;
 }
 
-extern "C" BOOL piano_nulleth_is_active(VOID)
+extern "C" BOOL nulleth_is_active(VOID)
 {
     return gActive;
 }
 
-extern "C" BOOL piano_nulleth_is_link_up(VOID)
+extern "C" BOOL nulleth_is_link_up(VOID)
 {
     return gLinkUp;
 }
 
-extern "C" BOOL piano_nulleth_is_stood_down(VOID)
+extern "C" BOOL nulleth_is_stood_down(VOID)
 {
     return gStoodDown;
 }
 
-extern "C" UINT64 piano_nulleth_drop_tx(VOID)
+extern "C" UINT64 nulleth_drop_tx(VOID)
 {
     /* Only the active stage-3 link accepts TX packets; every one is dropped. */
     if ((gActive != FALSE) && (gLinkUp != FALSE)) {
@@ -134,42 +134,42 @@ extern "C" UINT64 piano_nulleth_drop_tx(VOID)
     return gTxDrops;
 }
 
-extern "C" UINT64 piano_nulleth_tx_drops(VOID)
+extern "C" UINT64 nulleth_tx_drops(VOID)
 {
     return gTxDrops;
 }
 
-extern "C" UINT32 piano_nulleth_link_status(VOID)
+extern "C" UINT32 nulleth_link_status(VOID)
 {
-    UINT32 status = PIANO_NULLETH_LINK_STATUS_VALID;
+    UINT32 status = NULLETH_LINK_STATUS_VALID;
 
     if (gLinkUp != FALSE) {
-        status |= PIANO_NULLETH_LINK_STATUS_ACTIVE;
+        status |= NULLETH_LINK_STATUS_ACTIVE;
     }
     return status;
 }
 
-extern "C" UINT64 piano_nulleth_link_speed(VOID)
+extern "C" UINT64 nulleth_link_speed(VOID)
 {
-    return PIANO_NULLETH_LINK_SPEED;
+    return NULLETH_LINK_SPEED;
 }
 
-extern "C" UINT32 piano_nulleth_features(VOID)
+extern "C" UINT32 nulleth_features(VOID)
 {
-    return PIANO_NULLETH_FEATURE_NO_BSD_WAIT;
+    return NULLETH_FEATURE_NO_BSD_WAIT;
 }
 
-extern "C" const UINT8 *piano_nulleth_mac(VOID)
+extern "C" const UINT8 *nulleth_mac(VOID)
 {
     return kMac;
 }
 
-extern "C" BOOL piano_nulleth_get_mac(UINT8 *outMac, UINT32 outCapacity)
+extern "C" BOOL nulleth_get_mac(UINT8 *outMac, UINT32 outCapacity)
 {
-    if ((outMac == nullptr) || (outCapacity < PIANO_NULLETH_MAC_LENGTH)) {
+    if ((outMac == nullptr) || (outCapacity < NULLETH_MAC_LENGTH)) {
         return FALSE;
     }
-    for (UINT32 i = 0u; i < PIANO_NULLETH_MAC_LENGTH; ++i) {
+    for (UINT32 i = 0u; i < NULLETH_MAC_LENGTH; ++i) {
         outMac[i] = kMac[i];
     }
     return TRUE;

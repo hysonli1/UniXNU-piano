@@ -21,8 +21,8 @@ Checks (no build, no network, no device):
   8. no L3/L4 cross-layer or cross-module #include (drivers/* <-> services/* or sibling modules),
      including 2-level categories, and no '..' include escaping the module directory;
   9. no private identity or proprietary firmware blobs anywhere in the repository;
- 10. no project codename code identifiers in package/{core,soc,drivers}/ (comments and string
-     literals excluded).
+ 10. no project codename code identifiers in package/{core,soc,drivers,services}/
+     (.c/.cpp/.h/.def with comments and string literals excluded, plus build.mk EXPORTS).
 
 Usage:
     python3 scripts/piano/check-modules.py [--device <repo-root>]
@@ -434,15 +434,18 @@ _CODENAME_STRIP_RE = re.compile(
 _CODENAME_IDENT_RE = re.compile(r"\b[A-Za-z_]*[Pp][Ii][Aa][Nn][Oo][A-Za-z0-9_]*\b")
 
 
-def check_codename_identifiers(device: Path, res: Results) -> None:
-    section("10. no project codename code identifiers in package/{core,soc,drivers}/")
+_CODENAME_SUFFIXES = (".c", ".cpp", ".h", ".def")
+
+
+def check_codename_identifiers(device: Path, modules: dict[str, Path], res: Results) -> None:
+    section("10. no project codename code identifiers in package/ (incl. .def and build.mk EXPORTS)")
     hits = 0
     files: list[Path] = []
-    for layer in ("core", "soc", "drivers"):
+    for layer in LAYERS:
         layer_dir = device / "package" / layer
         if not layer_dir.is_dir():
             continue
-        for suffix in SOURCE_SUFFIXES:
+        for suffix in _CODENAME_SUFFIXES:
             files.extend(
                 p for p in layer_dir.rglob(f"*{suffix}")
                 if p.is_file() and ".git" not in p.parts and "__pycache__" not in p.parts
@@ -454,8 +457,25 @@ def check_codename_identifiers(device: Path, res: Results) -> None:
         for tok in _CODENAME_IDENT_RE.findall(cleaned):
             hits += 1
             res.fail(f"{rel}: forbidden project codename identifier '{tok}' (use module-scoped naming)")
+    exports_checked = 0
+    for mod_name, mod_dir in sorted(modules.items()):
+        mk = mod_dir / "build.mk"
+        if not mk.is_file():
+            continue
+        exports = parse_make_var(mk.read_text(encoding="utf-8", errors="replace"), "EXPORTS")
+        if not exports:
+            continue
+        exports_checked += 1
+        rel_mk = mk.relative_to(device)
+        for tok in exports:
+            if _CODENAME_IDENT_RE.search(tok):
+                hits += 1
+                res.fail(f"{rel_mk}: forbidden project codename EXPORTS token '{tok}' (use module-scoped naming)")
     if hits == 0:
-        res.ok(f"scanned {len(files)} file(s); no project codename code identifiers found in core/soc/drivers")
+        res.ok(
+            f"scanned {len(files)} file(s) and {exports_checked} build.mk EXPORTS list(s); "
+            "no project codename code identifiers found in package/"
+        )
 
 
 def run(device: Path) -> int:
@@ -474,7 +494,7 @@ def run(device: Path) -> int:
     check_static_sysctls(device, res)
     check_cross_includes(device, modules, res)
     check_privacy_and_blobs(device, res)
-    check_codename_identifiers(device, res)
+    check_codename_identifiers(device, modules, res)
 
     print("\n== summary")
     print(f"   checks: {res.checks}, failures: {len(res.failures)}")

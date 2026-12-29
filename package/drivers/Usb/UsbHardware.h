@@ -4,7 +4,7 @@
  * Clean-room register/offset facts and the read-only Stage 1 survey layout. Pure data:
  * types.h widths only, zero MMIO, zero libc, zero static constructors.
  *
- * Window geometry as exposed by the Bootstrap "xiaomi,piano-usb" PianoBoardNub:
+ * Window geometry as exposed by the Bootstrap "xiaomi,piano-usb" BoardNub:
  *   [0]  DWC3          0x0A600000 + 0x100000  (xHCI regs below 0x8000, global regs 0xC100..)
  *   [1]  M31 eUSB2 PHY 0x088E3000 + 0x1000
  *   [2]  QMP combo PHY 0x088E8000 + 0x4000    (not 0x3000: DP PHY sits at +0x3C00!)

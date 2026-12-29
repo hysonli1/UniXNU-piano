@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: BSD-2-Clause-Patent */
 /* PowerBatteryXnu.h — XNU IOService wrapper for L3 PowerBattery (Phase 1, zero ADSP).
  *
- * Matches PianoBoardNub "xiaomi,piano-power" (BootstrapDevices.def windows [0..6]):
+ * Matches BoardNub "xiaomi,piano-power" (BootstrapDevices.def windows [0..6]):
  *   [0] SPMI0 CORE, [1] SPMI0 CNFG0, [2] SPMI0 OBSRVR, [6] TLMM.
  *   [3] SPMI0 CHNLS and [4..5] QUPv3 SE5/SE11 are intentionally NEVER mapped.
  *

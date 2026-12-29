@@ -14,7 +14,7 @@ Verified against `package/core/Board/BusMap.h`, `package/core/Board/PinMap.h`,
 `"xiaomi,piano-keyboard"`), `refs/kernel/kernel_devicetree/qcom/piano-sm8750.dtsi`, and
 `refs/kernel/kernel_devicetree/qcom/sun-pinctrl.dtsi`.
 
-### Device Memory Windows (`PianoBoardNub` `"xiaomi,piano-keyboard"`)
+### Device Memory Windows (`BoardNub` `"xiaomi,piano-keyboard"`)
 
 | Index | Window | Base | Size | Required |
 | --- | --- | --- | --- | --- |

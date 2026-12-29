@@ -15,7 +15,7 @@
 
 namespace {
 
-constexpr UINT64 kDefaultMaxAgeUs = PIANO_HIDSENSORS_DEFAULT_MAX_AGE_US;
+constexpr UINT64 kDefaultMaxAgeUs = HIDSENSORS_DEFAULT_MAX_AGE_US;
 constexpr UINT32 kSensorCount = (UINT32)HID_SENSOR_SENSOR_COUNT;
 
 /* Zero-initialised .bss runtime state.  `maxAgeUs` is only consulted when
@@ -47,7 +47,7 @@ VOID ClearSurvey(VOID)
 
     gCore.survey.snapshotReadable = (BOOL)0;
     gCore.survey.identityValid = (BOOL)0;
-    for (i = 0u; i < PIANO_HIDSENSORS_SURVEY_ID_MAX; ++i) {
+    for (i = 0u; i < HIDSENSORS_SURVEY_ID_MAX; ++i) {
         gCore.survey.board[i] = 0;
         gCore.survey.soc[i] = 0;
     }
@@ -67,13 +67,13 @@ VOID ClearReadings(VOID)
     }
 }
 
-/* Bounded NUL-terminated copy into a PIANO_HIDSENSORS_SURVEY_ID_MAX buffer. */
+/* Bounded NUL-terminated copy into a HIDSENSORS_SURVEY_ID_MAX buffer. */
 VOID CopyBoundedId(CHAR8 *dst, const CHAR8 *src)
 {
     UINT32 i = 0u;
 
     if (src != 0) {
-        while ((i + 1u) < PIANO_HIDSENSORS_SURVEY_ID_MAX && src[i] != 0) {
+        while ((i + 1u) < HIDSENSORS_SURVEY_ID_MAX && src[i] != 0) {
             dst[i] = src[i];
             ++i;
         }
@@ -89,20 +89,20 @@ UINT32 ChannelMaskFromSnapshot(const TelemetrySnapshot &snap)
                           IsTrue(snap.power.pack1Valid) != (BOOL)0) ? (BOOL)1 : (BOOL)0;
 
     if (IsTrue(snap.hasEaccTemp) != (BOOL)0) {
-        mask |= (1u << PIANO_HIDSENSORS_INDEX_EACC_TEMP);
+        mask |= (1u << HIDSENSORS_INDEX_EACC_TEMP);
     }
     if (IsTrue(snap.hasPaccTemp) != (BOOL)0) {
-        mask |= (1u << PIANO_HIDSENSORS_INDEX_PACC_TEMP);
+        mask |= (1u << HIDSENSORS_INDEX_PACC_TEMP);
     }
     if (IsTrue(snap.hasGpuTemp) != (BOOL)0) {
-        mask |= (1u << PIANO_HIDSENSORS_INDEX_GPU_TEMP);
+        mask |= (1u << HIDSENSORS_INDEX_GPU_TEMP);
     }
     if (IsTrue(snap.hasBattTemp) != (BOOL)0) {
-        mask |= (1u << PIANO_HIDSENSORS_INDEX_BATT_TEMP);
+        mask |= (1u << HIDSENSORS_INDEX_BATT_TEMP);
     }
     if (anyPack != (BOOL)0) {
-        mask |= (1u << PIANO_HIDSENSORS_INDEX_BATT_CURRENT);
-        mask |= (1u << PIANO_HIDSENSORS_INDEX_BATT_VOLTAGE);
+        mask |= (1u << HIDSENSORS_INDEX_BATT_CURRENT);
+        mask |= (1u << HIDSENSORS_INDEX_BATT_VOLTAGE);
     }
     return mask;
 }
@@ -133,23 +133,23 @@ VOID ComputeRawSensor(const TelemetrySnapshot &snap, UINT32 index, BOOL *rawVali
     *divisor = 1000;
 
     switch (index) {
-    case PIANO_HIDSENSORS_INDEX_EACC_TEMP:
+    case HIDSENSORS_INDEX_EACC_TEMP:
         *rawValid = IsTrue(snap.hasEaccTemp);
         *scaledVal = (INT64)snap.tempEaccMc;
         break;
-    case PIANO_HIDSENSORS_INDEX_PACC_TEMP:
+    case HIDSENSORS_INDEX_PACC_TEMP:
         *rawValid = IsTrue(snap.hasPaccTemp);
         *scaledVal = (INT64)snap.tempPaccMc;
         break;
-    case PIANO_HIDSENSORS_INDEX_GPU_TEMP:
+    case HIDSENSORS_INDEX_GPU_TEMP:
         *rawValid = IsTrue(snap.hasGpuTemp);
         *scaledVal = (INT64)snap.tempGpuMc;
         break;
-    case PIANO_HIDSENSORS_INDEX_BATT_TEMP:
+    case HIDSENSORS_INDEX_BATT_TEMP:
         *rawValid = IsTrue(snap.hasBattTemp);
         *scaledVal = (INT64)snap.tempBattMc;
         break;
-    case PIANO_HIDSENSORS_INDEX_BATT_CURRENT:
+    case HIDSENSORS_INDEX_BATT_CURRENT:
         *divisor = 1000;
         if (pack0 != (BOOL)0 && pack1 != (BOOL)0) {
             *rawValid = (BOOL)1;
@@ -162,7 +162,7 @@ VOID ComputeRawSensor(const TelemetrySnapshot &snap, UINT32 index, BOOL *rawVali
             *scaledVal = (INT64)snap.power.pack1Ma;
         }
         break;
-    case PIANO_HIDSENSORS_INDEX_BATT_VOLTAGE:
+    case HIDSENSORS_INDEX_BATT_VOLTAGE:
         /* Average of the valid packs in millivolts, then /1000 -> volts: sum / (n*1000). */
         if (pack0 != (BOOL)0 && pack1 != (BOOL)0) {
             *rawValid = (BOOL)1;
@@ -209,7 +209,7 @@ VOID EvaluateSnapshot(const TelemetrySnapshot &snap, UINT64 nowUs)
 } /* namespace */
 
 /* Constant-initialised read-only descriptor table (exported C symbol; no static ctor). */
-extern "C" const HidSensorDescriptor piano_hidsensors_descriptor[HID_SENSOR_SENSOR_COUNT] = {
+extern "C" const HidSensorDescriptor hidsensors_descriptor[HID_SENSOR_SENSOR_COUNT] = {
     { HID_SENSOR_NAME_EACC_TEMP,    HID_SENSOR_USAGE_PAGE_TEMP,  HID_SENSOR_USAGE_TEMP },
     { HID_SENSOR_NAME_PACC_TEMP,    HID_SENSOR_USAGE_PAGE_TEMP,  HID_SENSOR_USAGE_TEMP },
     { HID_SENSOR_NAME_GPU_TEMP,     HID_SENSOR_USAGE_PAGE_TEMP,  HID_SENSOR_USAGE_TEMP },
@@ -218,7 +218,7 @@ extern "C" const HidSensorDescriptor piano_hidsensors_descriptor[HID_SENSOR_SENS
     { HID_SENSOR_NAME_BATT_VOLTAGE, HID_SENSOR_USAGE_PAGE_POWER, HID_SENSOR_USAGE_VOLTAGE },
 };
 
-extern "C" BOOL piano_hidsensors_init(VOID)
+extern "C" BOOL hidsensors_init(VOID)
 {
     DriverStage stage;
     TelemetrySnapshot snap;
@@ -246,7 +246,7 @@ extern "C" BOOL piano_hidsensors_init(VOID)
     return TRUE;
 }
 
-extern "C" VOID piano_hidsensors_reset(VOID)
+extern "C" VOID hidsensors_reset(VOID)
 {
     gCore.stage = DRV_STAGE_INERT;
     ClearReadings();
@@ -255,25 +255,25 @@ extern "C" VOID piano_hidsensors_reset(VOID)
     gCore.maxAgeConfigured = (BOOL)0;
 }
 
-extern "C" DriverStage piano_hidsensors_stage(VOID)
+extern "C" DriverStage hidsensors_stage(VOID)
 {
     return gCore.stage;
 }
 
-extern "C" const HidSensorDescriptor *piano_hidsensors_descriptors(VOID)
+extern "C" const HidSensorDescriptor *hidsensors_descriptors(VOID)
 {
     if (gCore.stage == DRV_STAGE_INIT || gCore.stage == DRV_STAGE_ACTIVE) {
-        return piano_hidsensors_descriptor;
+        return hidsensors_descriptor;
     }
     return 0;
 }
 
-extern "C" const HidSensorSurvey *piano_hidsensors_survey(VOID)
+extern "C" const HidSensorSurvey *hidsensors_survey(VOID)
 {
     return &gCore.survey;
 }
 
-extern "C" BOOL piano_hidsensors_refresh(UINT64 nowUs)
+extern "C" BOOL hidsensors_refresh(UINT64 nowUs)
 {
     TelemetrySnapshot snap;
 
@@ -289,7 +289,7 @@ extern "C" BOOL piano_hidsensors_refresh(UINT64 nowUs)
     return TRUE;
 }
 
-extern "C" BOOL piano_hidsensors_read(UINT32 index, UINT64 nowUs, HidReading *out)
+extern "C" BOOL hidsensors_read(UINT32 index, UINT64 nowUs, HidReading *out)
 {
     if (out != 0) {
         out->valid = (BOOL)0;
@@ -303,14 +303,14 @@ extern "C" BOOL piano_hidsensors_read(UINT32 index, UINT64 nowUs, HidReading *ou
     }
     /* Refresh at the caller's timestamp so activeMask always agrees with the returned
      * reading and stale/backwards samples clear their bits immediately. */
-    if (piano_hidsensors_refresh(nowUs) == FALSE) {
+    if (hidsensors_refresh(nowUs) == FALSE) {
         return FALSE;
     }
     *out = gCore.readings[index];
     return (out->valid != (BOOL)0) ? TRUE : FALSE;
 }
 
-extern "C" BOOL piano_hidsensors_last_reading(UINT32 index, HidReading *out)
+extern "C" BOOL hidsensors_last_reading(UINT32 index, HidReading *out)
 {
     if (out == 0 || index >= kSensorCount) {
         if (out != 0) {
@@ -323,18 +323,18 @@ extern "C" BOOL piano_hidsensors_last_reading(UINT32 index, HidReading *out)
     return (out->valid != (BOOL)0) ? TRUE : FALSE;
 }
 
-extern "C" UINT32 piano_hidsensors_active_mask(VOID)
+extern "C" UINT32 hidsensors_active_mask(VOID)
 {
     return gCore.activeMask;
 }
 
-extern "C" VOID piano_hidsensors_set_max_age_us(UINT64 maxAgeUs)
+extern "C" VOID hidsensors_set_max_age_us(UINT64 maxAgeUs)
 {
     gCore.maxAgeUs = maxAgeUs;
     gCore.maxAgeConfigured = (BOOL)1;
 }
 
-extern "C" UINT64 piano_hidsensors_max_age_us(VOID)
+extern "C" UINT64 hidsensors_max_age_us(VOID)
 {
     return EffectiveMaxAgeUs();
 }

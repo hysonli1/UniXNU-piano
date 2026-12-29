@@ -1,14 +1,14 @@
 /* SPDX-License-Identifier: BSD-2-Clause-Patent */
 /* HidSensorsXnu.cpp — XNU IOService wrapper for the L4 HID sensor service.
  *
- * PianoHidSensorsService is the IOKit face of the pure L2.5 telemetry consumer in
- * ../HidSensorsService.cpp.  It matches the software PianoBoardNub
+ * HidSensorsService is the IOKit face of the pure L2.5 telemetry consumer in
+ * ../HidSensorsService.cpp.  It matches the software BoardNub
  * "xiaomi,piano-hidsensors" (registered by L4 Bootstrap) and owns no device-memory
  * windows: mapDeviceMemoryWithIndex() is never called at any stage.
  *
  * Stage ladder (FEATURE_SW_HIDSENSOR = "piano-hidsensor"):
  *   0 INERT  : probe() returns nullptr and a direct start() returns false; zero mappings
- *   1 SURVEY : start() -> piano_hidsensors_init() (one survey snapshot); publishes
+ *   1 SURVEY : start() -> hidsensors_init() (one survey snapshot); publishes
  *              SensorCount / ActiveSensorMask=0 / PrimaryUsagePage / PrimaryUsage and the
  *              survey metadata; no per-sensor descriptor or value properties
  *   2 INIT   : additionally publishes the static descriptor properties
@@ -40,7 +40,7 @@
 #include "../HidSensorsService.h"
 #include "HidSensorsXnu.h"
 
-OSDefineMetaClassAndStructors(PianoHidSensorsService, IOService)
+OSDefineMetaClassAndStructors(HidSensorsService, IOService)
 
 namespace {
 
@@ -64,7 +64,7 @@ UINT32 AppendString(char *out, UINT32 pos, UINT32 cap, const char *text)
 
 } /* namespace */
 
-bool PianoHidSensorsService::init(OSDictionary *dictionary)
+bool HidSensorsService::init(OSDictionary *dictionary)
 {
     if (!IOService::init(dictionary)) {
         return false;
@@ -73,14 +73,14 @@ bool PianoHidSensorsService::init(OSDictionary *dictionary)
     return true;
 }
 
-void PianoHidSensorsService::free()
+void HidSensorsService::free()
 {
-    piano_hidsensors_reset();
+    hidsensors_reset();
     started_ = false;
     IOService::free();
 }
 
-IOService *PianoHidSensorsService::probe(IOService *provider, SInt32 *score)
+IOService *HidSensorsService::probe(IOService *provider, SInt32 *score)
 {
     if (provider == nullptr) {
         return nullptr;
@@ -94,7 +94,7 @@ IOService *PianoHidSensorsService::probe(IOService *provider, SInt32 *score)
     return this;
 }
 
-bool PianoHidSensorsService::start(IOService *provider)
+bool HidSensorsService::start(IOService *provider)
 {
     DriverStage stage;
 
@@ -111,7 +111,7 @@ bool PianoHidSensorsService::start(IOService *provider)
     if (!IOService::start(provider)) {
         return false;
     }
-    if (piano_hidsensors_init() == FALSE) {
+    if (hidsensors_init() == FALSE) {
         stop(provider);
         return false;
     }
@@ -120,33 +120,33 @@ bool PianoHidSensorsService::start(IOService *provider)
     publishMetadata();
     if (stage == DRV_STAGE_ACTIVE) {
         /* One live refresh so the service advertises current readings right after start. */
-        (void)piano_hidsensors_refresh(archTimerNowUs());
+        (void)hidsensors_refresh(archTimerNowUs());
         publishState();
     }
     registerService();
     return true;
 }
 
-void PianoHidSensorsService::stop(IOService *provider)
+void HidSensorsService::stop(IOService *provider)
 {
-    piano_hidsensors_reset();
+    hidsensors_reset();
     started_ = false;
     IOService::stop(provider);
 }
 
-bool PianoHidSensorsService::refreshAt(UINT64 nowUs)
+bool HidSensorsService::refreshAt(UINT64 nowUs)
 {
     bool ok;
 
     if (!started_) {
         return false;
     }
-    ok = (piano_hidsensors_refresh(nowUs) != FALSE);
+    ok = (hidsensors_refresh(nowUs) != FALSE);
     publishState();
     return ok;
 }
 
-bool PianoHidSensorsService::readSensor(UINT32 index, UINT64 nowUs, HidReading *out)
+bool HidSensorsService::readSensor(UINT32 index, UINT64 nowUs, HidReading *out)
 {
     bool ok;
 
@@ -157,14 +157,14 @@ bool PianoHidSensorsService::readSensor(UINT32 index, UINT64 nowUs, HidReading *
     if (!started_) {
         return false;
     }
-    ok = (piano_hidsensors_read(index, nowUs, out) != FALSE);
-    if (piano_hidsensors_stage() == DRV_STAGE_ACTIVE) {
+    ok = (hidsensors_read(index, nowUs, out) != FALSE);
+    if (hidsensors_stage() == DRV_STAGE_ACTIVE) {
         publishState();
     }
     return ok;
 }
 
-bool PianoHidSensorsService::publishNumber(const char *key, UINT32 value)
+bool HidSensorsService::publishNumber(const char *key, UINT32 value)
 {
     OSNumber *number;
     bool ok;
@@ -181,7 +181,7 @@ bool PianoHidSensorsService::publishNumber(const char *key, UINT32 value)
     return ok;
 }
 
-bool PianoHidSensorsService::publishString(const char *key, const char *value)
+bool HidSensorsService::publishString(const char *key, const char *value)
 {
     if (key == nullptr || value == nullptr) {
         return false;
@@ -189,7 +189,7 @@ bool PianoHidSensorsService::publishString(const char *key, const char *value)
     return setProperty(key, value);
 }
 
-void PianoHidSensorsService::buildSensorKey(char *out, UINT32 index, const char *suffix)
+void HidSensorsService::buildSensorKey(char *out, UINT32 index, const char *suffix)
 {
     char digits[10];
     UINT32 digitCount = 0u;
@@ -199,7 +199,7 @@ void PianoHidSensorsService::buildSensorKey(char *out, UINT32 index, const char 
         return;
     }
     out[0] = 0;
-    pos = AppendString(out, pos, kSensorKeyMax, PIANO_HIDSENSORS_PROP_SENSOR_PREFIX);
+    pos = AppendString(out, pos, kSensorKeyMax, HIDSENSORS_PROP_SENSOR_PREFIX);
     do {
         digits[digitCount++] = (char)('0' + (index % 10u));
         index /= 10u;
@@ -211,57 +211,57 @@ void PianoHidSensorsService::buildSensorKey(char *out, UINT32 index, const char 
     (void)AppendString(out, pos, kSensorKeyMax, suffix);
 }
 
-void PianoHidSensorsService::publishMetadata()
+void HidSensorsService::publishMetadata()
 {
     const HidSensorDescriptor *descriptors;
     const HidSensorSurvey *survey;
     UINT32 i;
 
-    (void)publishNumber(PIANO_HIDSENSORS_PROP_SENSOR_COUNT, kSensorCount);
-    (void)publishNumber(PIANO_HIDSENSORS_PROP_ACTIVE_MASK, piano_hidsensors_active_mask());
-    (void)publishNumber(PIANO_HIDSENSORS_PROP_PRIMARY_USAGE_PAGE,
+    (void)publishNumber(HIDSENSORS_PROP_SENSOR_COUNT, kSensorCount);
+    (void)publishNumber(HIDSENSORS_PROP_ACTIVE_MASK, hidsensors_active_mask());
+    (void)publishNumber(HIDSENSORS_PROP_PRIMARY_USAGE_PAGE,
                         HID_SENSOR_USAGE_PAGE_TEMP);
-    (void)publishNumber(PIANO_HIDSENSORS_PROP_PRIMARY_USAGE, HID_SENSOR_USAGE_TEMP);
+    (void)publishNumber(HIDSENSORS_PROP_PRIMARY_USAGE, HID_SENSOR_USAGE_TEMP);
 
-    survey = piano_hidsensors_survey();
+    survey = hidsensors_survey();
     if (survey != nullptr) {
-        (void)publishNumber(PIANO_HIDSENSORS_PROP_SURVEY_READABLE,
+        (void)publishNumber(HIDSENSORS_PROP_SURVEY_READABLE,
                             (survey->snapshotReadable != FALSE) ? 1u : 0u);
-        (void)publishNumber(PIANO_HIDSENSORS_PROP_SURVEY_CHANNEL_MASK, survey->channelMask);
+        (void)publishNumber(HIDSENSORS_PROP_SURVEY_CHANNEL_MASK, survey->channelMask);
     }
 
     /* Stage 2+: expose the static six-sensor descriptor table. */
-    descriptors = piano_hidsensors_descriptors();
+    descriptors = hidsensors_descriptors();
     if (descriptors == nullptr) {
         return;
     }
     for (i = 0u; i < kSensorCount; ++i) {
         char key[kSensorKeyMax];
 
-        buildSensorKey(key, i, PIANO_HIDSENSORS_PROP_NAME_SUFFIX);
+        buildSensorKey(key, i, HIDSENSORS_PROP_NAME_SUFFIX);
         (void)publishString(key, descriptors[i].name);
-        buildSensorKey(key, i, PIANO_HIDSENSORS_PROP_USAGE_PAGE_SUFFIX);
+        buildSensorKey(key, i, HIDSENSORS_PROP_USAGE_PAGE_SUFFIX);
         (void)publishNumber(key, descriptors[i].usagePage);
-        buildSensorKey(key, i, PIANO_HIDSENSORS_PROP_USAGE_SUFFIX);
+        buildSensorKey(key, i, HIDSENSORS_PROP_USAGE_SUFFIX);
         (void)publishNumber(key, descriptors[i].usage);
     }
 }
 
-void PianoHidSensorsService::publishState()
+void HidSensorsService::publishState()
 {
     const HidSensorSurvey *survey;
     UINT32 i;
 
-    survey = piano_hidsensors_survey();
+    survey = hidsensors_survey();
     if (survey != nullptr) {
-        (void)publishNumber(PIANO_HIDSENSORS_PROP_SURVEY_READABLE,
+        (void)publishNumber(HIDSENSORS_PROP_SURVEY_READABLE,
                             (survey->snapshotReadable != FALSE) ? 1u : 0u);
-        (void)publishNumber(PIANO_HIDSENSORS_PROP_SURVEY_CHANNEL_MASK, survey->channelMask);
+        (void)publishNumber(HIDSENSORS_PROP_SURVEY_CHANNEL_MASK, survey->channelMask);
     }
 
     /* The authoritative validity mask of the last refresh/read. */
-    (void)publishNumber(PIANO_HIDSENSORS_PROP_ACTIVE_MASK, piano_hidsensors_active_mask());
-    if (piano_hidsensors_stage() != DRV_STAGE_ACTIVE) {
+    (void)publishNumber(HIDSENSORS_PROP_ACTIVE_MASK, hidsensors_active_mask());
+    if (hidsensors_stage() != DRV_STAGE_ACTIVE) {
         return; /* stage 1/2 never advertise dynamic per-sensor values */
     }
 
@@ -271,14 +271,14 @@ void PianoHidSensorsService::publishState()
 
         reading.valid = (BOOL)0;
         reading.fixed16_16 = 0;
-        (void)piano_hidsensors_last_reading(i, &reading);
-        buildSensorKey(key, i, PIANO_HIDSENSORS_PROP_VALUE_SUFFIX);
+        (void)hidsensors_last_reading(i, &reading);
+        buildSensorKey(key, i, HIDSENSORS_PROP_VALUE_SUFFIX);
         if (reading.valid != (BOOL)0) {
             /* 16.16 signed value carried as a 32-bit OSNumber bit pattern. */
             (void)publishNumber(key, (UINT32)reading.fixed16_16);
         } else {
             /* mock_xnu has no removeProperty(): explicit typed absence marker. */
-            (void)publishString(key, PIANO_HIDSENSORS_PROP_ABSENT);
+            (void)publishString(key, HIDSENSORS_PROP_ABSENT);
         }
     }
 }

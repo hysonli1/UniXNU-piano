@@ -6,11 +6,11 @@
  *   start()  stage 0       -> false, zero maps, no registration;
  *            stage 1..3    -> check /chosen and provider for "usb-c-smc-pwr"; when present
  *                             refuse to publish/start (PianoSmcCollisionRefused = 1);
- *                             otherwise piano_smc_init(), bind the charge-limit sink,
+ *                             otherwise apple_smc_init(), bind the charge-limit sink,
  *                             publish the four SMC properties and registerService();
  *   stop()/free()           -> reset the core (sink/settings/state) and call the superclass.
  *
- * There are zero device-memory windows for the software "xiaomi,piano-smc" PianoBoardNub;
+ * There are zero device-memory windows for the software "xiaomi,piano-smc" BoardNub;
  * this adapter never calls mapDeviceMemoryWithIndex().
  *
  * Charge-limit writes reach PowerBattery only at runtime:
@@ -26,20 +26,21 @@
 
 #include <IOKit/IOService.h>
 #include <IOKit/IOLib.h>
+#include <IOKit/IODeviceTreeSupport.h>
 #include <libkern/c++/OSObject.h>
 #include <libkern/c++/OSContainers.h>
 #if __has_include(<libkern/c++/OSNumber.h>)
 #include <libkern/c++/OSNumber.h>
 #endif
 
-OSDefineMetaClassAndStructors(PianoAppleSmcService, IOService)
+OSDefineMetaClassAndStructors(AppleSmcService, IOService)
 
 namespace {
 
 bool EntryHasCollisionProperty(IORegistryEntry *entry)
 {
     return (entry != nullptr &&
-            entry->getProperty(PIANO_SMC_DT_COLLISION_PROP) != nullptr);
+            entry->getProperty(APPLE_SMC_DT_COLLISION_PROP) != nullptr);
 }
 
 /* The DT collision guard: a real usb-c-smc-pwr endpoint (on /chosen or the provider nub)
@@ -62,9 +63,9 @@ bool HasUsbCSmcPwrCollision(IOService *provider)
 } /* namespace */
 
 /* C-linkage trampoline handed to the portable core as its charge-limit sink. */
-extern "C" BOOL PianoSmcXnuChargeLimitSink(VOID *ctx, UINT8 pct)
+extern "C" BOOL AppleSmcXnuChargeLimitSink(VOID *ctx, UINT8 pct)
 {
-    PianoAppleSmcService *service = static_cast<PianoAppleSmcService *>(ctx);
+    AppleSmcService *service = static_cast<AppleSmcService *>(ctx);
 
     if (service == nullptr) {
         return (BOOL)0;
@@ -72,7 +73,7 @@ extern "C" BOOL PianoSmcXnuChargeLimitSink(VOID *ctx, UINT8 pct)
     return service->forwardChargeLimit(pct) ? (BOOL)1 : (BOOL)0;
 }
 
-bool PianoAppleSmcService::init(OSDictionary *dictionary)
+bool AppleSmcService::init(OSDictionary *dictionary)
 {
     if (!IOService::init(dictionary)) {
         return false;
@@ -82,15 +83,15 @@ bool PianoAppleSmcService::init(OSDictionary *dictionary)
     return true;
 }
 
-void PianoAppleSmcService::free()
+void AppleSmcService::free()
 {
     started_ = false;
     chargeLimitTarget_ = nullptr;
-    piano_smc_reset();
+    apple_smc_reset();
     IOService::free();
 }
 
-IOService *PianoAppleSmcService::probe(IOService *provider, SInt32 *score)
+IOService *AppleSmcService::probe(IOService *provider, SInt32 *score)
 {
     if (provider == nullptr) {
         return nullptr;
@@ -104,7 +105,7 @@ IOService *PianoAppleSmcService::probe(IOService *provider, SInt32 *score)
     return this;
 }
 
-bool PianoAppleSmcService::start(IOService *provider)
+bool AppleSmcService::start(IOService *provider)
 {
     if (provider == nullptr) {
         return false;
@@ -119,26 +120,26 @@ bool PianoAppleSmcService::start(IOService *provider)
         return false;
     }
 
-    if (!piano_smc_init(HasUsbCSmcPwrCollision(provider) ? (BOOL)1 : (BOOL)0)) {
+    if (!apple_smc_init(HasUsbCSmcPwrCollision(provider) ? (BOOL)1 : (BOOL)0)) {
         /* DT collision: publish the observable refusal and never registerService(). */
         publishState();
         return false;
     }
-    piano_smc_set_charge_limit_sink(&PianoSmcXnuChargeLimitSink, this);
+    apple_smc_set_charge_limit_sink(&AppleSmcXnuChargeLimitSink, this);
     started_ = true;
     publishState();
     (VOID)registerService();
     return true;
 }
 
-void PianoAppleSmcService::stop(IOService *provider)
+void AppleSmcService::stop(IOService *provider)
 {
     started_ = false;
-    piano_smc_reset();
+    apple_smc_reset();
     IOService::stop(provider);
 }
 
-bool PianoAppleSmcService::publishNumber(const char *key, UINT32 value)
+bool AppleSmcService::publishNumber(const char *key, UINT32 value)
 {
     OSNumber *number;
     bool ok;
@@ -155,23 +156,23 @@ bool PianoAppleSmcService::publishNumber(const char *key, UINT32 value)
     return ok;
 }
 
-void PianoAppleSmcService::publishState()
+void AppleSmcService::publishState()
 {
-    (VOID)publishNumber(PIANO_SMC_PROP_ACTIVE, started_ ? 1u : 0u);
-    (VOID)publishNumber(PIANO_SMC_PROP_COLLISION_REFUSED,
-                        (piano_smc_collision_refused() != (BOOL)0) ? 1u : 0u);
-    (VOID)publishNumber(PIANO_SMC_PROP_CHARGE_LIMIT_PCT,
-                        (UINT32)piano_smc_charge_limit());
-    (VOID)publishNumber(PIANO_SMC_PROP_HPM_ENABLED,
-                        (piano_smc_hpm_enabled() != (BOOL)0) ? 1u : 0u);
+    (VOID)publishNumber(APPLE_SMC_PROP_ACTIVE, started_ ? 1u : 0u);
+    (VOID)publishNumber(APPLE_SMC_PROP_COLLISION_REFUSED,
+                        (apple_smc_collision_refused() != (BOOL)0) ? 1u : 0u);
+    (VOID)publishNumber(APPLE_SMC_PROP_CHARGE_LIMIT_PCT,
+                        (UINT32)apple_smc_charge_limit());
+    (VOID)publishNumber(APPLE_SMC_PROP_HPM_ENABLED,
+                        (apple_smc_hpm_enabled() != (BOOL)0) ? 1u : 0u);
 }
 
-void PianoAppleSmcService::setChargeLimitTarget(IOService *target)
+void AppleSmcService::setChargeLimitTarget(IOService *target)
 {
     chargeLimitTarget_ = target;
 }
 
-bool PianoAppleSmcService::forwardChargeLimit(UINT8 pct)
+bool AppleSmcService::forwardChargeLimit(UINT8 pct)
 {
     UINT32 value = (UINT32)pct;
     IOReturn result;
@@ -184,54 +185,54 @@ bool PianoAppleSmcService::forwardChargeLimit(UINT8 pct)
     return result == kIOReturnSuccess;
 }
 
-IOReturn PianoAppleSmcService::handleKeyCall(UINT32 clientType, const CallerCreds *creds,
+IOReturn AppleSmcService::handleKeyCall(UINT32 clientType, const CallerCreds *creds,
                                              const UINT8 *inBuf, UINT32 inLen,
                                              UINT8 *outBuf, UINT32 outLen)
 {
-    PianoSmcCallStatus status;
+    AppleSmcCallStatus status;
 
     if (!started_) {
         return kIOReturnNotReady;
     }
-    status = piano_smc_call(clientType, creds, inBuf, inLen, outBuf, outLen);
-    if (status == PIANO_SMC_CALL_OK) {
+    status = apple_smc_call(clientType, creds, inBuf, inLen, outBuf, outLen);
+    if (status == APPLE_SMC_CALL_OK) {
         publishState();
     }
     switch (status) {
-    case PIANO_SMC_CALL_OK:
+    case APPLE_SMC_CALL_OK:
         return kIOReturnSuccess;
-    case PIANO_SMC_CALL_BAD_ARGUMENT:
+    case APPLE_SMC_CALL_BAD_ARGUMENT:
         return kIOReturnBadArgument;
-    case PIANO_SMC_CALL_NOT_PRIVILEGED:
-    case PIANO_SMC_CALL_NOT_PERMITTED:
+    case APPLE_SMC_CALL_NOT_PRIVILEGED:
+    case APPLE_SMC_CALL_NOT_PERMITTED:
         return kIOReturnNotPermitted;
-    case PIANO_SMC_CALL_NOT_READY:
+    case APPLE_SMC_CALL_NOT_READY:
         return kIOReturnNotReady;
-    case PIANO_SMC_CALL_FAILED:
+    case APPLE_SMC_CALL_FAILED:
     default:
         return kIOReturnError;
     }
 }
 
-void PianoAppleSmcService::setAllowType0(bool allow)
+void AppleSmcService::setAllowType0(bool allow)
 {
-    piano_smc_set_allow_type0(allow ? (BOOL)1 : (BOOL)0);
+    apple_smc_set_allow_type0(allow ? (BOOL)1 : (BOOL)0);
 }
 
-void PianoAppleSmcService::setHpmEnabled(bool enabled)
+void AppleSmcService::setHpmEnabled(bool enabled)
 {
-    piano_smc_set_hpm_enabled(enabled ? (BOOL)1 : (BOOL)0);
+    apple_smc_set_hpm_enabled(enabled ? (BOOL)1 : (BOOL)0);
     if (started_) {
         publishState();
     }
 }
 
-DriverStage PianoAppleSmcService::stage() const
+DriverStage AppleSmcService::stage() const
 {
-    return piano_smc_stage();
+    return apple_smc_stage();
 }
 
-UINT8 PianoAppleSmcService::chargeLimitPct() const
+UINT8 AppleSmcService::chargeLimitPct() const
 {
-    return piano_smc_charge_limit();
+    return apple_smc_charge_limit();
 }

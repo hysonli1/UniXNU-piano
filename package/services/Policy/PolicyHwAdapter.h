@@ -18,18 +18,18 @@
  * Zero IOKit, zero heap, zero static constructors.
  */
 #pragma once
-#ifndef PIANO_POLICY_HW_ADAPTER_H
-#define PIANO_POLICY_HW_ADAPTER_H
+#ifndef SERVICES_POLICY_HW_ADAPTER_H
+#define SERVICES_POLICY_HW_ADAPTER_H
 
 #include "types.h"
 #include "PolicyService.h"
 #include "BootMailbox.h"
-#include "Board/PowerMap.h"
+#include "PowerMap.h"
 #include "spmi/QcomSpmiV7.h"
 #include "arbiter/QcomBusArbiter.h"
 #include "time/ArchTimer.h"
 
-namespace pianopolicy {
+namespace policy_svc {
 
 constexpr UINT32 kMailboxArbiterTag      = QCOM_ARBITER_TAG('M', 'B', 'O', 'X');
 constexpr UINT32 kSpmiBus                = 0u;
@@ -172,6 +172,6 @@ private:
     BOOL                  bound_;
 };
 
-} /* namespace pianopolicy */
+} /* namespace policy_svc */
 
-#endif /* PIANO_POLICY_HW_ADAPTER_H */
+#endif /* SERVICES_POLICY_HW_ADAPTER_H */

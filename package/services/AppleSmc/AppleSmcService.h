@@ -18,46 +18,46 @@
  *              bound charge-limit sink (PowerBattery via runtime callPlatformFunction).
  *
  * No L3/L4 cross-layer dependency: the charge-limit write reaches PowerBattery only
- * through the injected PianoSmcChargeLimitSink callback. */
+ * through the injected AppleSmcChargeLimitSink callback. */
 #pragma once
-#ifndef PIANO_APPLE_SMC_SERVICE_H
-#define PIANO_APPLE_SMC_SERVICE_H
+#ifndef SERVICES_APPLE_SMC_SERVICE_H
+#define SERVICES_APPLE_SMC_SERVICE_H
 
 #include "types.h"
 #include "BootArgsContract.h"
 #include "SmcBridgeContract.h"
 
-/* IORegistry property keys published by PianoAppleSmcService (OSNumber, 32 bits). */
-#define PIANO_SMC_PROP_ACTIVE             "PianoSmcActive"
-#define PIANO_SMC_PROP_COLLISION_REFUSED  "PianoSmcCollisionRefused"
-#define PIANO_SMC_PROP_CHARGE_LIMIT_PCT   "PianoSmcChargeLimitPct"
-#define PIANO_SMC_PROP_HPM_ENABLED        "PianoSmcHpmEnabled"
+/* IORegistry property keys published by AppleSmcService (OSNumber, 32 bits). */
+#define APPLE_SMC_PROP_ACTIVE             "PianoSmcActive"
+#define APPLE_SMC_PROP_COLLISION_REFUSED  "PianoSmcCollisionRefused"
+#define APPLE_SMC_PROP_CHARGE_LIMIT_PCT   "PianoSmcChargeLimitPct"
+#define APPLE_SMC_PROP_HPM_ENABLED        "PianoSmcHpmEnabled"
 
 /* Device-tree property whose presence means a real usb-c-smc-pwr endpoint owns SMC. */
-#define PIANO_SMC_DT_COLLISION_PROP       "usb-c-smc-pwr"
+#define APPLE_SMC_DT_COLLISION_PROP       "usb-c-smc-pwr"
 
 /* AppleSMC client types on macOS 27.3 (selector/open type). */
-#define PIANO_SMC_CLIENT_TYPE_LIBSMC      ((UINT32)0u)
-#define PIANO_SMC_CLIENT_TYPE_POWERD      ((UINT32)1u)
+#define APPLE_SMC_CLIENT_TYPE_LIBSMC      ((UINT32)0u)
+#define APPLE_SMC_CLIENT_TYPE_POWERD      ((UINT32)1u)
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 /* Outcome of one key call (maps to an IOReturn in the XNU adapter). */
-typedef enum PianoSmcCallStatus {
-    PIANO_SMC_CALL_OK = 0,           /* success; inspect result byte (0x84/0xB8 allowed) */
-    PIANO_SMC_CALL_BAD_ARGUMENT = 1, /* bad/unknown wire size or bad value (result 0x81) */
-    PIANO_SMC_CALL_NOT_PRIVILEGED = 2, /* caller gate denied (kIOReturnNotPermitted) */
-    PIANO_SMC_CALL_NOT_READY = 3,    /* stage 0/1 or service not started */
-    PIANO_SMC_CALL_NOT_PERMITTED = 4, /* stage 2 read-only: WRITE_BYTES refused */
-    PIANO_SMC_CALL_FAILED = 5,       /* sink missing/rejected; state left untouched */
-} PianoSmcCallStatus;
+typedef enum AppleSmcCallStatus {
+    APPLE_SMC_CALL_OK = 0,           /* success; inspect result byte (0x84/0xB8 allowed) */
+    APPLE_SMC_CALL_BAD_ARGUMENT = 1, /* bad/unknown wire size or bad value (result 0x81) */
+    APPLE_SMC_CALL_NOT_PRIVILEGED = 2, /* caller gate denied (kIOReturnNotPermitted) */
+    APPLE_SMC_CALL_NOT_READY = 3,    /* stage 0/1 or service not started */
+    APPLE_SMC_CALL_NOT_PERMITTED = 4, /* stage 2 read-only: WRITE_BYTES refused */
+    APPLE_SMC_CALL_FAILED = 5,       /* sink missing/rejected; state left untouched */
+} AppleSmcCallStatus;
 
 /* Charge-limit sink: invoked only in stage 3 after smcBridgeHandleCall() accepted the
  * WRITE_BYTES value (0 or 55..100).  Return TRUE when the target applied the limit;
  * returning FALSE aborts the call and leaves the SMC state unchanged. */
-typedef BOOL (*PianoSmcChargeLimitSink)(VOID *ctx, UINT8 pct);
+typedef BOOL (*AppleSmcChargeLimitSink)(VOID *ctx, UINT8 pct);
 
 /* Reset the feature-switch stage and the DT collision guard.
  * dtHasUsbCSmcPwr = TRUE means the DT / provider carries "usb-c-smc-pwr": publish is refused,
@@ -65,44 +65,44 @@ typedef BOOL (*PianoSmcChargeLimitSink)(VOID *ctx, UINT8 pct);
  * Otherwise the stage comes from featureGetStage(FEATURE_SW_SMC): INERT returns TRUE
  * (no-op), SURVEY/INIT/ACTIVE enter that stage and return TRUE.
  * Stage-dependent state is cleared; the allowType0 / hpm / sink configuration is kept. */
-BOOL piano_smc_init(BOOL dtHasUsbCSmcPwr);
+BOOL apple_smc_init(BOOL dtHasUsbCSmcPwr);
 /* Clear every runtime field (stage INERT, SmcState zero, collision/allowType0/hpm/sink). */
-VOID piano_smc_reset(VOID);
-/* Stage entered by the last piano_smc_init(); INERT before init and after reset. */
-DriverStage piano_smc_stage(VOID);
+VOID apple_smc_reset(VOID);
+/* Stage entered by the last apple_smc_init(); INERT before init and after reset. */
+DriverStage apple_smc_stage(VOID);
 /* TRUE when the last init refused to publish because of the usb-c-smc-pwr collision. */
-BOOL piano_smc_collision_refused(VOID);
+BOOL apple_smc_collision_refused(VOID);
 
 /* Explicit clientType 0 opt-in (default FALSE: type 0 is denied). */
-VOID piano_smc_set_allow_type0(BOOL allow);
-BOOL piano_smc_allow_type0(VOID);
+VOID apple_smc_set_allow_type0(BOOL allow);
+BOOL apple_smc_allow_type0(VOID);
 /* HPM (MSHP key) support; default FALSE makes MSHP return 0x84 (NotFound). */
-VOID piano_smc_set_hpm_enabled(BOOL enabled);
-BOOL piano_smc_hpm_enabled(VOID);
+VOID apple_smc_set_hpm_enabled(BOOL enabled);
+BOOL apple_smc_hpm_enabled(VOID);
 
 /* Caller gate: smcBridgeClientAllowed(clientType, creds, allowType0). NULL creds deny. */
-BOOL piano_smc_client_allowed(UINT32 clientType, const CallerCreds *creds);
+BOOL apple_smc_client_allowed(UINT32 clientType, const CallerCreds *creds);
 
 /* Bind/unbind the charge-limit sink (NULL clears both callback and context). */
-VOID piano_smc_set_charge_limit_sink(PianoSmcChargeLimitSink sink, VOID *ctx);
+VOID apple_smc_set_charge_limit_sink(AppleSmcChargeLimitSink sink, VOID *ctx);
 
 /* Copy the current SmcState (chargeLimit/chargeFlags/bsecEnabled/bseiValue/hpmEnabled). */
-BOOL piano_smc_get_state(SmcState *out);
+BOOL apple_smc_get_state(SmcState *out);
 /* Test/bring-up seam for the read-only BSEC/BSEI keys (stage-independent config). */
-VOID piano_smc_set_battery_state(UINT8 bsecEnabled, UINT8 bseiValue);
+VOID apple_smc_set_battery_state(UINT8 bsecEnabled, UINT8 bseiValue);
 /* Current charge limit in percent (0 or 55..100); 0 before init/reset. */
-UINT8 piano_smc_charge_limit(VOID);
+UINT8 apple_smc_charge_limit(VOID);
 
 /* Serve one AppleSMC client call.
  * inBuf/outBuf are 0x50- or 0xA8-byte KeyData structs and must be the same size;
  * inBuf == outBuf (in-place) is supported.  Invalid sizes, NULL buffers or mismatched
- * sizes return PIANO_SMC_CALL_BAD_ARGUMENT and stamp result 0x81 (SMC_BRIDGE_RES_BAD_PARAM)
+ * sizes return APPLE_SMC_CALL_BAD_ARGUMENT and stamp result 0x81 (SMC_BRIDGE_RES_BAD_PARAM)
  * into outBuf whenever outBuf/outLen describe a valid KeyData buffer. */
-PianoSmcCallStatus piano_smc_call(UINT32 clientType, const CallerCreds *creds,
+AppleSmcCallStatus apple_smc_call(UINT32 clientType, const CallerCreds *creds,
                                   const UINT8 *inBuf, UINT32 inLen,
                                   UINT8 *outBuf, UINT32 outLen);
 
 #ifdef __cplusplus
 }
 #endif
-#endif /* PIANO_APPLE_SMC_SERVICE_H */
+#endif /* SERVICES_APPLE_SMC_SERVICE_H */

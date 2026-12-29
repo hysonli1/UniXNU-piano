@@ -15,7 +15,7 @@
 #include <stdio.h>
 #include <string.h>
 
-using namespace pianopolicy;
+using namespace policy_svc;
 
 static int gChecks;
 static int gFailures;
@@ -249,7 +249,7 @@ static void bindFakeAdapter(HwAdapter *adapter, QcomBusArbiter *arb, BOOL hasChn
     io.nowUs = &fakeNowUs;
     io.delayUs = &fakeDelayUs;
     CHECK(adapter->bindIo(io) == TRUE);
-    piano_policy_bind_ops(adapter->platformOps());
+    policy_bind_ops(adapter->platformOps());
 }
 
 /* ---- 1. BootMailbox pure codec & offset checks ----------------------------------------- */
@@ -279,27 +279,27 @@ static void testMailboxCodecAndOffsets(void)
     UINT32 mask = 0u;
     const UINT8 allBits[4] = { 0xFFu, 0xFFu, 0xFFu, 0xFFu };
     CHECK(decodeInstalledOsMask(allBits, 4u, &mask) == TRUE);
-    CHECK(mask == PIANO_BOOT_OS_DUAL_MASK);
+    CHECK(mask == BOOT_OS_DUAL_MASK);
     CHECK(decodeInstalledOsMask(allBits, 3u, &mask) == FALSE);
     CHECK(decodeInstalledOsMask(nullptr, 4u, &mask) == FALSE);
 
     /* Dual-boot target validation & string parsing. */
-    PianoBootTarget target = PIANO_BOOT_TARGET_NONE;
-    CHECK(isTargetValidForPiano(0u) == FALSE);
-    CHECK(isTargetValidForPiano(1u) == TRUE);
-    CHECK(isTargetValidForPiano(2u) == TRUE);
-    CHECK(isTargetValidForPiano(3u) == FALSE); /* third OS rejected */
-    CHECK(isTargetValidForPiano(4u) == TRUE);
-    CHECK(isTargetValidForPiano(5u) == TRUE);
-    CHECK(isTargetValidForPiano(6u) == FALSE); /* unsupported OS rejected */
+    BootTarget target = BOOT_TARGET_NONE;
+    CHECK(isTargetValidForDualBoot(0u) == FALSE);
+    CHECK(isTargetValidForDualBoot(1u) == TRUE);
+    CHECK(isTargetValidForDualBoot(2u) == TRUE);
+    CHECK(isTargetValidForDualBoot(3u) == FALSE); /* third OS rejected */
+    CHECK(isTargetValidForDualBoot(4u) == TRUE);
+    CHECK(isTargetValidForDualBoot(5u) == TRUE);
+    CHECK(isTargetValidForDualBoot(6u) == FALSE); /* unsupported OS rejected */
 
-    CHECK(parseTargetName("none", &target) == TRUE && target == PIANO_BOOT_TARGET_NONE);
-    CHECK(parseTargetName("android", &target) == TRUE && target == PIANO_BOOT_TARGET_ANDROID);
-    CHECK(parseTargetName("ANDROID", &target) == TRUE && target == PIANO_BOOT_TARGET_ANDROID);
-    CHECK(parseTargetName("macos", &target) == TRUE && target == PIANO_BOOT_TARGET_MACOS);
-    CHECK(parseTargetName("MacOS", &target) == TRUE && target == PIANO_BOOT_TARGET_MACOS);
-    CHECK(parseTargetName("menu", &target) == TRUE && target == PIANO_BOOT_TARGET_MENU);
-    CHECK(parseTargetName("fastboot", &target) == TRUE && target == PIANO_BOOT_TARGET_FASTBOOT);
+    CHECK(parseTargetName("none", &target) == TRUE && target == BOOT_TARGET_NONE);
+    CHECK(parseTargetName("android", &target) == TRUE && target == BOOT_TARGET_ANDROID);
+    CHECK(parseTargetName("ANDROID", &target) == TRUE && target == BOOT_TARGET_ANDROID);
+    CHECK(parseTargetName("macos", &target) == TRUE && target == BOOT_TARGET_MACOS);
+    CHECK(parseTargetName("MacOS", &target) == TRUE && target == BOOT_TARGET_MACOS);
+    CHECK(parseTargetName("menu", &target) == TRUE && target == BOOT_TARGET_MENU);
+    CHECK(parseTargetName("fastboot", &target) == TRUE && target == BOOT_TARGET_FASTBOOT);
     CHECK(parseTargetName("linux", &target) == FALSE);
     CHECK(parseTargetName("ubuntu", &target) == FALSE);
     CHECK(parseTargetName("windows", &target) == FALSE);
@@ -310,20 +310,20 @@ static void testMailboxCodecAndOffsets(void)
     /* Paired [target, ~target] codec & corruption detection. */
     UINT8 pair[2] = { 0xFFu, 0xFFu };
     BOOL corrupted = FALSE;
-    CHECK(encodePair(PIANO_BOOT_TARGET_NONE, pair) == TRUE && pair[0] == 0u && pair[1] == 0u);
+    CHECK(encodePair(BOOT_TARGET_NONE, pair) == TRUE && pair[0] == 0u && pair[1] == 0u);
     CHECK(decodePair(0u, 0u, &target, &corrupted) == TRUE &&
-          target == PIANO_BOOT_TARGET_NONE && corrupted == FALSE);
-    CHECK(encodePair(PIANO_BOOT_TARGET_MACOS, pair) == TRUE &&
+          target == BOOT_TARGET_NONE && corrupted == FALSE);
+    CHECK(encodePair(BOOT_TARGET_MACOS, pair) == TRUE &&
           pair[0] == 2u && pair[1] == (UINT8)~2u);
     CHECK(decodePair(pair[0], pair[1], &target, &corrupted) == TRUE &&
-          target == PIANO_BOOT_TARGET_MACOS && corrupted == FALSE);
-    CHECK(encodePair(static_cast<PianoBootTarget>(3), pair) == FALSE);
+          target == BOOT_TARGET_MACOS && corrupted == FALSE);
+    CHECK(encodePair(static_cast<BootTarget>(3), pair) == FALSE);
     CHECK(decodePair(3u, (UINT8)~3u, &target, &corrupted) == FALSE &&
-          target == PIANO_BOOT_TARGET_NONE && corrupted == TRUE);
+          target == BOOT_TARGET_NONE && corrupted == TRUE);
     CHECK(decodePair(6u, (UINT8)~6u, &target, &corrupted) == FALSE &&
-          target == PIANO_BOOT_TARGET_NONE && corrupted == TRUE);
+          target == BOOT_TARGET_NONE && corrupted == TRUE);
     CHECK(decodePair(1u, 0x00u, &target, &corrupted) == FALSE &&
-          target == PIANO_BOOT_TARGET_NONE && corrupted == TRUE);
+          target == BOOT_TARGET_NONE && corrupted == TRUE);
 }
 
 /* ---- 2. Dual feature switches, EE0 ownership, arbiter tag, write ordering & gates ----- */
@@ -333,7 +333,7 @@ static void testMailboxDualSwitchesAndHardwareGates(void)
     QcomBusArbiter arb;
     HwAdapter adapter;
     BootMailboxState st = {};
-    PianoBootTarget pending = PIANO_BOOT_TARGET_NONE;
+    BootTarget pending = BOOT_TARGET_NONE;
     BOOL corrupted = FALSE;
     const CallerCreds consoleCreds = { FALSE, TRUE, FALSE, FALSE, FALSE };
     const CallerCreds rootCreds    = { TRUE,  FALSE, FALSE, FALSE, FALSE };
@@ -341,114 +341,114 @@ static void testMailboxDualSwitchesAndHardwareGates(void)
 
     /* Stage 0 policy with Stage 3 mailbox -> zero SPMI activity. */
     fakeReset(&arb, TRUE, QCOM_SPMI_EE_AP);
-    gFake.sdam[0x50] = (UINT8)PIANO_BOOT_TARGET_FASTBOOT;
-    gFake.sdam[0x51] = (UINT8)~PIANO_BOOT_TARGET_FASTBOOT;
+    gFake.sdam[0x50] = (UINT8)BOOT_TARGET_FASTBOOT;
+    gFake.sdam[0x51] = (UINT8)~BOOT_TARGET_FASTBOOT;
     CHECK(bootArgsStoreInit("piano-policy=0 piano-mailbox=3", "") == TRUE);
     bindFakeAdapter(&adapter, &arb, TRUE, TRUE);
-    CHECK(piano_policy_init() == TRUE);
-    CHECK(piano_policy_stage() == DRV_STAGE_INERT);
+    CHECK(policy_init() == TRUE);
+    CHECK(policy_stage() == DRV_STAGE_INERT);
     CHECK(gFake.obsCmds == 0u && gFake.chnlCmds == 0u && gFake.chnlReads == 0u);
-    CHECK(piano_mailbox_request_next(&consoleCreds, PIANO_BOOT_TARGET_ANDROID) ==
-          PIANO_MAILBOX_ERR_NOT_READY);
-    CHECK(piano_mailbox_handle_power_off() == TRUE);
+    CHECK(mailbox_request_next(&consoleCreds, BOOT_TARGET_ANDROID) ==
+          MAILBOX_ERR_NOT_READY);
+    CHECK(mailbox_handle_power_off() == TRUE);
     CHECK(gFake.chnlCmds == 0u);
 
     /* Stage 1 policy with Stage 3 mailbox -> survey read-only, zero CHNLS access. */
     fakeReset(&arb, TRUE, QCOM_SPMI_EE_AP);
-    gFake.sdam[0x50] = (UINT8)PIANO_BOOT_TARGET_FASTBOOT;
-    gFake.sdam[0x51] = (UINT8)~PIANO_BOOT_TARGET_FASTBOOT;
+    gFake.sdam[0x50] = (UINT8)BOOT_TARGET_FASTBOOT;
+    gFake.sdam[0x51] = (UINT8)~BOOT_TARGET_FASTBOOT;
     CHECK(bootArgsStoreInit("piano-policy=1 piano-mailbox=3", "") == TRUE);
     bindFakeAdapter(&adapter, &arb, TRUE, TRUE);
-    CHECK(piano_policy_init() == TRUE);
-    CHECK(piano_policy_get_snapshot(nullptr) == FALSE);
-    CHECK(piano_mailbox_get_state(&st) == TRUE);
+    CHECK(policy_init() == TRUE);
+    CHECK(policy_get_snapshot(nullptr) == FALSE);
+    CHECK(mailbox_get_state(&st) == TRUE);
     CHECK(st.ppidFound == TRUE && st.ee0Owned == TRUE && st.writable == FALSE);
-    CHECK(st.pendingTarget == PIANO_BOOT_TARGET_FASTBOOT && st.corrupted == FALSE);
+    CHECK(st.pendingTarget == BOOT_TARGET_FASTBOOT && st.corrupted == FALSE);
     CHECK(gFake.lockOwnerDuringRead == kMailboxArbiterTag);
     CHECK(arb.spmiLock.ownerTag == 0u);
     CHECK(gFake.chnlCmds == 0u && gFake.chnlReads == 0u);
-    CHECK(piano_mailbox_request_next(&rootCreds, PIANO_BOOT_TARGET_MACOS) ==
-          PIANO_MAILBOX_ERR_READ_ONLY);
-    CHECK(piano_mailbox_handle_power_off() == FALSE);
+    CHECK(mailbox_request_next(&rootCreds, BOOT_TARGET_MACOS) ==
+          MAILBOX_ERR_READ_ONLY);
+    CHECK(mailbox_handle_power_off() == FALSE);
     CHECK(gFake.chnlCmds == 0u);
 
     /* Stage 2 policy with Stage 3 mailbox -> strictly read-only. */
     fakeReset(&arb, TRUE, QCOM_SPMI_EE_AP);
     CHECK(bootArgsStoreInit("piano-policy=2 piano-mailbox=3", "") == TRUE);
     bindFakeAdapter(&adapter, &arb, TRUE, TRUE);
-    CHECK(piano_policy_init() == TRUE);
-    CHECK(piano_mailbox_get_state(&st) == TRUE && st.writable == FALSE);
-    CHECK(piano_mailbox_request_next(&consoleCreds, PIANO_BOOT_TARGET_MACOS) ==
-          PIANO_MAILBOX_ERR_READ_ONLY);
+    CHECK(policy_init() == TRUE);
+    CHECK(mailbox_get_state(&st) == TRUE && st.writable == FALSE);
+    CHECK(mailbox_request_next(&consoleCreds, BOOT_TARGET_MACOS) ==
+          MAILBOX_ERR_READ_ONLY);
     CHECK(gFake.chnlCmds == 0u && gFake.chnlReads == 0u);
 
     /* Stage 3 policy with Stage 2 mailbox -> strictly read-only. */
     fakeReset(&arb, TRUE, QCOM_SPMI_EE_AP);
     CHECK(bootArgsStoreInit("piano-policy=3 piano-mailbox=2", "") == TRUE);
     bindFakeAdapter(&adapter, &arb, TRUE, TRUE);
-    CHECK(piano_policy_init() == TRUE);
-    CHECK(piano_mailbox_get_state(&st) == TRUE && st.writable == FALSE);
-    CHECK(piano_mailbox_request_next(&consoleCreds, PIANO_BOOT_TARGET_ANDROID) ==
-          PIANO_MAILBOX_ERR_READ_ONLY);
+    CHECK(policy_init() == TRUE);
+    CHECK(mailbox_get_state(&st) == TRUE && st.writable == FALSE);
+    CHECK(mailbox_request_next(&consoleCreds, BOOT_TARGET_ANDROID) ==
+          MAILBOX_ERR_READ_ONLY);
     CHECK(gFake.chnlCmds == 0u && gFake.chnlReads == 0u);
 
     /* Stage 3 + Stage 3, EE1 owner -> strictly read-only, zero CHNLS writes. */
     fakeReset(&arb, TRUE, 1u /* EE1 */);
     CHECK(bootArgsStoreInit("piano-policy=3 piano-mailbox=3", "") == TRUE);
     bindFakeAdapter(&adapter, &arb, TRUE, TRUE);
-    CHECK(piano_policy_init() == TRUE);
-    CHECK(piano_mailbox_get_state(&st) == TRUE);
+    CHECK(policy_init() == TRUE);
+    CHECK(mailbox_get_state(&st) == TRUE);
     CHECK(st.ppidFound == TRUE && st.ee0Owned == FALSE && st.writable == FALSE);
-    CHECK(piano_mailbox_request_next(&rootCreds, PIANO_BOOT_TARGET_MACOS) ==
-          PIANO_MAILBOX_ERR_READ_ONLY);
+    CHECK(mailbox_request_next(&rootCreds, BOOT_TARGET_MACOS) ==
+          MAILBOX_ERR_READ_ONLY);
     CHECK(gFake.chnlCmds == 0u && gFake.chnlReads == 0u);
 
     /* Stage 3 + Stage 3, missing PPID 0x071 -> read-only fallback. */
     fakeReset(&arb, FALSE, QCOM_SPMI_EE_AP);
     CHECK(bootArgsStoreInit("piano-policy=3 piano-mailbox=3", "") == TRUE);
     bindFakeAdapter(&adapter, &arb, TRUE, TRUE);
-    CHECK(piano_policy_init() == TRUE);
-    CHECK(piano_mailbox_get_state(&st) == TRUE);
+    CHECK(policy_init() == TRUE);
+    CHECK(mailbox_get_state(&st) == TRUE);
     CHECK(st.ppidFound == FALSE && st.writable == FALSE);
-    CHECK(piano_mailbox_request_next(&rootCreds, PIANO_BOOT_TARGET_MACOS) ==
-          PIANO_MAILBOX_ERR_READ_ONLY);
+    CHECK(mailbox_request_next(&rootCreds, BOOT_TARGET_MACOS) ==
+          MAILBOX_ERR_READ_ONLY);
     CHECK(gFake.chnlCmds == 0u);
 
     /* Stage 3 + Stage 3, EE0 owner -> full privilege/OS/order/power-off contract. */
     fakeReset(&arb, TRUE, QCOM_SPMI_EE_AP);
     CHECK(bootArgsStoreInit("piano-policy=3 piano-mailbox=3", "") == TRUE);
     bindFakeAdapter(&adapter, &arb, TRUE, TRUE);
-    CHECK(piano_policy_init() == TRUE);
-    CHECK(piano_mailbox_get_state(&st) == TRUE && st.writable == TRUE);
+    CHECK(policy_init() == TRUE);
+    CHECK(mailbox_get_state(&st) == TRUE && st.writable == TRUE);
 
     /* Privilege & dual-boot target rejections. */
-    CHECK(piano_mailbox_request_next(nullptr, PIANO_BOOT_TARGET_MACOS) ==
-          PIANO_MAILBOX_ERR_PERM);
-    CHECK(piano_mailbox_request_next(&unprivCreds, PIANO_BOOT_TARGET_MACOS) ==
-          PIANO_MAILBOX_ERR_PERM);
-    CHECK(piano_mailbox_clear_pending(&unprivCreds) == PIANO_MAILBOX_ERR_PERM);
-    CHECK(piano_mailbox_request_next(&consoleCreds, static_cast<PianoBootTarget>(3)) ==
-          PIANO_MAILBOX_ERR_INVALID_TARGET);
-    CHECK(piano_mailbox_request_next(&consoleCreds, static_cast<PianoBootTarget>(6)) ==
-          PIANO_MAILBOX_ERR_INVALID_TARGET);
+    CHECK(mailbox_request_next(nullptr, BOOT_TARGET_MACOS) ==
+          MAILBOX_ERR_PERM);
+    CHECK(mailbox_request_next(&unprivCreds, BOOT_TARGET_MACOS) ==
+          MAILBOX_ERR_PERM);
+    CHECK(mailbox_clear_pending(&unprivCreds) == MAILBOX_ERR_PERM);
+    CHECK(mailbox_request_next(&consoleCreds, static_cast<BootTarget>(3)) ==
+          MAILBOX_ERR_INVALID_TARGET);
+    CHECK(mailbox_request_next(&consoleCreds, static_cast<BootTarget>(6)) ==
+          MAILBOX_ERR_INVALID_TARGET);
 
     /* Installed-OS mask gate (Android-only rejects macOS, allows Android/MENU/FASTBOOT). */
-    CHECK(piano_mailbox_configure(0x47u, PIANO_BOOT_OS_DUAL_MASK) ==
-          PIANO_MAILBOX_ERR_INVALID_TARGET);
-    CHECK(piano_mailbox_configure(0x48u, PIANO_BOOT_OS_DUAL_MASK) ==
-          PIANO_MAILBOX_ERR_INVALID_TARGET);
-    CHECK(piano_mailbox_configure(0x58u, PIANO_BOOT_OS_DUAL_MASK) ==
-          PIANO_MAILBOX_ERR_INVALID_TARGET);
-    CHECK(piano_mailbox_configure(0x76u, PIANO_BOOT_OS_DUAL_MASK) ==
-          PIANO_MAILBOX_ERR_INVALID_TARGET);
-    CHECK(piano_mailbox_configure(0x52u, PIANO_BOOT_OS_ANDROID) == PIANO_MAILBOX_OK);
-    CHECK(piano_mailbox_request_next(&consoleCreds, PIANO_BOOT_TARGET_MACOS) ==
-          PIANO_MAILBOX_ERR_NOT_INSTALLED);
+    CHECK(mailbox_configure(0x47u, BOOT_OS_DUAL_MASK) ==
+          MAILBOX_ERR_INVALID_TARGET);
+    CHECK(mailbox_configure(0x48u, BOOT_OS_DUAL_MASK) ==
+          MAILBOX_ERR_INVALID_TARGET);
+    CHECK(mailbox_configure(0x58u, BOOT_OS_DUAL_MASK) ==
+          MAILBOX_ERR_INVALID_TARGET);
+    CHECK(mailbox_configure(0x76u, BOOT_OS_DUAL_MASK) ==
+          MAILBOX_ERR_INVALID_TARGET);
+    CHECK(mailbox_configure(0x52u, BOOT_OS_ANDROID) == MAILBOX_OK);
+    CHECK(mailbox_request_next(&consoleCreds, BOOT_TARGET_MACOS) ==
+          MAILBOX_ERR_NOT_INSTALLED);
 
     /* Write order: complement byte (0x53) FIRST, value byte (0x52) SECOND. */
     gFake.writeLogCount = 0u;
-    CHECK(piano_mailbox_request_next(&consoleCreds, PIANO_BOOT_TARGET_ANDROID) ==
-          PIANO_MAILBOX_OK);
+    CHECK(mailbox_request_next(&consoleCreds, BOOT_TARGET_ANDROID) ==
+          MAILBOX_OK);
     CHECK(gFake.writeLogCount == 2u);
     CHECK(gFake.writeLog[0].reg == 0x53u && gFake.writeLog[0].val == (UINT8)~1u);
     CHECK(gFake.writeLog[1].reg == 0x52u && gFake.writeLog[1].val == 1u);
@@ -459,30 +459,30 @@ static void testMailboxDualSwitchesAndHardwareGates(void)
 
     /* Power-off with ANDROID pending leaves it untouched (0 new writes). */
     gFake.writeLogCount = 0u;
-    CHECK(piano_mailbox_handle_power_off() == TRUE);
+    CHECK(mailbox_handle_power_off() == TRUE);
     CHECK(gFake.writeLogCount == 0u);
-    CHECK(piano_mailbox_read_pending(&pending, &corrupted) == PIANO_MAILBOX_OK);
-    CHECK(pending == PIANO_BOOT_TARGET_ANDROID && corrupted == FALSE);
+    CHECK(mailbox_read_pending(&pending, &corrupted) == MAILBOX_OK);
+    CHECK(pending == BOOT_TARGET_ANDROID && corrupted == FALSE);
 
     /* Power-off with FASTBOOT pending clears value byte (0x52) FIRST, then 0x53. */
-    CHECK(piano_mailbox_request_next(&rootCreds, PIANO_BOOT_TARGET_FASTBOOT) ==
-          PIANO_MAILBOX_OK);
+    CHECK(mailbox_request_next(&rootCreds, BOOT_TARGET_FASTBOOT) ==
+          MAILBOX_OK);
     gFake.writeLogCount = 0u;
-    CHECK(piano_mailbox_handle_power_off() == TRUE);
+    CHECK(mailbox_handle_power_off() == TRUE);
     CHECK(gFake.writeLogCount == 2u);
     CHECK(gFake.writeLog[0].reg == 0x52u && gFake.writeLog[0].val == 0u);
     CHECK(gFake.writeLog[1].reg == 0x53u && gFake.writeLog[1].val == 0u);
-    CHECK(piano_mailbox_read_pending(&pending, &corrupted) == PIANO_MAILBOX_OK);
-    CHECK(pending == PIANO_BOOT_TARGET_NONE && corrupted == FALSE);
+    CHECK(mailbox_read_pending(&pending, &corrupted) == MAILBOX_OK);
+    CHECK(pending == BOOT_TARGET_NONE && corrupted == FALSE);
 
     /* Readback mismatch reports I/O error truthfully. */
     gFake.corruptReadback = TRUE;
     gFake.corruptReg = 0x52u;
     gFake.corruptVal = 0xEEu;
-    CHECK(piano_mailbox_request_next(&consoleCreds, PIANO_BOOT_TARGET_MENU) ==
-          PIANO_MAILBOX_ERR_IO);
-    CHECK(piano_mailbox_get_state(&st) == TRUE && st.corrupted == TRUE &&
-          st.pendingTarget == PIANO_BOOT_TARGET_NONE);
+    CHECK(mailbox_request_next(&consoleCreds, BOOT_TARGET_MENU) ==
+          MAILBOX_ERR_IO);
+    CHECK(mailbox_get_state(&st) == TRUE && st.corrupted == TRUE &&
+          st.pendingTarget == BOOT_TARGET_NONE);
     gFake.corruptReadback = FALSE;
 
     /* Direct write-gate attack via HwAdapter: disallowed offset 0x48 is blocked. */
@@ -492,8 +492,8 @@ static void testMailboxDualSwitchesAndHardwareGates(void)
     CHECK(adapter.blockedWrites() == blockedBefore + 2u);
     CHECK(gFake.sdam[0x48] == 0x0Au && gFake.sdam[0x50] == 0x00u);
 
-    piano_policy_reset();
-    piano_policy_bind_ops(nullptr);
+    policy_reset();
+    policy_bind_ops(nullptr);
     adapter.reset();
 }
 
@@ -509,8 +509,8 @@ static void testPolicyEngine(void)
     telemetryReset();
     archTimerHostSetTicks(0u);
     CHECK(bootArgsStoreInit("piano-policy=3 piano-mailbox=0", "") == TRUE);
-    piano_policy_bind_ops(nullptr);
-    CHECK(piano_policy_init() == TRUE);
+    policy_bind_ops(nullptr);
+    CHECK(policy_init() == TRUE);
 
     /* Closed before ever seen open -> clamshell sleep denied. */
     in.lidKnown = TRUE;
@@ -518,31 +518,31 @@ static void testPolicyEngine(void)
     in.displayKnown = TRUE;
     in.displayOn = TRUE;
     in.sleepCapable = TRUE;
-    in.wakeMask = PIANO_WAKE_LID | PIANO_WAKE_POWER_KEY;
+    in.wakeMask = POLICY_WAKE_LID | POLICY_WAKE_POWER_KEY;
     ps.sourceKnown = TRUE;
     ps.online = FALSE;
     telemetryPublishPower(&ps, 1000u);
-    CHECK(piano_policy_evaluate(&in, 100u, &out) == TRUE);
+    CHECK(policy_evaluate(&in, 100u, &out) == TRUE);
     CHECK(out.clamshellSleepAllowed == FALSE && out.requestSleepNow == FALSE);
 
     /* Open lid arms seenLidOpen, then closing lid on battery requests sleep. */
     in.lidClosed = FALSE;
-    CHECK(piano_policy_evaluate(&in, 200u, &out) == TRUE);
+    CHECK(policy_evaluate(&in, 200u, &out) == TRUE);
     CHECK(out.clamshellSleepAllowed == TRUE && out.requestDisplayWake == TRUE);
     in.lidClosed = TRUE;
-    CHECK(piano_policy_evaluate(&in, 300u, &out) == TRUE);
+    CHECK(policy_evaluate(&in, 300u, &out) == TRUE);
     CHECK(out.clamshellSleepAllowed == TRUE && out.requestSleepNow == TRUE);
 
     /* Sleep cancel clears requestSleepNow and latches sleepCancelled until lid reopens. */
-    piano_policy_sleep_cancel();
+    policy_sleep_cancel();
     PolicySnapshot psnap = {};
-    CHECK(piano_policy_get_snapshot(&psnap) == TRUE);
+    CHECK(policy_get_snapshot(&psnap) == TRUE);
     CHECK(psnap.outputs.requestSleepNow == FALSE && psnap.outputs.sleepCancelled == TRUE);
     CHECK(psnap.sleepCancelCount == 1u);
 
     /* Reopen lid clears sleepCancelled and requests display wake. */
     in.lidClosed = FALSE;
-    CHECK(piano_policy_evaluate(&in, 400u, &out) == TRUE);
+    CHECK(policy_evaluate(&in, 400u, &out) == TRUE);
     CHECK(out.requestDisplayWake == TRUE && out.sleepCancelled == FALSE);
 
     /* Docked (AC online from telemetryReadSnapshot + externalDisplay) disables clamshell. */
@@ -550,7 +550,7 @@ static void testPolicyEngine(void)
     telemetryPublishPower(&ps, 2000u);
     in.externalDisplay = TRUE;
     in.lidClosed = TRUE;
-    CHECK(piano_policy_evaluate(&in, 500u, &out) == TRUE);
+    CHECK(policy_evaluate(&in, 500u, &out) == TRUE);
     CHECK(out.clamshellSleepAllowed == FALSE && out.requestSleepNow == FALSE);
     in.externalDisplay = FALSE;
     in.lidClosed = FALSE;
@@ -558,26 +558,26 @@ static void testPolicyEngine(void)
     /* Power key short vs long press. */
     in.displayOn = TRUE;
     in.sleeping = FALSE;
-    CHECK(piano_policy_evaluate(&in, 600u, &out) == TRUE);
-    CHECK(piano_policy_handle_power_key(200u, 650u, &out) == TRUE);
+    CHECK(policy_evaluate(&in, 600u, &out) == TRUE);
+    CHECK(policy_handle_power_key(200u, 650u, &out) == TRUE);
     CHECK(out.requestSleepNow == TRUE && out.requestDisplayWake == FALSE);
-    CHECK(piano_policy_handle_power_key(1500u, 700u, &out) == TRUE);
+    CHECK(policy_handle_power_key(1500u, 700u, &out) == TRUE);
     CHECK(out.requestSleepNow == FALSE && out.requestDisplayWake == FALSE);
     in.displayOn = FALSE;
-    CHECK(piano_policy_evaluate(&in, 1000u, &out) == TRUE);
+    CHECK(policy_evaluate(&in, 1000u, &out) == TRUE);
     CHECK(out.darkIdleMask == (DARK_IDLE_DPU | DARK_IDLE_GPU | DARK_IDLE_POLLERS));
     CHECK(telemetryReadSnapshot(&tsnap) == TRUE && tsnap.darkIdleMask == out.darkIdleMask);
-    CHECK(piano_policy_handle_power_key(150u, 1100u, &out) == TRUE);
+    CHECK(policy_handle_power_key(150u, 1100u, &out) == TRUE);
     CHECK(out.requestDisplayWake == TRUE);
 
     /* Keyboard attach wake gated by 1000 ms display-off hold-off. */
     in.keyboardAttached = TRUE;
-    CHECK(piano_policy_evaluate(&in, 1500u, &out) == TRUE); /* only 500 ms off */
+    CHECK(policy_evaluate(&in, 1500u, &out) == TRUE); /* only 500 ms off */
     CHECK(out.requestDisplayWake == FALSE);
     in.keyboardAttached = FALSE;
-    CHECK(piano_policy_evaluate(&in, 1900u, &out) == TRUE);
+    CHECK(policy_evaluate(&in, 1900u, &out) == TRUE);
     in.keyboardAttached = TRUE;
-    CHECK(piano_policy_evaluate(&in, 2100u, &out) == TRUE); /* 1100 ms off */
+    CHECK(policy_evaluate(&in, 2100u, &out) == TRUE); /* 1100 ms off */
     CHECK(out.requestDisplayWake == TRUE);
 
     /* Sleeping dark-idle mask + LPM / CeilingArbiter / perf-input priority. */
@@ -587,43 +587,43 @@ static void testPolicyEngine(void)
     in.thermalGpuCeilingKhz = 734000u;
     in.batteryGuardGpuCeilingKhz = 0u;
     in.lpmEnabled = FALSE;
-    CHECK(piano_policy_perf_input(500u, 2200u) == TRUE);
-    CHECK(piano_policy_evaluate(&in, 2300u, &out) == TRUE);
+    CHECK(policy_perf_input(500u, 2200u) == TRUE);
+    CHECK(policy_evaluate(&in, 2300u, &out) == TRUE);
     CHECK(out.darkIdleMask ==
           (DARK_IDLE_DPU | DARK_IDLE_GPU | DARK_IDLE_THERMAL | DARK_IDLE_POLLERS));
     CHECK(telemetryReadSnapshot(&tsnap) == TRUE && tsnap.darkIdleMask == out.darkIdleMask);
-    CHECK(out.thermalProfile == PIANO_POLICY_PROFILE_PERFORMANCE);
+    CHECK(out.thermalProfile == POLICY_PROFILE_PERFORMANCE);
     CHECK(out.gpuCeilingKhz == 734000u);
 
     /* Perf boost expires cleanly at 2700 ms. */
-    CHECK(piano_policy_evaluate(&in, 2800u, &out) == TRUE);
-    CHECK(out.perfBoostActive == FALSE && out.thermalProfile == PIANO_POLICY_PROFILE_BALANCED);
+    CHECK(policy_evaluate(&in, 2800u, &out) == TRUE);
+    CHECK(out.perfBoostActive == FALSE && out.thermalProfile == POLICY_PROFILE_BALANCED);
 
     /* LPM sets CEILING_SLOT_POLICY_LPM = 650000 and forces POWER_SAVER. */
     in.lpmEnabled = TRUE;
-    CHECK(piano_policy_evaluate(&in, 2900u, &out) == TRUE);
-    CHECK(out.thermalProfile == PIANO_POLICY_PROFILE_POWER_SAVER);
+    CHECK(policy_evaluate(&in, 2900u, &out) == TRUE);
+    CHECK(out.thermalProfile == POLICY_PROFILE_POWER_SAVER);
     CHECK(out.gpuLpmSlotKhz == kGpuLpmCeilingKhz && out.gpuCeilingKhz == kGpuLpmCeilingKhz);
 
     /* Battery guard or thermal ceiling lower than LPM wins via min-wins arbiter. */
     in.batteryGuardGpuCeilingKhz = 500000u;
-    CHECK(piano_policy_evaluate(&in, 3000u, &out) == TRUE);
+    CHECK(policy_evaluate(&in, 3000u, &out) == TRUE);
     CHECK(out.gpuCeilingKhz == 500000u);
     in.thermalGpuCeilingKhz = 450000u;
-    CHECK(piano_policy_evaluate(&in, 3100u, &out) == TRUE);
+    CHECK(policy_evaluate(&in, 3100u, &out) == TRUE);
     CHECK(out.gpuCeilingKhz == 450000u);
 
     /* Stage 2 evaluate works without mutating telemetry darkIdleMask. */
     telemetryPublishDarkIdle(0xAAu, 5000u);
     CHECK(bootArgsStoreInit("piano-policy=2 piano-mailbox=0", "") == TRUE);
-    CHECK(piano_policy_init() == TRUE);
+    CHECK(policy_init() == TRUE);
     in.sleeping = FALSE;
     in.displayOn = TRUE;
-    CHECK(piano_policy_evaluate(&in, 3200u, &out) == TRUE);
+    CHECK(policy_evaluate(&in, 3200u, &out) == TRUE);
     CHECK(out.darkIdleMask == 0u);
     CHECK(telemetryReadSnapshot(&tsnap) == TRUE && tsnap.darkIdleMask == 0xAAu);
 
-    piano_policy_reset();
+    policy_reset();
 }
 
 /* ---- 4. Root-only read-only observe formatter vs piano-top.c 19-key schema ------------ */
@@ -636,18 +636,18 @@ static void testObserveSchemaAndAccess(void)
 
     telemetryReset();
     CHECK(bootArgsStoreInit("piano-policy=2", "") == TRUE);
-    CHECK(piano_policy_init() == TRUE);
-    CHECK(piano_observe_read(TRUE, FALSE, buf, (UINT32)sizeof(buf), &len) ==
-          PIANO_OBSERVE_ERR_NOT_READY);
+    CHECK(policy_init() == TRUE);
+    CHECK(observe_read(TRUE, FALSE, buf, (UINT32)sizeof(buf), &len) ==
+          OBSERVE_ERR_NOT_READY);
 
     CHECK(bootArgsStoreInit("piano-policy=3", "") == TRUE);
-    CHECK(piano_policy_init() == TRUE);
-    CHECK(piano_observe_read(FALSE, FALSE, buf, (UINT32)sizeof(buf), &len) ==
-          PIANO_OBSERVE_ERR_PERM);
-    CHECK(piano_observe_read(TRUE, TRUE, buf, (UINT32)sizeof(buf), &len) ==
-          PIANO_OBSERVE_ERR_RO);
-    CHECK(piano_observe_read(FALSE, TRUE, buf, (UINT32)sizeof(buf), &len) ==
-          PIANO_OBSERVE_ERR_RO);
+    CHECK(policy_init() == TRUE);
+    CHECK(observe_read(FALSE, FALSE, buf, (UINT32)sizeof(buf), &len) ==
+          OBSERVE_ERR_PERM);
+    CHECK(observe_read(TRUE, TRUE, buf, (UINT32)sizeof(buf), &len) ==
+          OBSERVE_ERR_RO);
+    CHECK(observe_read(FALSE, TRUE, buf, (UINT32)sizeof(buf), &len) ==
+          OBSERVE_ERR_RO);
 
     /* Populate all 19 keys consumed by userland/piano-top/piano-top.c. */
     telemetryInitIdentity("piano", "SM8750", 8u);
@@ -685,20 +685,20 @@ static void testObserveSchemaAndAccess(void)
     const UINT32 expectNeed = (UINT32)strlen(kExpected) + 1u;
 
     /* Size query mode (buf == nullptr). */
-    CHECK(piano_observe_read(TRUE, FALSE, nullptr, 0u, &len) == PIANO_OBSERVE_OK);
+    CHECK(observe_read(TRUE, FALSE, nullptr, 0u, &len) == OBSERVE_OK);
     CHECK(len == expectNeed);
 
     /* Short buffer fails cleanly with overflow. */
-    CHECK(piano_observe_read(TRUE, FALSE, buf, expectNeed - 1u, &len) ==
-          PIANO_OBSERVE_ERR_OVERFLOW);
+    CHECK(observe_read(TRUE, FALSE, buf, expectNeed - 1u, &len) ==
+          OBSERVE_ERR_OVERFLOW);
 
     /* Exact buffer matches piano-top.c schema byte-for-byte. */
     memset(buf, 0x5Au, sizeof(buf));
-    CHECK(piano_observe_read(TRUE, FALSE, buf, expectNeed, &len) == PIANO_OBSERVE_OK);
+    CHECK(observe_read(TRUE, FALSE, buf, expectNeed, &len) == OBSERVE_OK);
     CHECK(len == expectNeed);
     CHECK(strcmp(buf, kExpected) == 0);
 
-    piano_policy_reset();
+    policy_reset();
 }
 
 /* ---- 5. Production MMIO bind() + direct SpmiGateWrite defense-in-depth checks --------- */

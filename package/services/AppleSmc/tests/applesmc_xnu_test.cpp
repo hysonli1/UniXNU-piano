@@ -75,12 +75,12 @@ void BuildRequest(UINT8 *buf, UINT32 len, UINT32 key, UINT8 cmd, UINT32 dataSize
                   UINT8 b0, UINT8 b1, UINT32 data32)
 {
     memset(buf, 0, len);
-    PutLe32(buf + PIANO_SMC_WIRE_OFF_KEY, key);
-    PutLe32(buf + PIANO_SMC_WIRE_OFF_DATASIZE, dataSize);
-    buf[PIANO_SMC_WIRE_OFF_DATA8] = cmd;
-    PutLe32(buf + PIANO_SMC_WIRE_OFF_DATA32, data32);
-    buf[PIANO_SMC_WIRE_OFF_BYTES + 0u] = b0;
-    buf[PIANO_SMC_WIRE_OFF_BYTES + 1u] = b1;
+    PutLe32(buf + APPLE_SMC_WIRE_OFF_KEY, key);
+    PutLe32(buf + APPLE_SMC_WIRE_OFF_DATASIZE, dataSize);
+    buf[APPLE_SMC_WIRE_OFF_DATA8] = cmd;
+    PutLe32(buf + APPLE_SMC_WIRE_OFF_DATA32, data32);
+    buf[APPLE_SMC_WIRE_OFF_BYTES + 0u] = b0;
+    buf[APPLE_SMC_WIRE_OFF_BYTES + 1u] = b1;
 }
 
 void EntitledCreds(CallerCreds *creds)
@@ -167,26 +167,26 @@ namespace {
 void PrepareCore(const char *stageArgs)
 {
     bootArgsStoreReset();
-    piano_smc_reset();
+    apple_smc_reset();
     CHECK(bootArgsStoreInit(stageArgs, "") == (BOOL)1);
-    CHECK(piano_smc_init((BOOL)0) == (BOOL)1);
+    CHECK(apple_smc_init((BOOL)0) == (BOOL)1);
 }
 
 void TestStage0(void)
 {
     IOService provider;
-    PianoAppleSmcService *svc;
+    AppleSmcService *svc;
     SInt32 score = 1234;
-    UINT8 in[PIANO_SMC_WIRE_SIZE_50];
-    UINT8 out[PIANO_SMC_WIRE_SIZE_50];
+    UINT8 in[APPLE_SMC_WIRE_SIZE_50];
+    UINT8 out[APPLE_SMC_WIRE_SIZE_50];
     CallerCreds creds;
 
     bootArgsStoreReset();
-    piano_smc_reset();
-    svc = new PianoAppleSmcService();
+    apple_smc_reset();
+    svc = new AppleSmcService();
     CHECK(svc != nullptr);
     CHECK(svc->init() == true);
-    CHECK(StrEq(svc->getClassName(), "PianoAppleSmcService"));
+    CHECK(StrEq(svc->getClassName(), "AppleSmcService"));
     CHECK(svc->mockIsA("IOService") == true);
     CHECK(svc->mockIsA("AppleSMCFamily") == false);
 
@@ -215,16 +215,16 @@ void TestStage0(void)
 void TestStage1(void)
 {
     IOService provider;
-    PianoAppleSmcService *svc;
+    AppleSmcService *svc;
     SInt32 score = 1234;
-    UINT8 in[PIANO_SMC_WIRE_SIZE_50];
-    UINT8 out[PIANO_SMC_WIRE_SIZE_50];
+    UINT8 in[APPLE_SMC_WIRE_SIZE_50];
+    UINT8 out[APPLE_SMC_WIRE_SIZE_50];
     CallerCreds creds;
 
     PrepareCore("piano-smc=1");
     EntitledCreds(&creds);
     provider.mockResetMapCount();
-    svc = new PianoAppleSmcService();
+    svc = new AppleSmcService();
     CHECK(svc->init() == true);
     CHECK(svc->probe(&provider, &score) == svc);
     CHECK(score == 1000);
@@ -233,10 +233,10 @@ void TestStage1(void)
     CHECK(provider.mockMapCount() == 0u);
     CHECK(svc->mockRegistered() == true);
     CHECK(svc->stage() == DRV_STAGE_SURVEY);
-    CheckProp(svc, PIANO_SMC_PROP_ACTIVE, 1u);
-    CheckProp(svc, PIANO_SMC_PROP_COLLISION_REFUSED, 0u);
-    CheckProp(svc, PIANO_SMC_PROP_CHARGE_LIMIT_PCT, 0u);
-    CheckProp(svc, PIANO_SMC_PROP_HPM_ENABLED, 0u);
+    CheckProp(svc, APPLE_SMC_PROP_ACTIVE, 1u);
+    CheckProp(svc, APPLE_SMC_PROP_COLLISION_REFUSED, 0u);
+    CheckProp(svc, APPLE_SMC_PROP_CHARGE_LIMIT_PCT, 0u);
+    CheckProp(svc, APPLE_SMC_PROP_HPM_ENABLED, 0u);
 
     BuildRequest(in, sizeof(in), SMC_BRIDGE_KEY_CHLS, SMC_BRIDGE_CMD_READ_BYTES, 0u, 0u,
                  0u, 0u);
@@ -249,7 +249,7 @@ void TestStage1(void)
 
     svc->stop(&provider);
     CHECK(svc->stage() == DRV_STAGE_INERT);
-    CHECK(piano_smc_stage() == DRV_STAGE_INERT);
+    CHECK(apple_smc_stage() == DRV_STAGE_INERT);
     CHECK(svc->handleKeyCall(1u, &creds, in, sizeof(in), out, sizeof(out)) ==
           kIOReturnNotReady);
     svc->release();
@@ -260,28 +260,28 @@ void TestCollisionOnChosen(void)
 {
     IOService provider;
     IOService chosen;
-    PianoAppleSmcService *svc;
-    UINT8 in[PIANO_SMC_WIRE_SIZE_50];
-    UINT8 out[PIANO_SMC_WIRE_SIZE_50];
+    AppleSmcService *svc;
+    UINT8 in[APPLE_SMC_WIRE_SIZE_50];
+    UINT8 out[APPLE_SMC_WIRE_SIZE_50];
     CallerCreds creds;
 
     PrepareCore("piano-smc=3");
     EntitledCreds(&creds);
-    CHECK(chosen.setProperty(PIANO_SMC_DT_COLLISION_PROP, "present") == true);
+    CHECK(chosen.setProperty(APPLE_SMC_DT_COLLISION_PROP, "present") == true);
     IORegistryEntry::mockSetPathEntry("/chosen", &chosen, gIODTPlane);
 
     provider.mockResetMapCount();
-    svc = new PianoAppleSmcService();
+    svc = new AppleSmcService();
     CHECK(svc->init() == true);
     CHECK(svc->start(&provider) == false);
     CHECK(provider.mockMapCount() == 0u);
     CHECK(svc->mockRegistered() == false);
     CHECK(svc->stage() == DRV_STAGE_INERT);
-    CHECK(piano_smc_collision_refused() == (BOOL)1);
-    CheckProp(svc, PIANO_SMC_PROP_ACTIVE, 0u);
-    CheckProp(svc, PIANO_SMC_PROP_COLLISION_REFUSED, 1u);
-    CheckProp(svc, PIANO_SMC_PROP_CHARGE_LIMIT_PCT, 0u);
-    CheckProp(svc, PIANO_SMC_PROP_HPM_ENABLED, 0u);
+    CHECK(apple_smc_collision_refused() == (BOOL)1);
+    CheckProp(svc, APPLE_SMC_PROP_ACTIVE, 0u);
+    CheckProp(svc, APPLE_SMC_PROP_COLLISION_REFUSED, 1u);
+    CheckProp(svc, APPLE_SMC_PROP_CHARGE_LIMIT_PCT, 0u);
+    CheckProp(svc, APPLE_SMC_PROP_HPM_ENABLED, 0u);
     BuildRequest(in, sizeof(in), SMC_BRIDGE_KEY_CHLS, SMC_BRIDGE_CMD_READ_BYTES, 0u, 0u,
                  0u, 0u);
     memset(out, 0xAA, sizeof(out));
@@ -295,18 +295,18 @@ void TestCollisionOnChosen(void)
 void TestCollisionOnProvider(void)
 {
     IOService provider;
-    PianoAppleSmcService *svc;
+    AppleSmcService *svc;
 
     PrepareCore("piano-smc=2");
     IORegistryEntry::mockClearPaths();
-    CHECK(provider.setProperty(PIANO_SMC_DT_COLLISION_PROP, "present") == true);
-    svc = new PianoAppleSmcService();
+    CHECK(provider.setProperty(APPLE_SMC_DT_COLLISION_PROP, "present") == true);
+    svc = new AppleSmcService();
     CHECK(svc->init() == true);
     CHECK(svc->start(&provider) == false);
     CHECK(svc->mockRegistered() == false);
     CHECK(provider.mockMapCount() == 0u);
-    CheckProp(svc, PIANO_SMC_PROP_ACTIVE, 0u);
-    CheckProp(svc, PIANO_SMC_PROP_COLLISION_REFUSED, 1u);
+    CheckProp(svc, APPLE_SMC_PROP_ACTIVE, 0u);
+    CheckProp(svc, APPLE_SMC_PROP_COLLISION_REFUSED, 1u);
     svc->release();
     provider.free();
 }
@@ -315,17 +315,17 @@ void TestNoCollisionWhenChosenHasOtherProperty(void)
 {
     IOService provider;
     IOService chosen;
-    PianoAppleSmcService *svc;
+    AppleSmcService *svc;
 
     PrepareCore("piano-smc=1");
     CHECK(chosen.setProperty("other-property", "1") == true);
     IORegistryEntry::mockSetPathEntry("/chosen", &chosen, gIODTPlane);
-    svc = new PianoAppleSmcService();
+    svc = new AppleSmcService();
     CHECK(svc->init() == true);
     CHECK(svc->start(&provider) == true);
     CHECK(svc->mockRegistered() == true);
-    CheckProp(svc, PIANO_SMC_PROP_ACTIVE, 1u);
-    CheckProp(svc, PIANO_SMC_PROP_COLLISION_REFUSED, 0u);
+    CheckProp(svc, APPLE_SMC_PROP_ACTIVE, 1u);
+    CheckProp(svc, APPLE_SMC_PROP_COLLISION_REFUSED, 0u);
     svc->stop(&provider);
     svc->release();
     provider.free();
@@ -335,23 +335,23 @@ void TestNoCollisionWhenChosenHasOtherProperty(void)
 void TestStage2ReadOnly(void)
 {
     IOService provider;
-    PianoAppleSmcService *svc;
+    AppleSmcService *svc;
     FakeChargeTarget target;
     CallerCreds creds;
-    UINT8 in[PIANO_SMC_WIRE_SIZE_A8];
-    UINT8 out[PIANO_SMC_WIRE_SIZE_A8];
+    UINT8 in[APPLE_SMC_WIRE_SIZE_A8];
+    UINT8 out[APPLE_SMC_WIRE_SIZE_A8];
 
     EntitledCreds(&creds);
     PrepareCore("piano-smc=2");
-    svc = new PianoAppleSmcService();
+    svc = new AppleSmcService();
     CHECK(svc->init() == true);
     CHECK(svc->start(&provider) == true);
     CHECK(svc->mockRegistered() == true);
     CHECK(provider.mockMapCount() == 0u);
     CHECK(svc->stage() == DRV_STAGE_INIT);
     svc->setChargeLimitTarget(&target);
-    CheckProp(svc, PIANO_SMC_PROP_ACTIVE, 1u);
-    CheckProp(svc, PIANO_SMC_PROP_COLLISION_REFUSED, 0u);
+    CheckProp(svc, APPLE_SMC_PROP_ACTIVE, 1u);
+    CheckProp(svc, APPLE_SMC_PROP_COLLISION_REFUSED, 0u);
 
     BuildRequest(in, sizeof(in), SMC_BRIDGE_KEY_CHLS, SMC_BRIDGE_CMD_READ_BYTES, 0u, 0u,
                  0u, 0u);
@@ -371,7 +371,7 @@ void TestStage2ReadOnly(void)
     CHECK(out[0x28] == SMC_BRIDGE_RES_BAD_PARAM);
     CHECK(target.calls == 0u && target.otherCalls == 0u);
     CHECK(svc->chargeLimitPct() == 0u);
-    CheckProp(svc, PIANO_SMC_PROP_CHARGE_LIMIT_PCT, 0u);
+    CheckProp(svc, APPLE_SMC_PROP_CHARGE_LIMIT_PCT, 0u);
 
     BuildRequest(in, sizeof(in), 0u, SMC_BRIDGE_CMD_GET_KEY_FROM_INDEX, 2u, 0u, 0u,
                  0xFFFFFFFFu);
@@ -389,9 +389,9 @@ void TestStage2ReadOnly(void)
     CHECK(svc->handleKeyCall(1u, &creds, in, sizeof(in), out, sizeof(out)) ==
           kIOReturnSuccess);
     CHECK(out[0x28] == SMC_BRIDGE_RES_NOT_FOUND);
-    CheckProp(svc, PIANO_SMC_PROP_HPM_ENABLED, 0u);
+    CheckProp(svc, APPLE_SMC_PROP_HPM_ENABLED, 0u);
     svc->setHpmEnabled(true);
-    CheckProp(svc, PIANO_SMC_PROP_HPM_ENABLED, 1u);
+    CheckProp(svc, APPLE_SMC_PROP_HPM_ENABLED, 1u);
     memset(out, 0xAA, sizeof(out));
     CHECK(svc->handleKeyCall(1u, &creds, in, sizeof(in), out, sizeof(out)) ==
           kIOReturnSuccess);
@@ -435,25 +435,25 @@ void TestStage2ReadOnly(void)
 void TestStage3Active(void)
 {
     IOService provider;
-    PianoAppleSmcService *svc;
+    AppleSmcService *svc;
     FakeChargeTarget target;
     CallerCreds creds;
-    UINT8 in[PIANO_SMC_WIRE_SIZE_A8];
-    UINT8 out[PIANO_SMC_WIRE_SIZE_A8];
+    UINT8 in[APPLE_SMC_WIRE_SIZE_A8];
+    UINT8 out[APPLE_SMC_WIRE_SIZE_A8];
     SmcState state;
 
     EntitledCreds(&creds);
     PrepareCore("piano-smc=3");
-    svc = new PianoAppleSmcService();
+    svc = new AppleSmcService();
     CHECK(svc->init() == true);
     CHECK(svc->start(&provider) == true);
     CHECK(svc->mockRegistered() == true);
     CHECK(provider.mockMapCount() == 0u);
     CHECK(svc->stage() == DRV_STAGE_ACTIVE);
     svc->setChargeLimitTarget(&target);
-    CheckProp(svc, PIANO_SMC_PROP_ACTIVE, 1u);
-    CheckProp(svc, PIANO_SMC_PROP_COLLISION_REFUSED, 0u);
-    CheckProp(svc, PIANO_SMC_PROP_CHARGE_LIMIT_PCT, 0u);
+    CheckProp(svc, APPLE_SMC_PROP_ACTIVE, 1u);
+    CheckProp(svc, APPLE_SMC_PROP_COLLISION_REFUSED, 0u);
+    CheckProp(svc, APPLE_SMC_PROP_CHARGE_LIMIT_PCT, 0u);
 
     /* Default client gate denies type 0 and partial credentials without touching state. */
     BuildRequest(in, 0x50u, SMC_BRIDGE_KEY_CHLS, SMC_BRIDGE_CMD_WRITE_BYTES, 2u, 80u, 2u,
@@ -473,8 +473,8 @@ void TestStage3Active(void)
     CHECK(target.sawExpectedName == true && target.sawArgument == true);
     CHECK(target.lastPct == 80u);
     CHECK(svc->chargeLimitPct() == 80u);
-    CheckProp(svc, PIANO_SMC_PROP_CHARGE_LIMIT_PCT, 80u);
-    CHECK(piano_smc_get_state(&state) == (BOOL)1);
+    CheckProp(svc, APPLE_SMC_PROP_CHARGE_LIMIT_PCT, 80u);
+    CHECK(apple_smc_get_state(&state) == (BOOL)1);
     CHECK(state.chargeLimit == 80u && state.chargeFlags == 2u);
     svc->setAllowType0(false);
 
@@ -494,7 +494,7 @@ void TestStage3Active(void)
     CHECK(out[0x28] == SMC_BRIDGE_RES_OK);
     CHECK(target.calls == 2u && target.lastPct == 75u);
     CHECK(svc->chargeLimitPct() == 75u);
-    CheckProp(svc, PIANO_SMC_PROP_CHARGE_LIMIT_PCT, 75u);
+    CheckProp(svc, APPLE_SMC_PROP_CHARGE_LIMIT_PCT, 75u);
     BuildRequest(in, 0xA8u, SMC_BRIDGE_KEY_BSCL, SMC_BRIDGE_CMD_READ_BYTES, 0u, 0u, 0u,
                  0u);
     memset(out, 0xAA, sizeof(out));
@@ -511,7 +511,7 @@ void TestStage3Active(void)
     CHECK(out[0x28] == SMC_BRIDGE_RES_BAD_PARAM);
     CHECK(target.calls == 2u);
     CHECK(svc->chargeLimitPct() == 75u);
-    CheckProp(svc, PIANO_SMC_PROP_CHARGE_LIMIT_PCT, 75u);
+    CheckProp(svc, APPLE_SMC_PROP_CHARGE_LIMIT_PCT, 75u);
 
     /* WRITE_BYTES with dataSize != 2 -> kIOReturnBadArgument, no target call. */
     BuildRequest(in, 0x50u, SMC_BRIDGE_KEY_CHLS, SMC_BRIDGE_CMD_WRITE_BYTES, 1u, 80u,
@@ -532,15 +532,15 @@ void TestStage3Active(void)
     CHECK(out[0x28] == SMC_BRIDGE_RES_BAD_PARAM);
     CHECK(target.calls == 3u && target.lastPct == 90u);
     CHECK(svc->chargeLimitPct() == 75u);
-    CheckProp(svc, PIANO_SMC_PROP_CHARGE_LIMIT_PCT, 75u);
-    CHECK(piano_smc_get_state(&state) == (BOOL)1);
+    CheckProp(svc, APPLE_SMC_PROP_CHARGE_LIMIT_PCT, 75u);
+    CHECK(apple_smc_get_state(&state) == (BOOL)1);
     CHECK(state.chargeLimit == 75u && state.chargeFlags == 4u);
     target.nextResult = kIOReturnSuccess;
     memset(out, 0xAA, sizeof(out));
     CHECK(svc->handleKeyCall(1u, &creds, in, 0x50u, out, 0x50u) == kIOReturnSuccess);
     CHECK(target.calls == 4u);
     CHECK(svc->chargeLimitPct() == 90u);
-    CheckProp(svc, PIANO_SMC_PROP_CHARGE_LIMIT_PCT, 90u);
+    CheckProp(svc, APPLE_SMC_PROP_CHARGE_LIMIT_PCT, 90u);
 
     /* No bound target -> kIOReturnError without state mutation. */
     svc->setChargeLimitTarget(nullptr);
@@ -551,7 +551,7 @@ void TestStage3Active(void)
     CHECK(out[0x28] == SMC_BRIDGE_RES_BAD_PARAM);
     CHECK(target.calls == 4u);
     CHECK(svc->chargeLimitPct() == 90u);
-    CheckProp(svc, PIANO_SMC_PROP_CHARGE_LIMIT_PCT, 90u);
+    CheckProp(svc, APPLE_SMC_PROP_CHARGE_LIMIT_PCT, 90u);
     svc->setChargeLimitTarget(&target);
 
     /* Mismatched wire sizes -> kIOReturnBadArgument with 0x81 stamped, no target call. */
@@ -591,7 +591,7 @@ void TestStage3Active(void)
     CHECK(out[0x28] == SMC_BRIDGE_RES_OK && out[0x30] == 60u && out[0x31] == 1u);
     CHECK(out[0x32] == 0u && out[0xA7] == 0u);
     svc->setHpmEnabled(true);
-    CheckProp(svc, PIANO_SMC_PROP_HPM_ENABLED, 1u);
+    CheckProp(svc, APPLE_SMC_PROP_HPM_ENABLED, 1u);
     BuildRequest(in, 0x50u, SMC_BRIDGE_KEY_MSHP, SMC_BRIDGE_CMD_READ_BYTES, 0u, 0u, 0u,
                  0u);
     memset(out, 0xAA, sizeof(out));

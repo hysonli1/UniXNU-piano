@@ -73,7 +73,7 @@ static void setSwitch(const char *line)
 
 static void resetAll(const char *line)
 {
-    piano_nulleth_reset();
+    nulleth_reset();
     setSwitch(line);
 }
 
@@ -106,7 +106,7 @@ static bool boolProperty(IOService *service, const char *key)
 
 static void checkMacProperty(IOService *service)
 {
-    OSData *data = OSDynamicCast(OSData, service->getProperty(PIANO_NULLETH_PROP_MAC));
+    OSData *data = OSDynamicCast(OSData, service->getProperty(NULLETH_PROP_MAC));
 
     CHECK(data != nullptr);
     if (data != nullptr) {
@@ -118,30 +118,30 @@ static void checkMacProperty(IOService *service)
 static void checkCommonProperties(IOService *service, UINT64 active, UINT64 stoodDown,
                                   UINT64 txDrops, UINT32 linkStatus)
 {
-    CHECK(boolProperty(service, PIANO_NULLETH_PROP_BUILTIN));
+    CHECK(boolProperty(service, NULLETH_PROP_BUILTIN));
     checkMacProperty(service);
-    CHECK(numberProperty(service, PIANO_NULLETH_PROP_LINK_STATUS) == (UINT64)linkStatus);
-    CHECK(numberProperty(service, PIANO_NULLETH_PROP_LINK_SPEED) ==
-          PIANO_NULLETH_LINK_SPEED);
-    CHECK(numberBits(service, PIANO_NULLETH_PROP_LINK_SPEED) == 64u);
-    CHECK(numberProperty(service, PIANO_NULLETH_PROP_FEATURES) ==
-          (UINT64)PIANO_NULLETH_FEATURE_NO_BSD_WAIT);
-    CHECK(numberBits(service, PIANO_NULLETH_PROP_FEATURES) == 32u);
-    CHECK(numberProperty(service, PIANO_NULLETH_PROP_ACTIVE) == active);
-    CHECK(numberProperty(service, PIANO_NULLETH_PROP_STOOD_DOWN) == stoodDown);
-    CHECK(numberProperty(service, PIANO_NULLETH_PROP_TX_DROPS) == txDrops);
-    CHECK(numberBits(service, PIANO_NULLETH_PROP_TX_DROPS) == 64u);
+    CHECK(numberProperty(service, NULLETH_PROP_LINK_STATUS) == (UINT64)linkStatus);
+    CHECK(numberProperty(service, NULLETH_PROP_LINK_SPEED) ==
+          NULLETH_LINK_SPEED);
+    CHECK(numberBits(service, NULLETH_PROP_LINK_SPEED) == 64u);
+    CHECK(numberProperty(service, NULLETH_PROP_FEATURES) ==
+          (UINT64)NULLETH_FEATURE_NO_BSD_WAIT);
+    CHECK(numberBits(service, NULLETH_PROP_FEATURES) == 32u);
+    CHECK(numberProperty(service, NULLETH_PROP_ACTIVE) == active);
+    CHECK(numberProperty(service, NULLETH_PROP_STOOD_DOWN) == stoodDown);
+    CHECK(numberProperty(service, NULLETH_PROP_TX_DROPS) == txDrops);
+    CHECK(numberBits(service, NULLETH_PROP_TX_DROPS) == 64u);
 }
 
 static void testStage0Inert(void)
 {
     IOService *provider;
-    PianoNullEthernetService *service;
+    NullEthernetService *service;
     SInt32 score = 1234;
 
     resetAll("");
     provider = makeProvider();
-    service = new PianoNullEthernetService();
+    service = new NullEthernetService();
     CHECK(provider != nullptr);
     CHECK(service != nullptr);
     CHECK(service->init() == true);
@@ -151,10 +151,10 @@ static void testStage0Inert(void)
     CHECK(service->start(provider) == false);
     CHECK(provider->mockMapCount() == 0u); /* zero mapDeviceMemoryWithIndex() calls */
     CHECK(service->mockRegistered() == false);
-    CHECK(piano_nulleth_stage() == DRV_STAGE_INERT);
-    CHECK(piano_nulleth_is_active() == FALSE);
-    CHECK(piano_nulleth_is_link_up() == FALSE);
-    CHECK(service->getProperty(PIANO_NULLETH_PROP_MAC) == nullptr);
+    CHECK(nulleth_stage() == DRV_STAGE_INERT);
+    CHECK(nulleth_is_active() == FALSE);
+    CHECK(nulleth_is_link_up() == FALSE);
+    CHECK(service->getProperty(NULLETH_PROP_MAC) == nullptr);
     CHECK(service->probe(nullptr, &score) == nullptr);
     CHECK(service->start(nullptr) == false);
     service->release();
@@ -163,12 +163,12 @@ static void testStage0Inert(void)
     /* Invalid switch values fall back to the inert stage in Contracts. */
     resetAll("piano-nulleth=4");
     provider = makeProvider();
-    service = new PianoNullEthernetService();
+    service = new NullEthernetService();
     CHECK(service->init() == true);
     CHECK(service->probe(provider, &score) == nullptr);
     CHECK(service->start(provider) == false);
     CHECK(provider->mockMapCount() == 0u);
-    CHECK(piano_nulleth_stage() == DRV_STAGE_INERT);
+    CHECK(nulleth_stage() == DRV_STAGE_INERT);
     service->release();
     provider->release();
 }
@@ -176,7 +176,7 @@ static void testStage0Inert(void)
 static void testStage1Survey(void)
 {
     IOService *provider = makeProvider();
-    PianoNullEthernetService *service = new PianoNullEthernetService();
+    NullEthernetService *service = new NullEthernetService();
     SInt32 score = 0;
 
     resetAll("piano-nulleth=1");
@@ -186,19 +186,19 @@ static void testStage1Survey(void)
     CHECK(service->start(provider) == true);
     CHECK(service->mockRegistered() == true);
     CHECK(provider->mockMapCount() == 0u);
-    CHECK(piano_nulleth_stage() == DRV_STAGE_SURVEY);
-    CHECK(piano_nulleth_is_active() == FALSE);
-    CHECK(piano_nulleth_is_link_up() == FALSE);
-    CHECK(piano_nulleth_is_stood_down() == FALSE);
-    checkCommonProperties(service, 0u, 0u, 0u, PIANO_NULLETH_LINK_STATUS_VALID);
-    CHECK(piano_nulleth_drop_tx() == 0u); /* link down: TX not counted */
+    CHECK(nulleth_stage() == DRV_STAGE_SURVEY);
+    CHECK(nulleth_is_active() == FALSE);
+    CHECK(nulleth_is_link_up() == FALSE);
+    CHECK(nulleth_is_stood_down() == FALSE);
+    checkCommonProperties(service, 0u, 0u, 0u, NULLETH_LINK_STATUS_VALID);
+    CHECK(nulleth_drop_tx() == 0u); /* link down: TX not counted */
 
     service->stop(provider);
-    CHECK(piano_nulleth_stage() == DRV_STAGE_INERT);
-    CHECK(piano_nulleth_is_active() == FALSE);
-    CHECK(piano_nulleth_is_link_up() == FALSE);
-    CHECK(piano_nulleth_is_stood_down() == FALSE);
-    CHECK(numberProperty(service, PIANO_NULLETH_PROP_ACTIVE) == 0u);
+    CHECK(nulleth_stage() == DRV_STAGE_INERT);
+    CHECK(nulleth_is_active() == FALSE);
+    CHECK(nulleth_is_link_up() == FALSE);
+    CHECK(nulleth_is_stood_down() == FALSE);
+    CHECK(numberProperty(service, NULLETH_PROP_ACTIVE) == 0u);
     service->release();
     provider->release();
 }
@@ -206,7 +206,7 @@ static void testStage1Survey(void)
 static void testStage2Init(void)
 {
     IOService *provider = makeProvider();
-    PianoNullEthernetService *service = new PianoNullEthernetService();
+    NullEthernetService *service = new NullEthernetService();
     SInt32 score = 0;
 
     resetAll("piano-nulleth=2");
@@ -216,11 +216,11 @@ static void testStage2Init(void)
     CHECK(service->start(provider) == true);
     CHECK(service->mockRegistered() == true);
     CHECK(provider->mockMapCount() == 0u);
-    CHECK(piano_nulleth_stage() == DRV_STAGE_INIT);
-    CHECK(piano_nulleth_is_active() == FALSE);
-    CHECK(piano_nulleth_is_link_up() == FALSE);
-    CHECK(piano_nulleth_is_stood_down() == FALSE);
-    checkCommonProperties(service, 0u, 0u, 0u, PIANO_NULLETH_LINK_STATUS_VALID);
+    CHECK(nulleth_stage() == DRV_STAGE_INIT);
+    CHECK(nulleth_is_active() == FALSE);
+    CHECK(nulleth_is_link_up() == FALSE);
+    CHECK(nulleth_is_stood_down() == FALSE);
+    checkCommonProperties(service, 0u, 0u, 0u, NULLETH_LINK_STATUS_VALID);
     service->stop(provider);
     service->release();
     provider->release();
@@ -229,8 +229,8 @@ static void testStage2Init(void)
 static void testStage3ActiveAndStandDown(void)
 {
     IOService *provider = makeProvider();
-    PianoNullEthernetService *service = new PianoNullEthernetService();
-    PianoNullEthernetService *blocked;
+    NullEthernetService *service = new NullEthernetService();
+    NullEthernetService *blocked;
     SInt32 score = 0;
 
     resetAll("piano-nulleth=3");
@@ -240,28 +240,28 @@ static void testStage3ActiveAndStandDown(void)
     CHECK(service->start(provider) == true);
     CHECK(service->mockRegistered() == true);
     CHECK(provider->mockMapCount() == 0u);
-    CHECK(piano_nulleth_stage() == DRV_STAGE_ACTIVE);
-    CHECK(piano_nulleth_is_active() == TRUE);
-    CHECK(piano_nulleth_is_link_up() == TRUE);
-    CHECK(piano_nulleth_is_stood_down() == FALSE);
+    CHECK(nulleth_stage() == DRV_STAGE_ACTIVE);
+    CHECK(nulleth_is_active() == TRUE);
+    CHECK(nulleth_is_link_up() == TRUE);
+    CHECK(nulleth_is_stood_down() == FALSE);
     checkCommonProperties(service, 1u, 0u, 0u,
-                          PIANO_NULLETH_LINK_STATUS_VALID |
-                          PIANO_NULLETH_LINK_STATUS_ACTIVE);
-    CHECK(piano_nulleth_drop_tx() == 1u);
-    CHECK(piano_nulleth_drop_tx() == 2u);
-    CHECK(piano_nulleth_drop_tx() == 3u);
-    CHECK(piano_nulleth_tx_drops() == 3u);
+                          NULLETH_LINK_STATUS_VALID |
+                          NULLETH_LINK_STATUS_ACTIVE);
+    CHECK(nulleth_drop_tx() == 1u);
+    CHECK(nulleth_drop_tx() == 2u);
+    CHECK(nulleth_drop_tx() == 3u);
+    CHECK(nulleth_tx_drops() == 3u);
 
     /* const char * overload: latch, republish state, unregisterService(), success. */
-    CHECK(service->callPlatformFunction(PIANO_NULLETH_PFN_STAND_DOWN, true, nullptr,
+    CHECK(service->callPlatformFunction(NULLETH_PFN_STAND_DOWN, true, nullptr,
                                         nullptr, nullptr, nullptr) == kIOReturnSuccess);
-    CHECK(piano_nulleth_is_stood_down() == TRUE);
-    CHECK(piano_nulleth_is_active() == FALSE);
-    CHECK(piano_nulleth_is_link_up() == FALSE);
-    CHECK(piano_nulleth_stage() == DRV_STAGE_INERT);
+    CHECK(nulleth_is_stood_down() == TRUE);
+    CHECK(nulleth_is_active() == FALSE);
+    CHECK(nulleth_is_link_up() == FALSE);
+    CHECK(nulleth_stage() == DRV_STAGE_INERT);
     CHECK(service->mockRegistered() == false);
-    checkCommonProperties(service, 0u, 1u, 3u, PIANO_NULLETH_LINK_STATUS_VALID);
-    CHECK(piano_nulleth_drop_tx() == 3u); /* no accounting while stood down */
+    checkCommonProperties(service, 0u, 1u, 3u, NULLETH_LINK_STATUS_VALID);
+    CHECK(nulleth_drop_tx() == 3u); /* no accounting while stood down */
 
     /* Latch refuses probe(), start() and a fresh instance's init(). */
     score = 0;
@@ -270,22 +270,22 @@ static void testStage3ActiveAndStandDown(void)
     CHECK(service->start(provider) == false);
     CHECK(service->mockRegistered() == false);
     CHECK(provider->mockMapCount() == 0u);
-    blocked = new PianoNullEthernetService();
+    blocked = new NullEthernetService();
     CHECK(blocked->init() == false);
     blocked->release();
-    CHECK(piano_nulleth_is_stood_down() == TRUE);
+    CHECK(nulleth_is_stood_down() == TRUE);
 
     /* Explicit host-test reset re-arms the same instance. */
-    piano_nulleth_reset();
-    CHECK(piano_nulleth_is_stood_down() == FALSE);
+    nulleth_reset();
+    CHECK(nulleth_is_stood_down() == FALSE);
     CHECK(service->probe(provider, &score) == static_cast<IOService *>(service));
     CHECK(service->start(provider) == true);
     CHECK(service->mockRegistered() == true);
-    CHECK(piano_nulleth_stage() == DRV_STAGE_ACTIVE);
-    CHECK(piano_nulleth_is_active() == TRUE);
+    CHECK(nulleth_stage() == DRV_STAGE_ACTIVE);
+    CHECK(nulleth_is_active() == TRUE);
     checkCommonProperties(service, 1u, 0u, 0u,
-                          PIANO_NULLETH_LINK_STATUS_VALID |
-                          PIANO_NULLETH_LINK_STATUS_ACTIVE);
+                          NULLETH_LINK_STATUS_VALID |
+                          NULLETH_LINK_STATUS_ACTIVE);
     service->stop(provider);
     service->release();
     provider->release();
@@ -294,7 +294,7 @@ static void testStage3ActiveAndStandDown(void)
 static void testOssymbolStandDownAndDelegation(void)
 {
     IOService *provider = makeProvider();
-    PianoNullEthernetService *service = new PianoNullEthernetService();
+    NullEthernetService *service = new NullEthernetService();
     OSSymbol *symbol;
     OSSymbol *unknown;
 
@@ -302,15 +302,15 @@ static void testOssymbolStandDownAndDelegation(void)
     CHECK(service->init() == true);
     CHECK(service->start(provider) == true);
     CHECK(service->mockRegistered() == true);
-    CHECK(piano_nulleth_drop_tx() == 1u);
+    CHECK(nulleth_drop_tx() == 1u);
 
-    symbol = OSSymbol::withCString(PIANO_NULLETH_PFN_STAND_DOWN);
+    symbol = OSSymbol::withCString(NULLETH_PFN_STAND_DOWN);
     CHECK(symbol != nullptr);
     CHECK(service->callPlatformFunction(symbol, false, nullptr, nullptr, nullptr,
                                         nullptr) == kIOReturnSuccess);
-    CHECK(piano_nulleth_is_stood_down() == TRUE);
+    CHECK(nulleth_is_stood_down() == TRUE);
     CHECK(service->mockRegistered() == false);
-    checkCommonProperties(service, 0u, 1u, 1u, PIANO_NULLETH_LINK_STATUS_VALID);
+    checkCommonProperties(service, 0u, 1u, 1u, NULLETH_LINK_STATUS_VALID);
     symbol->release();
 
     /* Unknown names delegate to IOService::callPlatformFunction(). */
@@ -325,68 +325,68 @@ static void testOssymbolStandDownAndDelegation(void)
 
     /* release() runs free(); the boot-wide latch must survive it. */
     service->release();
-    CHECK(piano_nulleth_is_stood_down() == TRUE);
-    CHECK(piano_nulleth_is_active() == FALSE);
-    CHECK(piano_nulleth_is_link_up() == FALSE);
-    piano_nulleth_reset();
+    CHECK(nulleth_is_stood_down() == TRUE);
+    CHECK(nulleth_is_active() == FALSE);
+    CHECK(nulleth_is_link_up() == FALSE);
+    nulleth_reset();
     provider->release();
 }
 
 static void testStopAndFreePreserveLatch(void)
 {
     IOService *provider = makeProvider();
-    PianoNullEthernetService *service = new PianoNullEthernetService();
-    PianoNullEthernetService *blocked;
+    NullEthernetService *service = new NullEthernetService();
+    NullEthernetService *blocked;
 
     resetAll("piano-nulleth=3");
     CHECK(service->init() == true);
     CHECK(service->start(provider) == true);
-    CHECK(piano_nulleth_drop_tx() == 1u);
+    CHECK(nulleth_drop_tx() == 1u);
     service->stop(provider);
-    CHECK(piano_nulleth_is_stood_down() == FALSE);
-    CHECK(piano_nulleth_is_active() == FALSE);
-    CHECK(piano_nulleth_is_link_up() == FALSE);
-    CHECK(piano_nulleth_stage() == DRV_STAGE_INERT);
-    CHECK(piano_nulleth_tx_drops() == 1u);
+    CHECK(nulleth_is_stood_down() == FALSE);
+    CHECK(nulleth_is_active() == FALSE);
+    CHECK(nulleth_is_link_up() == FALSE);
+    CHECK(nulleth_stage() == DRV_STAGE_INERT);
+    CHECK(nulleth_tx_drops() == 1u);
 
     /* Latch set directly, then stop() and an init() of a new instance. */
-    piano_nulleth_stand_down();
-    CHECK(piano_nulleth_is_stood_down() == TRUE);
+    nulleth_stand_down();
+    CHECK(nulleth_is_stood_down() == TRUE);
     service->stop(provider);
-    CHECK(piano_nulleth_is_stood_down() == TRUE);
-    blocked = new PianoNullEthernetService();
+    CHECK(nulleth_is_stood_down() == TRUE);
+    blocked = new NullEthernetService();
     CHECK(blocked->init() == false);
     blocked->release();
-    CHECK(piano_nulleth_is_stood_down() == TRUE);
+    CHECK(nulleth_is_stood_down() == TRUE);
 
     /* free() also keeps the latch. */
     service->release();
-    CHECK(piano_nulleth_is_stood_down() == TRUE);
-    CHECK(piano_nulleth_is_active() == FALSE);
-    CHECK(piano_nulleth_is_link_up() == FALSE);
-    piano_nulleth_reset();
+    CHECK(nulleth_is_stood_down() == TRUE);
+    CHECK(nulleth_is_active() == FALSE);
+    CHECK(nulleth_is_link_up() == FALSE);
+    nulleth_reset();
     provider->release();
 }
 
 static void testStandDownWithoutStart(void)
 {
     IOService *provider = makeProvider();
-    PianoNullEthernetService *service = new PianoNullEthernetService();
+    NullEthernetService *service = new NullEthernetService();
 
     resetAll("piano-nulleth=3");
     CHECK(service->init() == true);
-    CHECK(service->callPlatformFunction(PIANO_NULLETH_PFN_STAND_DOWN, true, nullptr,
+    CHECK(service->callPlatformFunction(NULLETH_PFN_STAND_DOWN, true, nullptr,
                                         nullptr, nullptr, nullptr) == kIOReturnSuccess);
-    CHECK(piano_nulleth_is_stood_down() == TRUE);
-    CHECK(piano_nulleth_is_active() == FALSE);
+    CHECK(nulleth_is_stood_down() == TRUE);
+    CHECK(nulleth_is_active() == FALSE);
     CHECK(service->mockRegistered() == false);
-    CHECK(numberProperty(service, PIANO_NULLETH_PROP_STOOD_DOWN) == 1u);
-    CHECK(numberProperty(service, PIANO_NULLETH_PROP_ACTIVE) == 0u);
+    CHECK(numberProperty(service, NULLETH_PROP_STOOD_DOWN) == 1u);
+    CHECK(numberProperty(service, NULLETH_PROP_ACTIVE) == 0u);
     CHECK(service->probe(provider, nullptr) == nullptr);
     CHECK(service->start(provider) == false);
     service->release();
-    CHECK(piano_nulleth_is_stood_down() == TRUE);
-    piano_nulleth_reset();
+    CHECK(nulleth_is_stood_down() == TRUE);
+    nulleth_reset();
     provider->release();
 }
 

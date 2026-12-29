@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: BSD-2-Clause-Patent */
 /* PolicyXnu.h — XNU IOService wrapper for the L4 Policy + BootMailbox + observe service.
  *
- * Matches PianoBoardNub ("xiaomi,piano-policy", 4 SPMI0 windows from BootstrapDevices.def):
+ * Matches BoardNub ("xiaomi,piano-policy", 4 SPMI0 windows from BootstrapDevices.def):
  *   [0] QCOM_SOC_SPMI_CORE_BASE   (QCOM_SOC_SPMI_CORE_SIZE)   mandatory
  *   [1] QCOM_SOC_SPMI0_CNFG_BASE  (QCOM_SOC_SPMI_CNFG_SIZE)   mandatory
  *   [2] QCOM_SOC_SPMI_OBSRVR_BASE (QCOM_SOC_SPMI_OBSRVR_SIZE) mandatory
@@ -9,12 +9,12 @@
  *       BOTH FEATURE_SW_POLICY and FEATURE_SW_MAILBOX are DRV_STAGE_ACTIVE)
  *
  * Zero static SYSCTL_* macros; observe snapshots are served at runtime via
- * piano_observe_read() / PIANO_PFN_POLICY_OBSERVE. Compiles against both real XNU IOKit
+ * observe_read() / POLICY_PFN_OBSERVE. Compiles against both real XNU IOKit
  * headers and scripts/piano/mock_xnu.
  */
 #pragma once
-#ifndef PIANO_POLICY_XNU_H
-#define PIANO_POLICY_XNU_H
+#ifndef SERVICES_POLICY_XNU_H
+#define SERVICES_POLICY_XNU_H
 
 #include <IOKit/IOService.h>
 #include <IOKit/IOMemoryDescriptor.h>
@@ -22,8 +22,8 @@
 #include "../PolicyService.h"
 #include "../PolicyHwAdapter.h"
 
-class PianoPolicyService : public IOService {
-    OSDeclareDefaultStructors(PianoPolicyService)
+class PolicyService : public IOService {
+    OSDeclareDefaultStructors(PolicyService)
 
 public:
     static constexpr unsigned int kWindowCount = 4u;
@@ -56,8 +56,8 @@ public:
 
     /* Host-test injection hooks (optional; production uses mapped windows + global arbiter). */
     void setArbiter(QcomBusArbiter *arbiter);
-    void setSpmiIo(const pianopolicy::HwAdapterIo *io);
-    const pianopolicy::HwAdapter *hwAdapter() const { return &adapter_; }
+    void setSpmiIo(const policy_svc::HwAdapterIo *io);
+    const policy_svc::HwAdapter *hwAdapter() const { return &adapter_; }
 
 private:
     bool mapWindow(IOService *provider, unsigned int index, UINT32 minSize,
@@ -69,11 +69,11 @@ private:
     void publishState();
 
     IOMemoryMap *maps_[kWindowCount];
-    pianopolicy::HwAdapter adapter_;
+    policy_svc::HwAdapter adapter_;
     QcomBusArbiter *arbiterOverride_;
-    pianopolicy::HwAdapterIo ioOverride_;
+    policy_svc::HwAdapterIo ioOverride_;
     bool hasIoOverride_;
     bool started_;
 };
 
-#endif /* PIANO_POLICY_XNU_H */
+#endif /* SERVICES_POLICY_XNU_H */

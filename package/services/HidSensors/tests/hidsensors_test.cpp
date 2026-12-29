@@ -82,7 +82,7 @@ static BOOL IsZeroReading(const HidReading &r)
 
 static void Prepare(UINT32 stage, UINT64 nowUs)
 {
-    piano_hidsensors_reset();
+    hidsensors_reset();
     telemetryReset();
     telemetryInitIdentity("piano", "SM8750", 8u);
     PublishThermalAll(41500, -5000, 37000, 28500, nowUs);
@@ -100,27 +100,27 @@ static void testDescriptorTable(void)
     UINT32 i;
 
     CHECK(HID_SENSOR_SENSOR_COUNT == 6u);
-    CHECK(ARRAY_SIZE(piano_hidsensors_descriptor) == 6u);
+    CHECK(ARRAY_SIZE(hidsensors_descriptor) == 6u);
     for (i = 0u; i < 6u; ++i) {
-        CHECK(piano_hidsensors_descriptor[i].name != nullptr);
-        CHECK(strcmp(piano_hidsensors_descriptor[i].name, names[i]) == 0);
+        CHECK(hidsensors_descriptor[i].name != nullptr);
+        CHECK(strcmp(hidsensors_descriptor[i].name, names[i]) == 0);
         if (i < 4u) {
-            CHECK(piano_hidsensors_descriptor[i].usagePage == 0xFF00u);
-            CHECK(piano_hidsensors_descriptor[i].usage == 5u);
+            CHECK(hidsensors_descriptor[i].usagePage == 0xFF00u);
+            CHECK(hidsensors_descriptor[i].usage == 5u);
         } else if (i == 4u) {
-            CHECK(piano_hidsensors_descriptor[i].usagePage == 0xFF08u);
-            CHECK(piano_hidsensors_descriptor[i].usage == 2u);
+            CHECK(hidsensors_descriptor[i].usagePage == 0xFF08u);
+            CHECK(hidsensors_descriptor[i].usage == 2u);
         } else {
-            CHECK(piano_hidsensors_descriptor[i].usagePage == 0xFF08u);
-            CHECK(piano_hidsensors_descriptor[i].usage == 3u);
+            CHECK(hidsensors_descriptor[i].usagePage == 0xFF08u);
+            CHECK(hidsensors_descriptor[i].usage == 3u);
         }
     }
-    CHECK(piano_hidsensors_descriptor[0].usagePage == HID_SENSOR_USAGE_PAGE_TEMP);
-    CHECK(piano_hidsensors_descriptor[0].usage == HID_SENSOR_USAGE_TEMP);
-    CHECK(piano_hidsensors_descriptor[4].usagePage == HID_SENSOR_USAGE_PAGE_POWER);
-    CHECK(piano_hidsensors_descriptor[4].usage == HID_SENSOR_USAGE_CURRENT);
-    CHECK(piano_hidsensors_descriptor[5].usagePage == HID_SENSOR_USAGE_PAGE_POWER);
-    CHECK(piano_hidsensors_descriptor[5].usage == HID_SENSOR_USAGE_VOLTAGE);
+    CHECK(hidsensors_descriptor[0].usagePage == HID_SENSOR_USAGE_PAGE_TEMP);
+    CHECK(hidsensors_descriptor[0].usage == HID_SENSOR_USAGE_TEMP);
+    CHECK(hidsensors_descriptor[4].usagePage == HID_SENSOR_USAGE_PAGE_POWER);
+    CHECK(hidsensors_descriptor[4].usage == HID_SENSOR_USAGE_CURRENT);
+    CHECK(hidsensors_descriptor[5].usagePage == HID_SENSOR_USAGE_PAGE_POWER);
+    CHECK(hidsensors_descriptor[5].usage == HID_SENSOR_USAGE_VOLTAGE);
 
     /* Contract helpers: fixed-point rounding, negative rounding and saturation. */
     CHECK(hidSensorFixed16_16(1000, 1000) == 65536);
@@ -138,17 +138,17 @@ static void testStage0(void)
     HidReading r;
 
     Prepare(0u, kT);
-    piano_hidsensors_reset();
-    CHECK(piano_hidsensors_max_age_us() == PIANO_HIDSENSORS_DEFAULT_MAX_AGE_US);
-    CHECK(piano_hidsensors_max_age_us() == 10000000ULL);
-    CHECK(piano_hidsensors_stage() == DRV_STAGE_INERT);
+    hidsensors_reset();
+    CHECK(hidsensors_max_age_us() == HIDSENSORS_DEFAULT_MAX_AGE_US);
+    CHECK(hidsensors_max_age_us() == 10000000ULL);
+    CHECK(hidsensors_stage() == DRV_STAGE_INERT);
 
-    CHECK(piano_hidsensors_init() == TRUE);
-    CHECK(piano_hidsensors_stage() == DRV_STAGE_INERT);
-    CHECK(piano_hidsensors_active_mask() == 0u);
-    CHECK(piano_hidsensors_descriptors() == nullptr);
+    CHECK(hidsensors_init() == TRUE);
+    CHECK(hidsensors_stage() == DRV_STAGE_INERT);
+    CHECK(hidsensors_active_mask() == 0u);
+    CHECK(hidsensors_descriptors() == nullptr);
 
-    survey = piano_hidsensors_survey();
+    survey = hidsensors_survey();
     CHECK(survey != nullptr);
     CHECK(survey->snapshotReadable == FALSE);
     CHECK(survey->identityValid == FALSE);
@@ -158,12 +158,12 @@ static void testStage0(void)
 
     r.valid = TRUE;
     r.fixed16_16 = 123;
-    CHECK(piano_hidsensors_refresh(kT) == FALSE);
-    CHECK(piano_hidsensors_read(0u, kT, &r) == FALSE);
+    CHECK(hidsensors_refresh(kT) == FALSE);
+    CHECK(hidsensors_read(0u, kT, &r) == FALSE);
     CHECK(IsZeroReading(r) == TRUE);
-    CHECK(piano_hidsensors_last_reading(0u, &r) == FALSE);
+    CHECK(hidsensors_last_reading(0u, &r) == FALSE);
     CHECK(IsZeroReading(r) == TRUE);
-    CHECK(piano_hidsensors_active_mask() == 0u);
+    CHECK(hidsensors_active_mask() == 0u);
 }
 
 static void testStage1Survey(void)
@@ -172,12 +172,12 @@ static void testStage1Survey(void)
     HidReading r;
 
     Prepare(1u, kT);
-    CHECK(piano_hidsensors_init() == TRUE);
-    CHECK(piano_hidsensors_stage() == DRV_STAGE_SURVEY);
-    CHECK(piano_hidsensors_active_mask() == 0u);
-    CHECK(piano_hidsensors_descriptors() == nullptr);
+    CHECK(hidsensors_init() == TRUE);
+    CHECK(hidsensors_stage() == DRV_STAGE_SURVEY);
+    CHECK(hidsensors_active_mask() == 0u);
+    CHECK(hidsensors_descriptors() == nullptr);
 
-    survey = piano_hidsensors_survey();
+    survey = hidsensors_survey();
     CHECK(survey != nullptr);
     CHECK(survey->snapshotReadable == TRUE);
     CHECK(survey->identityValid == TRUE);
@@ -189,24 +189,24 @@ static void testStage1Survey(void)
 
     r.valid = TRUE;
     r.fixed16_16 = 777;
-    CHECK(piano_hidsensors_refresh(kT) == FALSE);
+    CHECK(hidsensors_refresh(kT) == FALSE);
     CHECK(IsZeroReading(r) == FALSE); /* untouched by a gated refresh */
-    CHECK(piano_hidsensors_read(0u, kT, &r) == FALSE);
+    CHECK(hidsensors_read(0u, kT, &r) == FALSE);
     CHECK(IsZeroReading(r) == TRUE);
-    CHECK(piano_hidsensors_last_reading(5u, &r) == FALSE);
+    CHECK(hidsensors_last_reading(5u, &r) == FALSE);
     CHECK(IsZeroReading(r) == TRUE);
-    CHECK(piano_hidsensors_active_mask() == 0u);
+    CHECK(hidsensors_active_mask() == 0u);
 
     /* Stage 1 read the snapshot exactly once at init: wiping telemetry afterwards and
      * calling refresh/read must not overwrite (or re-read into) the survey. */
     telemetryReset();
-    CHECK(piano_hidsensors_refresh(kT) == FALSE);
-    CHECK(piano_hidsensors_read(0u, kT, &r) == FALSE);
-    survey = piano_hidsensors_survey();
+    CHECK(hidsensors_refresh(kT) == FALSE);
+    CHECK(hidsensors_read(0u, kT, &r) == FALSE);
+    survey = hidsensors_survey();
     CHECK(survey->snapshotReadable == TRUE);
     CHECK(survey->channelMask == 0x3Fu);
     CHECK(survey->sampleContinuousUs == kT);
-    CHECK(piano_hidsensors_active_mask() == 0u);
+    CHECK(hidsensors_active_mask() == 0u);
 }
 
 static void testStage2Descriptors(void)
@@ -217,37 +217,37 @@ static void testStage2Descriptors(void)
     UINT32 i;
 
     Prepare(2u, kT);
-    CHECK(piano_hidsensors_init() == TRUE);
-    CHECK(piano_hidsensors_stage() == DRV_STAGE_INIT);
+    CHECK(hidsensors_init() == TRUE);
+    CHECK(hidsensors_stage() == DRV_STAGE_INIT);
 
-    table = piano_hidsensors_descriptors();
-    CHECK(table == &piano_hidsensors_descriptor[0]);
+    table = hidsensors_descriptors();
+    CHECK(table == &hidsensors_descriptor[0]);
     CHECK(table != nullptr);
     for (i = 0u; i < 6u; ++i) {
-        CHECK(table[i].name == piano_hidsensors_descriptor[i].name);
-        CHECK(table[i].usagePage == piano_hidsensors_descriptor[i].usagePage);
-        CHECK(table[i].usage == piano_hidsensors_descriptor[i].usage);
+        CHECK(table[i].name == hidsensors_descriptor[i].name);
+        CHECK(table[i].usagePage == hidsensors_descriptor[i].usagePage);
+        CHECK(table[i].usage == hidsensors_descriptor[i].usage);
     }
 
-    survey = piano_hidsensors_survey();
+    survey = hidsensors_survey();
     CHECK(survey->snapshotReadable == TRUE);
     CHECK(survey->channelMask == 0x3Fu);
-    CHECK(piano_hidsensors_active_mask() == 0u);
+    CHECK(hidsensors_active_mask() == 0u);
 
-    CHECK(piano_hidsensors_refresh(kT) == FALSE);
-    CHECK(piano_hidsensors_read(4u, kT, &r) == FALSE);
+    CHECK(hidsensors_refresh(kT) == FALSE);
+    CHECK(hidsensors_read(4u, kT, &r) == FALSE);
     CHECK(IsZeroReading(r) == TRUE);
-    CHECK(piano_hidsensors_last_reading(4u, &r) == FALSE);
+    CHECK(hidsensors_last_reading(4u, &r) == FALSE);
     CHECK(IsZeroReading(r) == TRUE);
-    CHECK(piano_hidsensors_active_mask() == 0u);
+    CHECK(hidsensors_active_mask() == 0u);
 
     /* Active reads remain gated even after telemetry changes. */
     telemetryReset();
-    CHECK(piano_hidsensors_refresh(kT) == FALSE);
-    CHECK(piano_hidsensors_read(0u, kT, &r) == FALSE);
+    CHECK(hidsensors_refresh(kT) == FALSE);
+    CHECK(hidsensors_read(0u, kT, &r) == FALSE);
     CHECK(IsZeroReading(r) == TRUE);
-    CHECK(piano_hidsensors_active_mask() == 0u);
-    CHECK(piano_hidsensors_descriptors() == &piano_hidsensors_descriptor[0]);
+    CHECK(hidsensors_active_mask() == 0u);
+    CHECK(hidsensors_descriptors() == &hidsensors_descriptor[0]);
 }
 
 static void testStage3Full(void)
@@ -255,50 +255,50 @@ static void testStage3Full(void)
     HidReading r;
 
     Prepare(3u, kT);
-    CHECK(piano_hidsensors_init() == TRUE);
-    CHECK(piano_hidsensors_stage() == DRV_STAGE_ACTIVE);
-    CHECK(piano_hidsensors_active_mask() == 0u); /* live state empty until refresh/read */
-    CHECK(piano_hidsensors_descriptors() == &piano_hidsensors_descriptor[0]);
+    CHECK(hidsensors_init() == TRUE);
+    CHECK(hidsensors_stage() == DRV_STAGE_ACTIVE);
+    CHECK(hidsensors_active_mask() == 0u); /* live state empty until refresh/read */
+    CHECK(hidsensors_descriptors() == &hidsensors_descriptor[0]);
 
-    CHECK(piano_hidsensors_refresh(kT) == TRUE);
-    CHECK(piano_hidsensors_active_mask() == 0x3Fu);
-    CHECK(piano_hidsensors_active_mask() == PIANO_HIDSENSORS_ACTIVE_MASK_ALL);
+    CHECK(hidsensors_refresh(kT) == TRUE);
+    CHECK(hidsensors_active_mask() == 0x3Fu);
+    CHECK(hidsensors_active_mask() == HIDSENSORS_ACTIVE_MASK_ALL);
 
-    CHECK(piano_hidsensors_read(0u, kT, &r) == TRUE);
+    CHECK(hidsensors_read(0u, kT, &r) == TRUE);
     CHECK(r.valid == TRUE && r.fixed16_16 == 2719744); /* 41.5 C */
-    CHECK(piano_hidsensors_read(1u, kT, &r) == TRUE);
+    CHECK(hidsensors_read(1u, kT, &r) == TRUE);
     CHECK(r.valid == TRUE && r.fixed16_16 == -327680); /* -5.0 C */
-    CHECK(piano_hidsensors_read(2u, kT, &r) == TRUE);
+    CHECK(hidsensors_read(2u, kT, &r) == TRUE);
     CHECK(r.valid == TRUE && r.fixed16_16 == 2424832); /* 37.0 C */
-    CHECK(piano_hidsensors_read(3u, kT, &r) == TRUE);
+    CHECK(hidsensors_read(3u, kT, &r) == TRUE);
     CHECK(r.valid == TRUE && r.fixed16_16 == 1867776); /* 28.5 C */
-    CHECK(piano_hidsensors_read(4u, kT, &r) == TRUE);
+    CHECK(hidsensors_read(4u, kT, &r) == TRUE);
     CHECK(r.valid == TRUE && r.fixed16_16 == 229376); /* (1000+2500)/1000 = 3.5 A */
-    CHECK(piano_hidsensors_read(5u, kT, &r) == TRUE);
+    CHECK(hidsensors_read(5u, kT, &r) == TRUE);
     CHECK(r.valid == TRUE && r.fixed16_16 == 255590); /* (4000+3800)/2000 = 3.9 V */
-    CHECK(piano_hidsensors_active_mask() == 0x3Fu);
+    CHECK(hidsensors_active_mask() == 0x3Fu);
 
     /* last_reading is the cached view of the last refresh (no new telemetry read). */
-    CHECK(piano_hidsensors_last_reading(0u, &r) == TRUE);
+    CHECK(hidsensors_last_reading(0u, &r) == TRUE);
     CHECK(r.valid == TRUE && r.fixed16_16 == 2719744);
-    CHECK(piano_hidsensors_last_reading(5u, &r) == TRUE);
+    CHECK(hidsensors_last_reading(5u, &r) == TRUE);
     CHECK(r.fixed16_16 == 255590);
-    CHECK(piano_hidsensors_last_reading(6u, &r) == FALSE);
+    CHECK(hidsensors_last_reading(6u, &r) == FALSE);
     CHECK(IsZeroReading(r) == TRUE);
-    CHECK(piano_hidsensors_last_reading(0u, nullptr) == FALSE);
+    CHECK(hidsensors_last_reading(0u, nullptr) == FALSE);
 
     /* last_reading still reflects the last refresh after telemetry is wiped. */
     telemetryReset();
-    CHECK(piano_hidsensors_last_reading(4u, &r) == TRUE);
+    CHECK(hidsensors_last_reading(4u, &r) == TRUE);
     CHECK(r.valid == TRUE && r.fixed16_16 == 229376);
     /* ... while a live refresh/read observes the new (empty) snapshot. */
-    CHECK(piano_hidsensors_refresh(kT) == TRUE);
-    CHECK(piano_hidsensors_active_mask() == 0u);
-    CHECK(piano_hidsensors_last_reading(4u, &r) == FALSE);
+    CHECK(hidsensors_refresh(kT) == TRUE);
+    CHECK(hidsensors_active_mask() == 0u);
+    CHECK(hidsensors_last_reading(4u, &r) == FALSE);
     CHECK(IsZeroReading(r) == TRUE);
-    CHECK(piano_hidsensors_read(4u, kT, &r) == FALSE);
+    CHECK(hidsensors_read(4u, kT, &r) == FALSE);
     CHECK(IsZeroReading(r) == TRUE);
-    CHECK(piano_hidsensors_active_mask() == 0u);
+    CHECK(hidsensors_active_mask() == 0u);
 }
 
 static void testExtremes(void)
@@ -306,20 +306,20 @@ static void testExtremes(void)
     HidReading r;
 
     /* Very large temperatures saturate to INT32_MAX / INT32_MIN in 16.16. */
-    piano_hidsensors_reset();
+    hidsensors_reset();
     telemetryReset();
     SetStage(3u);
     telemetryPublishThermal(2147483647, TRUE, -2147483647 - 1, TRUE, 0, TRUE, 1000, TRUE,
                             kT);
     PublishPower(TRUE, 4000, 0, TRUE, 3800, 0, kT);
-    CHECK(piano_hidsensors_init() == TRUE);
-    CHECK(piano_hidsensors_refresh(kT) == TRUE);
-    CHECK(piano_hidsensors_active_mask() == 0x3Fu);
-    CHECK(piano_hidsensors_read(0u, kT, &r) == TRUE);
+    CHECK(hidsensors_init() == TRUE);
+    CHECK(hidsensors_refresh(kT) == TRUE);
+    CHECK(hidsensors_active_mask() == 0x3Fu);
+    CHECK(hidsensors_read(0u, kT, &r) == TRUE);
     CHECK(r.valid == TRUE && r.fixed16_16 == 0x7FFFFFFF);
-    CHECK(piano_hidsensors_read(1u, kT, &r) == TRUE);
+    CHECK(hidsensors_read(1u, kT, &r) == TRUE);
     CHECK(r.valid == TRUE && r.fixed16_16 == (-0x7FFFFFFF - 1));
-    CHECK(piano_hidsensors_read(3u, kT, &r) == TRUE);
+    CHECK(hidsensors_read(3u, kT, &r) == TRUE);
     CHECK(r.valid == TRUE && r.fixed16_16 == 65536); /* 1.0 C */
 }
 
@@ -327,77 +327,77 @@ static void testPartialPacks(void)
 {
     HidReading r;
 
-    piano_hidsensors_reset();
+    hidsensors_reset();
     telemetryReset();
     SetStage(3u);
     PublishThermalAll(10000, 10000, 10000, 10000, kT);
 
     /* Only pack 0 valid: current = pack0Ma/1000, voltage = pack0Mv/1000. */
     PublishPower(TRUE, 4200, 1500, FALSE, 0, 0, kT);
-    CHECK(piano_hidsensors_init() == TRUE);
-    CHECK(piano_hidsensors_refresh(kT) == TRUE);
-    CHECK(piano_hidsensors_active_mask() == 0x3Fu);
-    CHECK(piano_hidsensors_read(4u, kT, &r) == TRUE);
+    CHECK(hidsensors_init() == TRUE);
+    CHECK(hidsensors_refresh(kT) == TRUE);
+    CHECK(hidsensors_active_mask() == 0x3Fu);
+    CHECK(hidsensors_read(4u, kT, &r) == TRUE);
     CHECK(r.valid == TRUE && r.fixed16_16 == 98304); /* 1.5 A */
-    CHECK(piano_hidsensors_read(5u, kT, &r) == TRUE);
+    CHECK(hidsensors_read(5u, kT, &r) == TRUE);
     CHECK(r.valid == TRUE && r.fixed16_16 == 275251); /* 4.2 V */
 
     /* Only pack 1 valid (negative current exercises signed rounding). */
     PublishPower(FALSE, 0, 0, TRUE, 3700, -800, kT);
-    CHECK(piano_hidsensors_refresh(kT) == TRUE);
-    CHECK(piano_hidsensors_active_mask() == 0x3Fu);
-    CHECK(piano_hidsensors_read(4u, kT, &r) == TRUE);
+    CHECK(hidsensors_refresh(kT) == TRUE);
+    CHECK(hidsensors_active_mask() == 0x3Fu);
+    CHECK(hidsensors_read(4u, kT, &r) == TRUE);
     CHECK(r.valid == TRUE && r.fixed16_16 == -52429); /* -0.8 A */
-    CHECK(piano_hidsensors_read(5u, kT, &r) == TRUE);
+    CHECK(hidsensors_read(5u, kT, &r) == TRUE);
     CHECK(r.valid == TRUE && r.fixed16_16 == 242483); /* 3.7 V */
 
     /* Both packs invalid: only current and voltage are withdrawn. */
     PublishPower(FALSE, 0, 0, FALSE, 0, 0, kT);
-    CHECK(piano_hidsensors_refresh(kT) == TRUE);
-    CHECK(piano_hidsensors_active_mask() == 0x0Fu);
-    CHECK(piano_hidsensors_read(4u, kT, &r) == FALSE);
+    CHECK(hidsensors_refresh(kT) == TRUE);
+    CHECK(hidsensors_active_mask() == 0x0Fu);
+    CHECK(hidsensors_read(4u, kT, &r) == FALSE);
     CHECK(IsZeroReading(r) == TRUE);
-    CHECK(piano_hidsensors_read(5u, kT, &r) == FALSE);
+    CHECK(hidsensors_read(5u, kT, &r) == FALSE);
     CHECK(IsZeroReading(r) == TRUE);
-    CHECK(piano_hidsensors_last_reading(4u, &r) == FALSE);
+    CHECK(hidsensors_last_reading(4u, &r) == FALSE);
     CHECK(IsZeroReading(r) == TRUE);
-    CHECK(piano_hidsensors_read(0u, kT, &r) == TRUE);
+    CHECK(hidsensors_read(0u, kT, &r) == TRUE);
     CHECK(r.valid == TRUE && r.fixed16_16 == 655360); /* 10.0 C */
-    CHECK(piano_hidsensors_active_mask() == 0x0Fu);
+    CHECK(hidsensors_active_mask() == 0x0Fu);
 }
 
 static void testMissingChannels(void)
 {
     HidReading r;
 
-    piano_hidsensors_reset();
+    hidsensors_reset();
     telemetryReset();
     SetStage(3u);
     telemetryPublishThermal(41000, TRUE, 0, FALSE, 0, FALSE, 0, FALSE, kT);
     PublishPower(FALSE, 0, 0, FALSE, 0, 0, kT);
-    CHECK(piano_hidsensors_init() == TRUE);
-    CHECK(piano_hidsensors_refresh(kT) == TRUE);
-    CHECK(piano_hidsensors_active_mask() == 0x01u);
-    CHECK(piano_hidsensors_read(0u, kT, &r) == TRUE);
+    CHECK(hidsensors_init() == TRUE);
+    CHECK(hidsensors_refresh(kT) == TRUE);
+    CHECK(hidsensors_active_mask() == 0x01u);
+    CHECK(hidsensors_read(0u, kT, &r) == TRUE);
     CHECK(r.valid == TRUE && r.fixed16_16 == 2686976); /* 41.0 C */
-    CHECK(piano_hidsensors_read(1u, kT, &r) == FALSE);
+    CHECK(hidsensors_read(1u, kT, &r) == FALSE);
     CHECK(IsZeroReading(r) == TRUE);
-    CHECK(piano_hidsensors_read(2u, kT, &r) == FALSE);
+    CHECK(hidsensors_read(2u, kT, &r) == FALSE);
     CHECK(IsZeroReading(r) == TRUE);
-    CHECK(piano_hidsensors_read(3u, kT, &r) == FALSE);
+    CHECK(hidsensors_read(3u, kT, &r) == FALSE);
     CHECK(IsZeroReading(r) == TRUE);
-    CHECK(piano_hidsensors_read(4u, kT, &r) == FALSE);
+    CHECK(hidsensors_read(4u, kT, &r) == FALSE);
     CHECK(IsZeroReading(r) == TRUE);
-    CHECK(piano_hidsensors_read(5u, kT, &r) == FALSE);
+    CHECK(hidsensors_read(5u, kT, &r) == FALSE);
     CHECK(IsZeroReading(r) == TRUE);
-    CHECK(piano_hidsensors_active_mask() == 0x01u);
+    CHECK(hidsensors_active_mask() == 0x01u);
 
     /* A later refresh with all channels missing clears even the previously valid bit. */
     PublishThermalNone(kT + 5u);
     PublishPower(FALSE, 0, 0, FALSE, 0, 0, kT + 5u);
-    CHECK(piano_hidsensors_refresh(kT + 5u) == TRUE);
-    CHECK(piano_hidsensors_active_mask() == 0u);
-    CHECK(piano_hidsensors_read(0u, kT + 5u, &r) == FALSE);
+    CHECK(hidsensors_refresh(kT + 5u) == TRUE);
+    CHECK(hidsensors_active_mask() == 0u);
+    CHECK(hidsensors_read(0u, kT + 5u, &r) == FALSE);
     CHECK(IsZeroReading(r) == TRUE);
 }
 
@@ -405,66 +405,66 @@ static void testStalenessAndMaxAge(void)
 {
     HidReading r;
 
-    piano_hidsensors_reset();
+    hidsensors_reset();
     telemetryReset();
     telemetryInitIdentity("piano", "SM8750", 8u);
     PublishThermalAll(30000, 31000, 32000, 33000, kT);
     PublishPower(TRUE, 3900, 1200, TRUE, 3850, 1300, kT);
     SetStage(3u);
-    CHECK(piano_hidsensors_init() == TRUE);
-    CHECK(piano_hidsensors_max_age_us() == 10000000ULL);
+    CHECK(hidsensors_init() == TRUE);
+    CHECK(hidsensors_max_age_us() == 10000000ULL);
 
     /* Default 10 s window: exactly max age is fresh, one microsecond past is stale. */
-    CHECK(piano_hidsensors_refresh(kT + 10000000ULL) == TRUE);
-    CHECK(piano_hidsensors_active_mask() == 0x3Fu);
-    CHECK(piano_hidsensors_read(0u, kT + 10000000ULL, &r) == TRUE);
+    CHECK(hidsensors_refresh(kT + 10000000ULL) == TRUE);
+    CHECK(hidsensors_active_mask() == 0x3Fu);
+    CHECK(hidsensors_read(0u, kT + 10000000ULL, &r) == TRUE);
     CHECK(r.valid == TRUE);
 
     r.valid = TRUE;
     r.fixed16_16 = 42;
-    CHECK(piano_hidsensors_read(0u, kT + 10000001ULL, &r) == FALSE);
+    CHECK(hidsensors_read(0u, kT + 10000001ULL, &r) == FALSE);
     CHECK(IsZeroReading(r) == TRUE);
-    CHECK(piano_hidsensors_active_mask() == 0u); /* stale snapshot withdrew every bit */
-    CHECK(piano_hidsensors_last_reading(0u, &r) == FALSE);
+    CHECK(hidsensors_active_mask() == 0u); /* stale snapshot withdrew every bit */
+    CHECK(hidsensors_last_reading(0u, &r) == FALSE);
     CHECK(IsZeroReading(r) == TRUE);
 
     /* Recover with a fresh snapshot, then read far in the past (backwards timestamp). */
-    CHECK(piano_hidsensors_refresh(kT) == TRUE);
-    CHECK(piano_hidsensors_active_mask() == 0x3Fu);
-    CHECK(piano_hidsensors_read(2u, kT - 1ULL, &r) == FALSE);
+    CHECK(hidsensors_refresh(kT) == TRUE);
+    CHECK(hidsensors_active_mask() == 0x3Fu);
+    CHECK(hidsensors_read(2u, kT - 1ULL, &r) == FALSE);
     CHECK(IsZeroReading(r) == TRUE);
-    CHECK(piano_hidsensors_active_mask() == 0u);
+    CHECK(hidsensors_active_mask() == 0u);
 
     /* refresh() with a backwards timestamp reads the snapshot but advertises nothing. */
-    CHECK(piano_hidsensors_refresh(kT) == TRUE);
-    CHECK(piano_hidsensors_active_mask() == 0x3Fu);
-    CHECK(piano_hidsensors_refresh(kT - 1ULL) == TRUE);
-    CHECK(piano_hidsensors_active_mask() == 0u);
-    CHECK(piano_hidsensors_last_reading(2u, &r) == FALSE);
+    CHECK(hidsensors_refresh(kT) == TRUE);
+    CHECK(hidsensors_active_mask() == 0x3Fu);
+    CHECK(hidsensors_refresh(kT - 1ULL) == TRUE);
+    CHECK(hidsensors_active_mask() == 0u);
+    CHECK(hidsensors_last_reading(2u, &r) == FALSE);
     CHECK(IsZeroReading(r) == TRUE);
 
     /* Configurable max age. */
-    piano_hidsensors_set_max_age_us(1000ULL);
-    CHECK(piano_hidsensors_max_age_us() == 1000ULL);
-    CHECK(piano_hidsensors_refresh(kT + 1000ULL) == TRUE);
-    CHECK(piano_hidsensors_active_mask() == 0x3Fu);
-    CHECK(piano_hidsensors_read(5u, kT + 1001ULL, &r) == FALSE);
+    hidsensors_set_max_age_us(1000ULL);
+    CHECK(hidsensors_max_age_us() == 1000ULL);
+    CHECK(hidsensors_refresh(kT + 1000ULL) == TRUE);
+    CHECK(hidsensors_active_mask() == 0x3Fu);
+    CHECK(hidsensors_read(5u, kT + 1001ULL, &r) == FALSE);
     CHECK(IsZeroReading(r) == TRUE);
-    CHECK(piano_hidsensors_active_mask() == 0u);
+    CHECK(hidsensors_active_mask() == 0u);
 
     /* Zero max age accepts only the exact sample timestamp. */
-    piano_hidsensors_set_max_age_us(0ULL);
-    CHECK(piano_hidsensors_refresh(kT) == TRUE);
-    CHECK(piano_hidsensors_active_mask() == 0x3Fu);
-    CHECK(piano_hidsensors_read(1u, kT, &r) == TRUE);
-    CHECK(piano_hidsensors_refresh(kT + 1ULL) == TRUE);
-    CHECK(piano_hidsensors_active_mask() == 0u);
+    hidsensors_set_max_age_us(0ULL);
+    CHECK(hidsensors_refresh(kT) == TRUE);
+    CHECK(hidsensors_active_mask() == 0x3Fu);
+    CHECK(hidsensors_read(1u, kT, &r) == TRUE);
+    CHECK(hidsensors_refresh(kT + 1ULL) == TRUE);
+    CHECK(hidsensors_active_mask() == 0u);
 
     /* reset() restores INERT and the default 10 s window. */
-    piano_hidsensors_reset();
-    CHECK(piano_hidsensors_stage() == DRV_STAGE_INERT);
-    CHECK(piano_hidsensors_active_mask() == 0u);
-    CHECK(piano_hidsensors_max_age_us() == PIANO_HIDSENSORS_DEFAULT_MAX_AGE_US);
+    hidsensors_reset();
+    CHECK(hidsensors_stage() == DRV_STAGE_INERT);
+    CHECK(hidsensors_active_mask() == 0u);
+    CHECK(hidsensors_max_age_us() == HIDSENSORS_DEFAULT_MAX_AGE_US);
 }
 
 static void testConfiguredBEFOREInit(void)
@@ -472,24 +472,24 @@ static void testConfiguredBEFOREInit(void)
     HidReading r;
     const UINT64 now = 70000000ULL;
 
-    piano_hidsensors_reset();
+    hidsensors_reset();
     telemetryReset();
-    piano_hidsensors_set_max_age_us(123456ULL);
+    hidsensors_set_max_age_us(123456ULL);
     PublishThermalAll(10000, 10000, 10000, 10000, now);
     PublishPower(TRUE, 4000, 1000, TRUE, 3800, 1000, now);
     SetStage(3u);
-    CHECK(piano_hidsensors_init() == TRUE);
-    CHECK(piano_hidsensors_max_age_us() == 123456ULL); /* init preserves configuration */
-    CHECK(piano_hidsensors_refresh(now + 123456ULL) == TRUE);
-    CHECK(piano_hidsensors_active_mask() == 0x3Fu);
-    CHECK(piano_hidsensors_read(0u, now + 123456ULL, &r) == TRUE);
-    CHECK(piano_hidsensors_refresh(now + 123457ULL) == TRUE);
-    CHECK(piano_hidsensors_active_mask() == 0u);
-    CHECK(piano_hidsensors_read(0u, now + 123457ULL, &r) == FALSE);
+    CHECK(hidsensors_init() == TRUE);
+    CHECK(hidsensors_max_age_us() == 123456ULL); /* init preserves configuration */
+    CHECK(hidsensors_refresh(now + 123456ULL) == TRUE);
+    CHECK(hidsensors_active_mask() == 0x3Fu);
+    CHECK(hidsensors_read(0u, now + 123456ULL, &r) == TRUE);
+    CHECK(hidsensors_refresh(now + 123457ULL) == TRUE);
+    CHECK(hidsensors_active_mask() == 0u);
+    CHECK(hidsensors_read(0u, now + 123457ULL, &r) == FALSE);
     CHECK(IsZeroReading(r) == TRUE);
 
-    piano_hidsensors_reset();
-    CHECK(piano_hidsensors_max_age_us() == PIANO_HIDSENSORS_DEFAULT_MAX_AGE_US);
+    hidsensors_reset();
+    CHECK(hidsensors_max_age_us() == HIDSENSORS_DEFAULT_MAX_AGE_US);
 }
 
 static void testIndexAndOutEdges(void)
@@ -497,26 +497,26 @@ static void testIndexAndOutEdges(void)
     HidReading r;
 
     Prepare(3u, kT);
-    CHECK(piano_hidsensors_init() == TRUE);
-    CHECK(piano_hidsensors_refresh(kT) == TRUE);
-    CHECK(piano_hidsensors_active_mask() == 0x3Fu);
+    CHECK(hidsensors_init() == TRUE);
+    CHECK(hidsensors_refresh(kT) == TRUE);
+    CHECK(hidsensors_active_mask() == 0x3Fu);
 
-    CHECK(piano_hidsensors_read(0u, kT, nullptr) == FALSE);
-    CHECK(piano_hidsensors_active_mask() == 0x3Fu);
+    CHECK(hidsensors_read(0u, kT, nullptr) == FALSE);
+    CHECK(hidsensors_active_mask() == 0x3Fu);
 
     r.valid = TRUE;
     r.fixed16_16 = 99;
-    CHECK(piano_hidsensors_read(6u, kT, &r) == FALSE);
+    CHECK(hidsensors_read(6u, kT, &r) == FALSE);
     CHECK(IsZeroReading(r) == TRUE);
     r.valid = TRUE;
     r.fixed16_16 = 99;
-    CHECK(piano_hidsensors_read(0xFFFFFFFFu, kT, &r) == FALSE);
+    CHECK(hidsensors_read(0xFFFFFFFFu, kT, &r) == FALSE);
     CHECK(IsZeroReading(r) == TRUE);
-    CHECK(piano_hidsensors_active_mask() == 0x3Fu); /* invalid index changes nothing */
+    CHECK(hidsensors_active_mask() == 0x3Fu); /* invalid index changes nothing */
 
-    CHECK(piano_hidsensors_last_reading(0xFFFFFFFFu, &r) == FALSE);
+    CHECK(hidsensors_last_reading(0xFFFFFFFFu, &r) == FALSE);
     CHECK(IsZeroReading(r) == TRUE);
-    CHECK(piano_hidsensors_last_reading(6u, &r) == FALSE);
+    CHECK(hidsensors_last_reading(6u, &r) == FALSE);
     CHECK(IsZeroReading(r) == TRUE);
 }
 
@@ -525,14 +525,14 @@ static void testSurveyMetadataEdges(void)
     const HidSensorSurvey *survey;
 
     /* identityValid requires both strings; channelMask reflects only present channels. */
-    piano_hidsensors_reset();
+    hidsensors_reset();
     telemetryReset();
     telemetryInitIdentity("", "SM8750", 4u);
     telemetryPublishThermal(12345, TRUE, 0, FALSE, 0, FALSE, 0, FALSE, kT);
     PublishPower(FALSE, 0, 0, FALSE, 0, 0, kT);
     SetStage(1u);
-    CHECK(piano_hidsensors_init() == TRUE);
-    survey = piano_hidsensors_survey();
+    CHECK(hidsensors_init() == TRUE);
+    survey = hidsensors_survey();
     CHECK(survey->snapshotReadable == TRUE);
     CHECK(survey->identityValid == FALSE);
     CHECK(survey->board[0] == 0);
@@ -540,17 +540,17 @@ static void testSurveyMetadataEdges(void)
     CHECK(survey->cpuCount == 4u);
     CHECK(survey->channelMask == 0x01u);
     CHECK(survey->sampleContinuousUs == kT);
-    CHECK(piano_hidsensors_active_mask() == 0u);
+    CHECK(hidsensors_active_mask() == 0u);
 
     /* Long identity strings are bounded to 15 characters + NUL (telemetry and survey). */
-    piano_hidsensors_reset();
+    hidsensors_reset();
     telemetryReset();
     telemetryInitIdentity("0123456789ABCDEFGHIJ", "9876543210ZYXWVUTSRQ", 1u);
     PublishThermalNone(kT);
     PublishPower(FALSE, 0, 0, FALSE, 0, 0, kT);
     SetStage(1u);
-    CHECK(piano_hidsensors_init() == TRUE);
-    survey = piano_hidsensors_survey();
+    CHECK(hidsensors_init() == TRUE);
+    survey = hidsensors_survey();
     CHECK(survey->snapshotReadable == TRUE);
     CHECK(survey->identityValid == TRUE);
     CHECK(strlen(survey->board) == 15u);
@@ -564,22 +564,22 @@ static void testSurveyMetadataEdges(void)
 static void testInvalidStageFallsBack(void)
 {
     /* Out-of-range stage text falls back to INERT in featureGetStage(). */
-    piano_hidsensors_reset();
+    hidsensors_reset();
     telemetryReset();
     PublishThermalAll(10000, 10000, 10000, 10000, kT);
     PublishPower(TRUE, 4000, 1000, TRUE, 3800, 1000, kT);
     CHECK(bootArgsStoreInit("piano-hidsensor=9", "") == TRUE);
-    CHECK(piano_hidsensors_init() == TRUE);
-    CHECK(piano_hidsensors_stage() == DRV_STAGE_INERT);
-    CHECK(piano_hidsensors_active_mask() == 0u);
-    CHECK(piano_hidsensors_survey()->snapshotReadable == FALSE);
+    CHECK(hidsensors_init() == TRUE);
+    CHECK(hidsensors_stage() == DRV_STAGE_INERT);
+    CHECK(hidsensors_active_mask() == 0u);
+    CHECK(hidsensors_survey()->snapshotReadable == FALSE);
 
     /* Default boot args (no switch) also select INERT. */
-    piano_hidsensors_reset();
+    hidsensors_reset();
     CHECK(bootArgsStoreInit("", "") == TRUE);
-    CHECK(piano_hidsensors_init() == TRUE);
-    CHECK(piano_hidsensors_stage() == DRV_STAGE_INERT);
-    CHECK(piano_hidsensors_active_mask() == 0u);
+    CHECK(hidsensors_init() == TRUE);
+    CHECK(hidsensors_stage() == DRV_STAGE_INERT);
+    CHECK(hidsensors_active_mask() == 0u);
 }
 
 int main(void)

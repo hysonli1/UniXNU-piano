@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: BSD-2-Clause-Patent */
 /* ButtonsXnu.h — XNU IOService wrapper for the read-only SPMI0 buttons driver.
  *
- * Matches PianoBoardNub "xiaomi,piano-buttons" (BootstrapDevices.def):
+ * Matches BoardNub "xiaomi,piano-buttons" (BootstrapDevices.def):
  *   - Window 0: QCOM_SOC_SPMI_CORE_BASE   (0x3000)
  *   - Window 1: QCOM_SOC_SPMI0_CNFG_BASE  (0x4000)
  *   - Window 2: QCOM_SOC_SPMI_OBSRVR_BASE (0x80000)

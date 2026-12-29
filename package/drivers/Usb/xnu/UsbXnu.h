@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: BSD-2-Clause-Patent */
 /* UsbXnu.h — XNU IOService wrapper for L3 USB0 (DWC3 / xHCI / eUSB2 / QMP / SMMU / SPMI).
  *
- * Matches PianoBoardNub "xiaomi,piano-usb" with 12 windows:
+ * Matches BoardNub "xiaomi,piano-usb" with 12 windows:
  *   [0] DWC3  [1] M31 eUSB2  [2] QMP combo (0x4000!)  [3] GCC  [4] TCSR (0x0F204000)
  *   [5] Apps SMMU  [6] TLMM  [7] QUP1 SE3 (never mapped)  [8..11] SPMI0 CORE/CNFG/OBSRVR/CHNLS
  *

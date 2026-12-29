@@ -20,6 +20,7 @@
 #include <IOKit/IOTimerEventSource.h>
 #include <IOKit/IOInterruptEventSource.h>
 #include <IOKit/IOService.h>
+#include <IOKit/IODeviceTreeSupport.h>
 #include <IOKit/IOCatalogue.h>
 #include <libkern/c++/OSObject.h>
 #include <libkern/c++/OSContainers.h>
@@ -348,7 +349,17 @@ void testRegistryNameAndPaths()
 
     IORegistryEntry::mockClearPaths();
     CHECK(IORegistryEntry::fromPath("/chosen", gIODTPlane) == nullptr);
+    CHECK(chosen->setProperty("temp-key", "temp-value"));
+    CHECK(chosen->getProperty("temp-key") != nullptr);
+    chosen->removeProperty("temp-key");
+    CHECK(chosen->getProperty("temp-key") == nullptr);
+    chosen->removeProperty(nullptr);
     chosen->release();
+
+    /* PE_boot_args returns char * matching CommandLine (real XNU signature). */
+    (void)mock_pe_set_boot_args("piano-touch=3 -v");
+    char *bootArgsStr = PE_boot_args();
+    CHECK(bootArgsStr != nullptr && std::strcmp(bootArgsStr, "piano-touch=3 -v") == 0);
 }
 
 /* ---- IOService::setDeviceMemory / getDeviceMemory / mapDeviceMemoryWithIndex -------- */

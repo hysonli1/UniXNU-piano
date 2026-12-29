@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: BSD-2-Clause-Patent */
 /* KeyboardXnu.h — XNU IOService wrapper for the Nanosic WN8030 keyboard cover driver.
  *
- * Matches PianoBoardNub "xiaomi,piano-keyboard" (BootstrapDevices.def, 5 windows):
+ * Matches BoardNub "xiaomi,piano-keyboard" (BootstrapDevices.def, 5 windows):
  *   [0] SE6 I2C (16 KiB, required)
  *   [1] SE13 I2C (16 KiB, required)
  *   [2] TLMM (full 0x0F000000 controller shifted by 0x100000, or GPIO-only 0x0F100000)

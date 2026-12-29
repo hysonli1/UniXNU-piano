@@ -5,23 +5,23 @@
  * host test and the kernel adapter share one ODR-consistent class layout.
  */
 #pragma once
-#ifndef PIANO_BOOTSTRAP_XNU_H
-#define PIANO_BOOTSTRAP_XNU_H
+#ifndef SERVICES_BOOTSTRAP_XNU_H
+#define SERVICES_BOOTSTRAP_XNU_H
 
 #include <IOKit/IOService.h>
 
-class PianoBoardNub : public IOService {
-    OSDeclareDefaultStructors(PianoBoardNub)
+class BoardNub : public IOService {
+    OSDeclareDefaultStructors(BoardNub)
 public:
     bool compareName(OSString *name, OSString **matched = nullptr) const override;
 };
 
-class PianoBootstrapService : public IOService {
-    OSDeclareDefaultStructors(PianoBootstrapService)
+class BootstrapService : public IOService {
+    OSDeclareDefaultStructors(BootstrapService)
 public:
     bool start(IOService *provider) override;
 private:
     bool nubsPublished_ = false;
 };
 
-#endif /* PIANO_BOOTSTRAP_XNU_H */
+#endif /* SERVICES_BOOTSTRAP_XNU_H */

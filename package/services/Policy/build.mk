@@ -12,12 +12,12 @@ INCS        := . core/Common core/Contracts core/Board soc/Qcom
 IQUOTES     := .
 SRCS        := PolicyService.cpp PolicyHwAdapter.cpp
 KERNEL_SRCS := xnu/PolicyXnu.cpp
-EXPORTS     := piano_policy_init piano_policy_reset piano_policy_bind_ops \
-               piano_policy_stage piano_policy_evaluate piano_policy_handle_power_key \
-               piano_policy_sleep_cancel piano_policy_perf_input \
-               piano_policy_get_snapshot \
-               piano_mailbox_stage piano_mailbox_configure piano_mailbox_read_pending \
-               piano_mailbox_request_next piano_mailbox_clear_pending \
-               piano_mailbox_handle_power_off piano_mailbox_get_state \
-               piano_observe_read
+EXPORTS     := policy_init policy_reset policy_bind_ops \
+               policy_stage policy_evaluate policy_handle_power_key \
+               policy_sleep_cancel policy_perf_input \
+               policy_get_snapshot \
+               mailbox_stage mailbox_configure mailbox_read_pending \
+               mailbox_request_next mailbox_clear_pending \
+               mailbox_handle_power_off mailbox_get_state \
+               observe_read
 include $(BUILD_MODULE)

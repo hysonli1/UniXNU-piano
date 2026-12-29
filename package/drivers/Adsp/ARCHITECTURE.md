@@ -21,7 +21,7 @@ OS4.0.5.0). Reuses L1 `Qcom` IPC/PAS/RPMh primitives, L2 `Board/PasMap.h`, and L
   `unmappedBeforeAuth == TRUE`, `HANDOVER` RPMh proxy vote drop, 6-slot `QcomGlink`
   management (`IPCRTR`, `PMIC_RTR_ADSP_APPS`, 4 client slots), fail-closed fatal latch
   (SMEM item `423`, no auto-restart), sleep enter/exit, and 24-symbol C ABI.
-- `xnu/AdspXnu.{h,cpp}` — `AdspService : IOService` matching `PianoBoardNub`
+- `xnu/AdspXnu.{h,cpp}` — `AdspService : IOService` matching `BoardNub`
   `"xiaomi,piano-adsp"`, publishing truthful properties and handling both
   `callPlatformFunction` overloads without calling `unregisterService()` or
   `removeProperty()`.

@@ -11,10 +11,10 @@ INCS        := . core/Common core/Contracts core/Board
 IQUOTES     := .
 SRCS        := HidSensorsService.cpp
 KERNEL_SRCS := xnu/HidSensorsXnu.cpp
-EXPORTS     := piano_hidsensors_descriptor piano_hidsensors_init \
-               piano_hidsensors_reset piano_hidsensors_stage \
-               piano_hidsensors_descriptors piano_hidsensors_survey \
-               piano_hidsensors_refresh piano_hidsensors_read \
-               piano_hidsensors_last_reading piano_hidsensors_active_mask \
-               piano_hidsensors_set_max_age_us piano_hidsensors_max_age_us
+EXPORTS     := hidsensors_descriptor hidsensors_init \
+               hidsensors_reset hidsensors_stage \
+               hidsensors_descriptors hidsensors_survey \
+               hidsensors_refresh hidsensors_read \
+               hidsensors_last_reading hidsensors_active_mask \
+               hidsensors_set_max_age_us hidsensors_max_age_us
 include $(BUILD_MODULE)

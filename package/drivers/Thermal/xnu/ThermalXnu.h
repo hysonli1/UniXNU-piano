@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: BSD-2-Clause-Patent */
 /* ThermalXnu.h — XNU IOService wrapper for the SM8750 piano thermal driver.
  *
- * Matches PianoBoardNub ("xiaomi,piano-thermal", 14 windows from BootstrapDevices.def):
+ * Matches BoardNub ("xiaomi,piano-thermal", 14 windows from BootstrapDevices.def):
  *   [0..3]  TSENS0..3 TM (mandatory)
  *   [4..7]  TSENS0..3 SROT (mandatory)
  *   [8..11] SPMI0 CORE, CNFG0, OBSRVR, CHNLS (optional)

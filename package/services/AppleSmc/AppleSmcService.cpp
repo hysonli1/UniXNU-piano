@@ -10,23 +10,23 @@
  *     new percentage before the SmcState is committed, so a rejected write never leaves
  *     a false charge-limit state behind.
  *
- * Error ordering in piano_smc_call():
+ * Error ordering in apple_smc_call():
  *   caller gate -> stage (0/1 refused) -> wire size -> stage 2 read-only -> value/semantics.
  * A size mismatch stamps SMC_BRIDGE_RES_BAD_PARAM (0x81) into a valid output buffer and
- * returns PIANO_SMC_CALL_BAD_ARGUMENT (kIOReturnBadArgument in the XNU adapter). */
+ * returns APPLE_SMC_CALL_BAD_ARGUMENT (kIOReturnBadArgument in the XNU adapter). */
 #include "types.h"
 #include "AppleSmcService.h"
 #include "AppleSmcProtocol.h"
 
 namespace {
 
-/* Zero-initialised .bss state. gStage == DRV_STAGE_INERT until piano_smc_init(). */
+/* Zero-initialised .bss state. gStage == DRV_STAGE_INERT until apple_smc_init(). */
 DriverStage gStage;
 SmcState gState;
 BOOL gCollisionRefused;
 BOOL gAllowType0;
 BOOL gHpmEnabled;
-PianoSmcChargeLimitSink gSink;
+AppleSmcChargeLimitSink gSink;
 VOID *gSinkCtx;
 
 VOID ClearSmcState(VOID)
@@ -42,22 +42,22 @@ VOID ClearSmcState(VOID)
  * Does nothing when outBuf/outLen is not a valid KeyData buffer. */
 VOID EncodeBadParam(UINT8 *outBuf, UINT32 outLen, UINT32 key, UINT32 dataSize, UINT8 cmd)
 {
-    PianoSmcKeyData response;
+    AppleSmcKeyData response;
 
-    if (outBuf == 0 || pianoSmcWireSizeValid(outLen) == (BOOL)0) {
+    if (outBuf == 0 || appleSmcWireSizeValid(outLen) == (BOOL)0) {
         return;
     }
-    pianoSmcKeyDataClear(&response);
+    appleSmcKeyDataClear(&response);
     response.key = key;
     response.dataSize = dataSize;
     response.data8 = cmd;
     response.result = SMC_BRIDGE_RES_BAD_PARAM;
-    (VOID)pianoSmcWireEncode(outBuf, outLen, &response);
+    (VOID)appleSmcWireEncode(outBuf, outLen, &response);
 }
 
 } /* namespace */
 
-extern "C" BOOL piano_smc_init(BOOL dtHasUsbCSmcPwr)
+extern "C" BOOL apple_smc_init(BOOL dtHasUsbCSmcPwr)
 {
     DriverStage stage;
 
@@ -81,7 +81,7 @@ extern "C" BOOL piano_smc_init(BOOL dtHasUsbCSmcPwr)
     return (BOOL)1;
 }
 
-extern "C" VOID piano_smc_reset(VOID)
+extern "C" VOID apple_smc_reset(VOID)
 {
     gStage = DRV_STAGE_INERT;
     gCollisionRefused = (BOOL)0;
@@ -92,49 +92,49 @@ extern "C" VOID piano_smc_reset(VOID)
     ClearSmcState();
 }
 
-extern "C" DriverStage piano_smc_stage(VOID)
+extern "C" DriverStage apple_smc_stage(VOID)
 {
     return gStage;
 }
 
-extern "C" BOOL piano_smc_collision_refused(VOID)
+extern "C" BOOL apple_smc_collision_refused(VOID)
 {
     return gCollisionRefused;
 }
 
-extern "C" VOID piano_smc_set_allow_type0(BOOL allow)
+extern "C" VOID apple_smc_set_allow_type0(BOOL allow)
 {
     gAllowType0 = (allow != (BOOL)0) ? (BOOL)1 : (BOOL)0;
 }
 
-extern "C" BOOL piano_smc_allow_type0(VOID)
+extern "C" BOOL apple_smc_allow_type0(VOID)
 {
     return gAllowType0;
 }
 
-extern "C" VOID piano_smc_set_hpm_enabled(BOOL enabled)
+extern "C" VOID apple_smc_set_hpm_enabled(BOOL enabled)
 {
     gHpmEnabled = (enabled != (BOOL)0) ? (BOOL)1 : (BOOL)0;
     gState.hpmEnabled = gHpmEnabled;
 }
 
-extern "C" BOOL piano_smc_hpm_enabled(VOID)
+extern "C" BOOL apple_smc_hpm_enabled(VOID)
 {
     return gHpmEnabled;
 }
 
-extern "C" BOOL piano_smc_client_allowed(UINT32 clientType, const CallerCreds *creds)
+extern "C" BOOL apple_smc_client_allowed(UINT32 clientType, const CallerCreds *creds)
 {
     return smcBridgeClientAllowed(clientType, creds, gAllowType0);
 }
 
-extern "C" VOID piano_smc_set_charge_limit_sink(PianoSmcChargeLimitSink sink, VOID *ctx)
+extern "C" VOID apple_smc_set_charge_limit_sink(AppleSmcChargeLimitSink sink, VOID *ctx)
 {
     gSink = sink;
     gSinkCtx = (sink != 0) ? ctx : 0;
 }
 
-extern "C" BOOL piano_smc_get_state(SmcState *out)
+extern "C" BOOL apple_smc_get_state(SmcState *out)
 {
     if (out == 0) {
         return (BOOL)0;
@@ -143,23 +143,23 @@ extern "C" BOOL piano_smc_get_state(SmcState *out)
     return (BOOL)1;
 }
 
-extern "C" VOID piano_smc_set_battery_state(UINT8 bsecEnabled, UINT8 bseiValue)
+extern "C" VOID apple_smc_set_battery_state(UINT8 bsecEnabled, UINT8 bseiValue)
 {
     gState.bsecEnabled = bsecEnabled;
     gState.bseiValue = bseiValue;
 }
 
-extern "C" UINT8 piano_smc_charge_limit(VOID)
+extern "C" UINT8 apple_smc_charge_limit(VOID)
 {
     return gState.chargeLimit;
 }
 
-extern "C" PianoSmcCallStatus piano_smc_call(UINT32 clientType, const CallerCreds *creds,
+extern "C" AppleSmcCallStatus apple_smc_call(UINT32 clientType, const CallerCreds *creds,
                                              const UINT8 *inBuf, UINT32 inLen,
                                              UINT8 *outBuf, UINT32 outLen)
 {
-    PianoSmcKeyData request;
-    PianoSmcKeyData response;
+    AppleSmcKeyData request;
+    AppleSmcKeyData response;
     SmcState next;
     UINT8 outBytes[32];
     UINT32 outCount = 0u;
@@ -168,34 +168,34 @@ extern "C" PianoSmcCallStatus piano_smc_call(UINT32 clientType, const CallerCred
     UINT32 i;
 
     if (smcBridgeClientAllowed(clientType, creds, gAllowType0) == (BOOL)0) {
-        return PIANO_SMC_CALL_NOT_PRIVILEGED;
+        return APPLE_SMC_CALL_NOT_PRIVILEGED;
     }
     if (gStage != DRV_STAGE_INIT && gStage != DRV_STAGE_ACTIVE) {
-        return PIANO_SMC_CALL_NOT_READY;
+        return APPLE_SMC_CALL_NOT_READY;
     }
 
     /* Wire framing: both directions must be one of the two macOS 27.3 KeyData sizes. */
     if (inBuf == 0 || outBuf == 0 ||
-        pianoSmcWireSizeMatches(inLen, outLen) == (BOOL)0) {
+        appleSmcWireSizeMatches(inLen, outLen) == (BOOL)0) {
         UINT8 data8 = 0u;
 
-        if (outBuf != 0 && pianoSmcWireSizeValid(outLen) != (BOOL)0) {
-            if (inBuf != 0 && pianoSmcWireSizeValid(inLen) != (BOOL)0) {
-                data8 = inBuf[PIANO_SMC_WIRE_OFF_DATA8];
+        if (outBuf != 0 && appleSmcWireSizeValid(outLen) != (BOOL)0) {
+            if (inBuf != 0 && appleSmcWireSizeValid(inLen) != (BOOL)0) {
+                data8 = inBuf[APPLE_SMC_WIRE_OFF_DATA8];
             }
             EncodeBadParam(outBuf, outLen, 0u, 0u, data8);
         }
-        return PIANO_SMC_CALL_BAD_ARGUMENT;
+        return APPLE_SMC_CALL_BAD_ARGUMENT;
     }
-    if (pianoSmcWireDecode(inBuf, inLen, &request) == (BOOL)0) {
-        return PIANO_SMC_CALL_BAD_ARGUMENT;
+    if (appleSmcWireDecode(inBuf, inLen, &request) == (BOOL)0) {
+        return APPLE_SMC_CALL_BAD_ARGUMENT;
     }
 
     /* Stage 2 is read-only: any WRITE_BYTES is refused before it can touch state/sink. */
     if (gStage == DRV_STAGE_INIT &&
         request.data8 == SMC_BRIDGE_CMD_WRITE_BYTES) {
         EncodeBadParam(outBuf, outLen, request.key, request.dataSize, request.data8);
-        return PIANO_SMC_CALL_NOT_PERMITTED;
+        return APPLE_SMC_CALL_NOT_PERMITTED;
     }
 
     /* CHLS/BSCL WRITE_BYTES always carry exactly two payload bytes (limit, flags). */
@@ -206,7 +206,7 @@ extern "C" PianoSmcCallStatus piano_smc_call(UINT32 clientType, const CallerCred
                         : (BOOL)0;
     if (isChargeWrite && request.dataSize != 2u) {
         EncodeBadParam(outBuf, outLen, request.key, request.dataSize, request.data8);
-        return PIANO_SMC_CALL_BAD_ARGUMENT;
+        return APPLE_SMC_CALL_BAD_ARGUMENT;
     }
 
     for (i = 0u; i < 32u; ++i) {
@@ -223,14 +223,14 @@ extern "C" PianoSmcCallStatus piano_smc_call(UINT32 clientType, const CallerCred
          * before the SMC state is committed.  No sink means no accepted write. */
         if (gSink == 0 || gSink(gSinkCtx, next.chargeLimit) == (BOOL)0) {
             EncodeBadParam(outBuf, outLen, request.key, request.dataSize, request.data8);
-            return PIANO_SMC_CALL_FAILED;
+            return APPLE_SMC_CALL_FAILED;
         }
         gState = next;
     } else if (result == SMC_BRIDGE_RES_OK) {
         gState = next;
     }
 
-    pianoSmcKeyDataClear(&response);
+    appleSmcKeyDataClear(&response);
     response.data8 = request.data8;
     if (request.data8 == SMC_BRIDGE_CMD_GET_KEY_FROM_INDEX) {
         /* cmd 8: zero keys enumerated -> 0xB8 immediately (stops the PPS spin). */
@@ -250,11 +250,11 @@ extern "C" PianoSmcCallStatus piano_smc_call(UINT32 clientType, const CallerCred
             }
         }
     }
-    if (pianoSmcWireEncode(outBuf, outLen, &response) == (BOOL)0) {
-        return PIANO_SMC_CALL_BAD_ARGUMENT;
+    if (appleSmcWireEncode(outBuf, outLen, &response) == (BOOL)0) {
+        return APPLE_SMC_CALL_BAD_ARGUMENT;
     }
     if (result == SMC_BRIDGE_RES_BAD_PARAM) {
-        return PIANO_SMC_CALL_BAD_ARGUMENT;
+        return APPLE_SMC_CALL_BAD_ARGUMENT;
     }
-    return PIANO_SMC_CALL_OK;
+    return APPLE_SMC_CALL_OK;
 }

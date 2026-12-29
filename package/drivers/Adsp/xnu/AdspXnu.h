@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: BSD-2-Clause-Patent */
 /* AdspXnu.h — XNU IOService wrapper for L3 Adsp (Xiaomi Pad 8 Pro, SM8750).
  *
- * Matches PianoBoardNub "xiaomi,piano-adsp" (BootstrapDevices.def windows [0..5]):
+ * Matches BoardNub "xiaomi,piano-adsp" (BootstrapDevices.def windows [0..5]):
  *   [0] SMEM, [1] TCSR mutex, [2] IPCC, [3] AOSS QMP, [4] APPS RSC DRV2, [5] cmd-db.
  *
  * Shared by real XNU Kernel.framework builds and host tests against

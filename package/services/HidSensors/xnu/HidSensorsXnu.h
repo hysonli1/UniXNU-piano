@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: BSD-2-Clause-Patent */
 /* HidSensorsXnu.h — XNU IOService wrapper for the L4 HID sensor service.
  *
- * PianoHidSensorsService matches the software PianoBoardNub "xiaomi,piano-hidsensors"
+ * HidSensorsService matches the software BoardNub "xiaomi,piano-hidsensors"
  * (personality declared by L4 Bootstrap; zero device-memory windows).  The class is shared
  * by the kernel build (real IOKit) and the host build against scripts/piano/mock_xnu, so
  * only the common IOService/IORegistryEntry surface is used here.
@@ -9,21 +9,21 @@
  * Lifecycle:
  *   probe()  stage 0 -> nullptr (zero mapDeviceMemoryWithIndex calls; this service never
  *                       maps anything at any stage)
- *   start()  stage 1..3 -> piano_hidsensors_init(), publish metadata (and at ACTIVE a
+ *   start()  stage 1..3 -> hidsensors_init(), publish metadata (and at ACTIVE a
  *                       first refresh at archTimerNowUs()), registerService()
- *   refreshAt(nowUs)    -> piano_hidsensors_refresh(nowUs) + republish properties
- *   readSensor(i, now, out) -> piano_hidsensors_read(...) + republish properties
- *   stop()/free()       -> piano_hidsensors_reset()
+ *   refreshAt(nowUs)    -> hidsensors_refresh(nowUs) + republish properties
+ *   readSensor(i, now, out) -> hidsensors_read(...) + republish properties
+ *   stop()/free()       -> hidsensors_reset()
  */
 #pragma once
-#ifndef PIANO_SERVICES_HID_SENSORS_XNU_H
-#define PIANO_SERVICES_HID_SENSORS_XNU_H
+#ifndef SERVICES_HID_SENSORS_XNU_H
+#define SERVICES_HID_SENSORS_XNU_H
 
 #include <IOKit/IOService.h>
 #include "../HidSensorsService.h"
 
-class PianoHidSensorsService : public IOService {
-    OSDeclareDefaultStructors(PianoHidSensorsService)
+class HidSensorsService : public IOService {
+    OSDeclareDefaultStructors(HidSensorsService)
 
 public:
     bool init(OSDictionary *dictionary = nullptr) override;
@@ -52,4 +52,4 @@ private:
     bool started_;
 };
 
-#endif /* PIANO_SERVICES_HID_SENSORS_XNU_H */
+#endif /* SERVICES_HID_SENSORS_XNU_H */

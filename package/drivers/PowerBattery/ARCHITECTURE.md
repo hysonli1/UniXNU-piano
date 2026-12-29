@@ -14,7 +14,7 @@ read-only** toward every fuel gauge, charge-pump, and PMIC peripheral.
   and `QcomSpmiV7` + `QcomBusArbiter` (`QCOM_ARBITER_TAG('P','W','R','B')`), with
   defense-in-depth read-only SPMI0 and open-drain TLMM write gates. Zero IOKit.
 - `xnu/PowerBatteryXnu.{h,cpp}` — `PowerBatteryService : IOService` matching
-  `PianoBoardNub` `"xiaomi,piano-power"`, compiled against real IOKit or `scripts/piano/mock_xnu`.
+  `BoardNub` `"xiaomi,piano-power"`, compiled against real IOKit or `scripts/piano/mock_xnu`.
 
 ## Board wiring (`Board/BusMap.h`, `Board/PinMap.h`, `Board/PowerMap.h`)
 

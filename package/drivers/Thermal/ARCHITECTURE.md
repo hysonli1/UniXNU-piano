@@ -8,7 +8,7 @@ the L1 `Qcom` primitives (zero IOKit), and `xnu/ThermalXnu.{h,cpp}` is the XNU
 `IOService` wrapper (`ThermalService`).
 
 - Layer: L3 (`DEPS := Common Contracts Qcom Board`)
-- Match: `PianoBoardNub` `"xiaomi,piano-thermal"` (`BootstrapDevices.def`)
+- Match: `BoardNub` `"xiaomi,piano-thermal"` (`BootstrapDevices.def`)
 - Feature switches: `FEATURE_SW_THERMAL` (`"piano-thermal"`, default `0`),
   `FEATURE_PARAM_THERMAL_POLL_MS` (`"piano-thermal-poll"`, default `1000`, `250..5000`)
 

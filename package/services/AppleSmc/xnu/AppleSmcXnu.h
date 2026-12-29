@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: BSD-2-Clause-Patent */
 /* AppleSmcXnu.h — XNU IOService wrapper for the L4 AppleSMC bridge (piano).
  *
- * PianoAppleSmcService subclasses IOService only (NEVER AppleSMCFamily).  It matches the
- * Bootstrap-published PianoBoardNub "xiaomi,piano-smc" (zero MMIO windows) and stands in
+ * AppleSmcService subclasses IOService only (NEVER AppleSMCFamily).  It matches the
+ * Bootstrap-published BoardNub "xiaomi,piano-smc" (zero MMIO windows) and stands in
  * for AppleSMC.kext: powerd (clientType 1) reads/writes CHLS/BSCL through the portable
  * AppleSmcService.cpp core, which forwards an accepted charge limit to PowerBattery via
  * callPlatformFunction(CROSS_PFN_POWER_CHARGE_LIMIT, ...).
@@ -10,15 +10,15 @@
  * Shared by the real kernel build and the scripts/piano/mock_xnu host test, so only the
  * common IOService surface is used. */
 #pragma once
-#ifndef PIANO_APPLE_SMC_XNU_H
-#define PIANO_APPLE_SMC_XNU_H
+#ifndef SERVICES_APPLE_SMC_XNU_H
+#define SERVICES_APPLE_SMC_XNU_H
 
 #include <IOKit/IOService.h>
 #include <libkern/c++/OSObject.h>
 #include "../AppleSmcService.h"
 
-class PianoAppleSmcService : public IOService {
-    OSDeclareDefaultStructors(PianoAppleSmcService)
+class AppleSmcService : public IOService {
+    OSDeclareDefaultStructors(AppleSmcService)
 
 public:
     bool init(OSDictionary *dictionary = nullptr) override;
@@ -34,7 +34,7 @@ public:
     void setChargeLimitTarget(IOService *target);
 
     /* Host-test seam for the portable SMC key call (no IOUserClient headers needed).
-     * Maps PianoSmcCallStatus to IOReturn: OK -> kIOReturnSuccess,
+     * Maps AppleSmcCallStatus to IOReturn: OK -> kIOReturnSuccess,
      * BAD_ARGUMENT -> kIOReturnBadArgument, NOT_PRIVILEGED/NOT_PERMITTED ->
      * kIOReturnNotPermitted, NOT_READY -> kIOReturnNotReady, FAILED -> kIOReturnError. */
     IOReturn handleKeyCall(UINT32 clientType, const CallerCreds *creds,
@@ -59,4 +59,4 @@ private:
     bool started_;
 };
 
-#endif /* PIANO_APPLE_SMC_XNU_H */
+#endif /* SERVICES_APPLE_SMC_XNU_H */

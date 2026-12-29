@@ -10,15 +10,15 @@
  * scripts/piano/mock_xnu, so only the common IOService surface is used.
  */
 #pragma once
-#ifndef PIANO_NULLETH_XNU_H
-#define PIANO_NULLETH_XNU_H
+#ifndef SERVICES_NULLETH_XNU_H
+#define SERVICES_NULLETH_XNU_H
 
 #include <IOKit/IOService.h>
 #include <libkern/c++/OSObject.h>
 #include "../NullEthernetService.h"
 
-class PianoNullEthernetService : public IOService {
-    OSDeclareDefaultStructors(PianoNullEthernetService)
+class NullEthernetService : public IOService {
+    OSDeclareDefaultStructors(NullEthernetService)
 
 public:
     bool init(OSDictionary *dictionary = nullptr) override;
@@ -43,4 +43,4 @@ private:
     bool started_ = false;
 };
 
-#endif /* PIANO_NULLETH_XNU_H */
+#endif /* SERVICES_NULLETH_XNU_H */

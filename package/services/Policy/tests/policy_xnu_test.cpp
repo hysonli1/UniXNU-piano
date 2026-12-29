@@ -45,7 +45,7 @@ static void resetWindows(UINT32 owner)
     gCore[QCOM_SPMI_CORE_VERSION_OFF >> 2] = 0x70010000u;
     gCore[QCOM_SPMI_CORE_COUNT_OFF >> 2] = 2u;
     gCore[(QCOM_SPMI_APID_MAP_OFF + 4u) >> 2] =
-        ((UINT32)pianopolicy::kSdam2Ppid << QCOM_SPMI_PPID_SHIFT) | 1u;
+        ((UINT32)policy_svc::kSdam2Ppid << QCOM_SPMI_PPID_SHIFT) | 1u;
     gCnfg[1] = owner & QCOM_SPMI_OWNER_MASK;
     gObsrvr[(1u * QCOM_SPMI_OBS_STRIDE + QCOM_SPMI_OBS_STATUS) >> 2] =
         QCOM_SPMI_STATUS_DONE;
@@ -119,7 +119,7 @@ static UINT32 xnuSpmiRd(VOID *ctx, UINT32 bus, UINT32 window, UINT32 offset)
         if (offset == QCOM_SPMI_CORE_VERSION_OFF) return 0x70010000u;
         if (offset == QCOM_SPMI_CORE_COUNT_OFF) return 2u;
         if (offset == QCOM_SPMI_APID_MAP_OFF + 4u) {
-            return ((UINT32)pianopolicy::kSdam2Ppid << QCOM_SPMI_PPID_SHIFT) | 1u;
+            return ((UINT32)policy_svc::kSdam2Ppid << QCOM_SPMI_PPID_SHIFT) | 1u;
         }
         return 0u;
     }
@@ -181,14 +181,14 @@ static void testXnuStage0ZeroMaps(void)
 {
     IOService provider;
     SInt32 score = 999;
-    PianoPolicyService *svc;
+    PolicyService *svc;
 
     resetWindows(QCOM_SPMI_EE_AP);
     bootArgsStoreReset();
     telemetryReset();
     addAll4Windows(&provider);
 
-    svc = new PianoPolicyService();
+    svc = new PolicyService();
     CHECK(svc->init() == true);
     provider.mockResetMapCount();
     CHECK(svc->probe(&provider, &score) == nullptr);
@@ -197,7 +197,7 @@ static void testXnuStage0ZeroMaps(void)
     CHECK(svc->start(&provider) == false);
     CHECK(provider.mockMapCount() == 0u);
     CHECK(svc->mockRegistered() == false);
-    CHECK(piano_policy_stage() == DRV_STAGE_INERT);
+    CHECK(policy_stage() == DRV_STAGE_INERT);
     svc->release();
     provider.free();
 }
@@ -207,7 +207,7 @@ static void testXnuStage1And2WindowGating(void)
     IOService provider;
     QcomBusArbiter arb;
     BOOL found = FALSE;
-    PianoPolicyService *svc;
+    PolicyService *svc;
 
     resetWindows(QCOM_SPMI_EE_AP);
     qcomBusArbiterReset(&arb);
@@ -216,7 +216,7 @@ static void testXnuStage1And2WindowGating(void)
 
     /* Stage 1 with piano-mailbox=3 must map ONLY [0..2] (no CHNLS window). */
     CHECK(bootArgsStoreInit("piano-policy=1 piano-mailbox=3", "") == TRUE);
-    svc = new PianoPolicyService();
+    svc = new PolicyService();
     CHECK(svc->init() == true);
     svc->setArbiter(&arb);
     provider.mockResetMapCount();
@@ -224,39 +224,39 @@ static void testXnuStage1And2WindowGating(void)
     CHECK(provider.mockMapCount() == 3u);
     CHECK(svc->hwAdapter()->chnlsBound() == false);
     CHECK(svc->hwAdapter()->writesEnabled() == false);
-    CHECK(propU32(svc, PIANO_PROP_MAILBOX_WRITABLE, &found) == 0u && found == TRUE);
-    CHECK(propU32(svc, PIANO_PROP_POLICY_OBSERVE_READY, &found) == 0u && found == TRUE);
-    CHECK(propU32(svc, PIANO_PROP_MAILBOX_HAVE_ANDROID, &found) == 1u && found == TRUE);
-    CHECK(propU32(svc, PIANO_PROP_MAILBOX_HAVE_MACOS, &found) == 1u && found == TRUE);
+    CHECK(propU32(svc, MAILBOX_PROP_WRITABLE, &found) == 0u && found == TRUE);
+    CHECK(propU32(svc, POLICY_PROP_OBSERVE_READY, &found) == 0u && found == TRUE);
+    CHECK(propU32(svc, MAILBOX_PROP_HAVE_ANDROID, &found) == 1u && found == TRUE);
+    CHECK(propU32(svc, MAILBOX_PROP_HAVE_MACOS, &found) == 1u && found == TRUE);
     CHECK(svc->mockRegistered() == true);
     svc->stop(&provider);
-    CHECK(piano_policy_stage() == DRV_STAGE_INERT);
+    CHECK(policy_stage() == DRV_STAGE_INERT);
     svc->release();
 
     /* Stage 2 with piano-mailbox=3 also stays read-only with 3 mapped windows. */
     CHECK(bootArgsStoreInit("piano-policy=2 piano-mailbox=3", "") == TRUE);
-    svc = new PianoPolicyService();
+    svc = new PolicyService();
     CHECK(svc->init() == true);
     svc->setArbiter(&arb);
     provider.mockResetMapCount();
     CHECK(svc->start(&provider) == true);
     CHECK(provider.mockMapCount() == 3u);
     CHECK(svc->hwAdapter()->chnlsBound() == false);
-    CHECK(propU32(svc, PIANO_PROP_MAILBOX_WRITABLE, &found) == 0u && found == TRUE);
+    CHECK(propU32(svc, MAILBOX_PROP_WRITABLE, &found) == 0u && found == TRUE);
     svc->stop(&provider);
     svc->release();
 
     /* Stage 3 with piano-mailbox=2 maps ONLY 3 windows and rejects writes. */
     CHECK(bootArgsStoreInit("piano-policy=3 piano-mailbox=2", "") == TRUE);
-    svc = new PianoPolicyService();
+    svc = new PolicyService();
     CHECK(svc->init() == true);
     svc->setArbiter(&arb);
     provider.mockResetMapCount();
     CHECK(svc->start(&provider) == true);
     CHECK(provider.mockMapCount() == 3u);
-    CHECK(propU32(svc, PIANO_PROP_MAILBOX_WRITABLE, &found) == 0u && found == TRUE);
+    CHECK(propU32(svc, MAILBOX_PROP_WRITABLE, &found) == 0u && found == TRUE);
     const CallerCreds root = { TRUE, FALSE, FALSE, FALSE, FALSE };
-    CHECK(svc->requestNextBoot(&root, "macos") == PIANO_MAILBOX_ERR_READ_ONLY);
+    CHECK(svc->requestNextBoot(&root, "macos") == MAILBOX_ERR_READ_ONLY);
     svc->stop(&provider);
     svc->release();
     provider.free();
@@ -267,7 +267,7 @@ static void testXnuStage3MmioEe1AndEe0(void)
     IOService provider;
     QcomBusArbiter arb;
     BOOL found = FALSE;
-    PianoPolicyService *svc;
+    PolicyService *svc;
     const CallerCreds root = { TRUE, FALSE, FALSE, FALSE, FALSE };
 
     /* EE1 owner maps all 4 windows at Stage 3+3 but stays strictly read-only. */
@@ -275,29 +275,29 @@ static void testXnuStage3MmioEe1AndEe0(void)
     qcomBusArbiterReset(&arb);
     addAll4Windows(&provider);
     CHECK(bootArgsStoreInit("piano-policy=3 piano-mailbox=3", "") == TRUE);
-    svc = new PianoPolicyService();
+    svc = new PolicyService();
     CHECK(svc->init() == true);
     svc->setArbiter(&arb);
     provider.mockResetMapCount();
     CHECK(svc->start(&provider) == true);
     CHECK(provider.mockMapCount() == 4u);
-    CHECK(propU32(svc, PIANO_PROP_MAILBOX_EE0_OWNED, &found) == 0u && found == TRUE);
-    CHECK(propU32(svc, PIANO_PROP_MAILBOX_WRITABLE, &found) == 0u && found == TRUE);
-    CHECK(svc->requestNextBoot(&root, "android") == PIANO_MAILBOX_ERR_READ_ONLY);
+    CHECK(propU32(svc, MAILBOX_PROP_EE0_OWNED, &found) == 0u && found == TRUE);
+    CHECK(propU32(svc, MAILBOX_PROP_WRITABLE, &found) == 0u && found == TRUE);
+    CHECK(svc->requestNextBoot(&root, "android") == MAILBOX_ERR_READ_ONLY);
     CHECK(svc->hwAdapter()->chnlWrites() == 0u);
     svc->stop(&provider);
     svc->release();
 
     /* EE0 owner maps all 4 windows and enables writes. */
     resetWindows(QCOM_SPMI_EE_AP);
-    svc = new PianoPolicyService();
+    svc = new PolicyService();
     CHECK(svc->init() == true);
     svc->setArbiter(&arb);
     provider.mockResetMapCount();
     CHECK(svc->start(&provider) == true);
     CHECK(provider.mockMapCount() == 4u);
-    CHECK(propU32(svc, PIANO_PROP_MAILBOX_EE0_OWNED, &found) == 1u && found == TRUE);
-    CHECK(propU32(svc, PIANO_PROP_MAILBOX_WRITABLE, &found) == 1u && found == TRUE);
+    CHECK(propU32(svc, MAILBOX_PROP_EE0_OWNED, &found) == 1u && found == TRUE);
+    CHECK(propU32(svc, MAILBOX_PROP_WRITABLE, &found) == 1u && found == TRUE);
     svc->stop(&provider);
     svc->release();
     provider.free();
@@ -310,7 +310,7 @@ static void testXnuStage3ControlAndMailboxRoundTrip(void)
     IOService dispEntry;
     IOService thermEntry;
     QcomBusArbiter arb;
-    PianoPolicyService *svc;
+    PolicyService *svc;
     PolicyInputs in = {};
     PolicyOutputs out = {};
     CHAR8 obsBuf[512];
@@ -326,7 +326,7 @@ static void testXnuStage3ControlAndMailboxRoundTrip(void)
     archTimerHostSetTicks(0u);
     CHECK(bootArgsStoreInit("piano-policy=3 piano-mailbox=3", "") == TRUE);
 
-    pianopolicy::HwAdapterIo io = {};
+    policy_svc::HwAdapterIo io = {};
     io.spmi.ctx = &gXnuSpmi;
     io.spmi.rd32 = &xnuSpmiRdTracked;
     io.spmi.wr32 = &xnuSpmiWrTracked;
@@ -334,24 +334,24 @@ static void testXnuStage3ControlAndMailboxRoundTrip(void)
     io.allowWrites = TRUE;
     io.arbiter = &arb;
 
-    svc = new PianoPolicyService();
+    svc = new PolicyService();
     CHECK(svc->init() == true);
     svc->setSpmiIo(&io);
     CHECK(svc->start(&provider) == true);
 
     /* Dual-boot requests via string names + property publication + power-off clear. */
-    CHECK(svc->requestNextBoot(&unprivCreds, "macos") == PIANO_MAILBOX_ERR_PERM);
-    CHECK(svc->requestNextBoot(&consoleCreds, "linux") == PIANO_MAILBOX_ERR_INVALID_TARGET);
-    CHECK(svc->requestNextBoot(&consoleCreds, "macos") == PIANO_MAILBOX_OK);
-    CHECK(propStr(svc, PIANO_PROP_MAILBOX_PENDING) != nullptr &&
-          strcmp(propStr(svc, PIANO_PROP_MAILBOX_PENDING), "macos") == 0);
-    CHECK(svc->clearPendingBoot(&consoleCreds) == PIANO_MAILBOX_OK);
-    CHECK(svc->getProperty(PIANO_PROP_MAILBOX_PENDING) == nullptr);
-    CHECK(svc->requestNextBoot(&consoleCreds, "fastboot") == PIANO_MAILBOX_OK);
-    CHECK(propStr(svc, PIANO_PROP_MAILBOX_PENDING) != nullptr &&
-          strcmp(propStr(svc, PIANO_PROP_MAILBOX_PENDING), "fastboot") == 0);
+    CHECK(svc->requestNextBoot(&unprivCreds, "macos") == MAILBOX_ERR_PERM);
+    CHECK(svc->requestNextBoot(&consoleCreds, "linux") == MAILBOX_ERR_INVALID_TARGET);
+    CHECK(svc->requestNextBoot(&consoleCreds, "macos") == MAILBOX_OK);
+    CHECK(propStr(svc, MAILBOX_PROP_PENDING) != nullptr &&
+          strcmp(propStr(svc, MAILBOX_PROP_PENDING), "macos") == 0);
+    CHECK(svc->clearPendingBoot(&consoleCreds) == MAILBOX_OK);
+    CHECK(svc->getProperty(MAILBOX_PROP_PENDING) == nullptr);
+    CHECK(svc->requestNextBoot(&consoleCreds, "fastboot") == MAILBOX_OK);
+    CHECK(propStr(svc, MAILBOX_PROP_PENDING) != nullptr &&
+          strcmp(propStr(svc, MAILBOX_PROP_PENDING), "fastboot") == 0);
     CHECK(svc->handleSystemWillPowerOff() == true);
-    CHECK(svc->getProperty(PIANO_PROP_MAILBOX_PENDING) == nullptr);
+    CHECK(svc->getProperty(MAILBOX_PROP_PENDING) == nullptr);
     CHECK(gXnuSpmi.sdam[0x50] == 0u && gXnuSpmi.sdam[0x51] == 0u);
 
     /* Cross-driver IORegistry property ingestion (no L3 includes). */
@@ -364,7 +364,7 @@ static void testXnuStage3ControlAndMailboxRoundTrip(void)
     CHECK(in.displayKnown == TRUE && in.displayOn == TRUE);
     CHECK(in.thermalKnown == TRUE && in.thermalPressure == 0u);
     in.sleepCapable = TRUE;
-    in.wakeMask = PIANO_WAKE_LID | PIANO_WAKE_POWER_KEY;
+    in.wakeMask = POLICY_WAKE_LID | POLICY_WAKE_POWER_KEY;
     CHECK(svc->evaluatePolicy(&in, 100u, &out) == true);
 
     /* callPlatformFunction (const char* and OSSymbol*). */
@@ -377,27 +377,27 @@ static void testXnuStage3ControlAndMailboxRoundTrip(void)
     perfSym->release();
     UINT32 heldMs = 100u;
     PolicyOutputs keyOut = {};
-    CHECK(svc->callPlatformFunction(PIANO_PFN_POLICY_POWER_KEY, false, &heldMs, &keyOut,
+    CHECK(svc->callPlatformFunction(POLICY_PFN_POWER_KEY, false, &heldMs, &keyOut,
                                     0, 0) == kIOReturnSuccess);
 
-    /* PIANO_PFN_POLICY_OBSERVE: root-only read-only gating. */
-    CHECK(svc->callPlatformFunction(PIANO_PFN_POLICY_OBSERVE, false, 0, 0, 0, 0) ==
+    /* POLICY_PFN_OBSERVE: root-only read-only gating. */
+    CHECK(svc->callPlatformFunction(POLICY_PFN_OBSERVE, false, 0, 0, 0, 0) ==
           kIOReturnBadArgument);
     obsReq = { FALSE, FALSE, obsBuf, (UINT32)sizeof(obsBuf), 0u };
-    CHECK(svc->callPlatformFunction(PIANO_PFN_POLICY_OBSERVE, false, &obsReq, 0, 0, 0) ==
+    CHECK(svc->callPlatformFunction(POLICY_PFN_OBSERVE, false, &obsReq, 0, 0, 0) ==
           kIOReturnNotPermitted);
     obsReq = { TRUE, TRUE, obsBuf, (UINT32)sizeof(obsBuf), 0u };
-    CHECK(svc->callPlatformFunction(PIANO_PFN_POLICY_OBSERVE, false, &obsReq, 0, 0, 0) ==
+    CHECK(svc->callPlatformFunction(POLICY_PFN_OBSERVE, false, &obsReq, 0, 0, 0) ==
           kIOReturnNotPermitted);
     obsReq = { TRUE, FALSE, obsBuf, (UINT32)sizeof(obsBuf), 0u };
-    CHECK(svc->callPlatformFunction(PIANO_PFN_POLICY_OBSERVE, false, &obsReq, 0, 0, 0) ==
+    CHECK(svc->callPlatformFunction(POLICY_PFN_OBSERVE, false, &obsReq, 0, 0, 0) ==
           kIOReturnSuccess);
     CHECK(obsReq.outLen > 0u && strstr(obsBuf, "board=piano\n") != nullptr);
     CHECK(svc->callPlatformFunction("piano-unknown-policy-fn", false, 0, 0, 0, 0) ==
           kIOReturnUnsupported);
 
     svc->stop(&provider);
-    CHECK(piano_policy_stage() == DRV_STAGE_INERT);
+    CHECK(policy_stage() == DRV_STAGE_INERT);
     CHECK(svc->callPlatformFunction(CROSS_PFN_SLEEP_CANCEL, false, 0, 0, 0, 0) ==
           kIOReturnNotReady);
     svc->release();
@@ -411,7 +411,7 @@ static void testXnuStage3ControlAndMailboxRoundTrip(void)
     static UINT32 tiny[16];
     addWindow(&badProvider, 0u, tiny, sizeof(tiny), QCOM_SOC_SPMI_CORE_BASE);
     CHECK(bootArgsStoreInit("piano-policy=1", "") == TRUE);
-    svc = new PianoPolicyService();
+    svc = new PolicyService();
     CHECK(svc->init() == true);
     badProvider.mockResetMapCount();
     CHECK(svc->start(&badProvider) == false);

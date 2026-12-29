@@ -43,11 +43,11 @@ BSD-2-Clause-Patent）说明了它为什么存在：`IOTimeSyncClockManager` 从
 |---|---|
 | 特性开关 | `FEATURE_SW_NULL_ETH`，boot-arg `piano-nulleth`，默认 `0` (`DRV_STAGE_INERT`) |
 | 固定 MAC | `{ 0x02, 0x50, 0x49, 0x41, 0x4E, 0x01 }`，本地管理、单播（首字节 bit1=1、bit0=0） |
-| 链路速率 | `PIANO_NULLETH_LINK_SPEED = 1000000000ULL`（1 Gbps 全双工） |
-| 特性标志 | `PIANO_NULLETH_FEATURE_NO_BSD_WAIT = 0x001`（`kIONetworkFeatureNoBSDWait`） |
-| link status | `PIANO_NULLETH_LINK_STATUS_VALID = 0x1`（`IFM_AVALID`）、`ACTIVE = 0x2`（`IFM_ACTIVE`） |
-| 平台函数 | `PIANO_NULLETH_PFN_STAND_DOWN = "PianoNullEthernetStandDown"` |
-| IOKit 匹配 | `PianoNullEthernetService` / `PianoBoardNub` / `"xiaomi,piano-nulleth"`（`BootstrapDevices.def` 已声明，probeScore 1000） |
+| 链路速率 | `NULLETH_LINK_SPEED = 1000000000ULL`（1 Gbps 全双工） |
+| 特性标志 | `NULLETH_FEATURE_NO_BSD_WAIT = 0x001`（`kIONetworkFeatureNoBSDWait`） |
+| link status | `NULLETH_LINK_STATUS_VALID = 0x1`（`IFM_AVALID`）、`ACTIVE = 0x2`（`IFM_ACTIVE`） |
+| 平台函数 | `NULLETH_PFN_STAND_DOWN = "PianoNullEthernetStandDown"` |
+| IOKit 匹配 | `NullEthernetService` / `BoardNub` / `"xiaomi,piano-nulleth"`（`BootstrapDevices.def` 已声明，probeScore 1000） |
 
 `BootstrapDevices.def` 已发布 0 MMIO 窗口的 `piano-nulleth` nub 以及对应 personality；本模块
 不修改共享文件，也不包含 Bootstrap。
@@ -57,7 +57,7 @@ BSD-2-Clause-Patent）说明了它为什么存在：`IOTimeSyncClockManager` 从
 `featureGetStage(FEATURE_SW_NULL_ETH)` 从 Contracts 的统一 boot-args 存储读取；缺省、非法或越界值
 一律回退为 INERT（由 Contracts 保证，本模块再显式校验一次）。
 
-| Stage | 核心 `piano_nulleth_init()` | `active` | `linkUp` | `IOLinkStatus` | XNU `probe()` / `start()` |
+| Stage | 核心 `nulleth_init()` | `active` | `linkUp` | `IOLinkStatus` | XNU `probe()` / `start()` |
 |---|---|---|---|---|---|
 | 0 `INERT`（默认） | 返回 `TRUE`，stage 保持 INERT | `FALSE` | `FALSE` | VALID | `probe()` 返回 `nullptr`；`start()` 返回 `false`，且 **0 次** `mapDeviceMemoryWithIndex()` |
 | 1 `SURVEY` | 校验固定 MAC/config（单播、本地管理、6 字节、速率/特性标志非零），不碰硬件 | `FALSE` | `FALSE` | VALID | 匹配（score 1000）、`start()` 发布属性并 `registerService()` |
@@ -68,26 +68,26 @@ BSD-2-Clause-Patent）说明了它为什么存在：`IOTimeSyncClockManager` 从
 
 - nub 窗口数为 0，服务自身从不调用 `mapDeviceMemoryWithIndex()` / `getDeviceMemoryWithIndex()`。
   XNU `start()` 在 stage 0 于 `IOService::start()` 之前直接拒绝，`probe()` 也在任何映射之前拒绝。
-- `piano_nulleth_drop_tx()` 只在 stage 3（`active && linkUp`）递增并返回新的累计值；其他阶段返回当前
-  值不变。`piano_nulleth_stop()` / stand-down 之后不再计数，但累计值保留。
-- stage 0 的 `piano_nulleth_init()` 返回 `TRUE`（无事可做，与同级 L3 `Backlight` 的约定一致）；
+- `nulleth_drop_tx()` 只在 stage 3（`active && linkUp`）递增并返回新的累计值；其他阶段返回当前
+  值不变。`nulleth_stop()` / stand-down 之后不再计数，但累计值保留。
+- stage 0 的 `nulleth_init()` 返回 `TRUE`（无事可做，与同级 L3 `Backlight` 的约定一致）；
   "stage 0 拒绝"由 XNU `probe()`/`start()` 与 `init()` 的锁存检查保证。
 
 ## 5. 启动级 `stoodDown` 锁存
 
-- `piano_nulleth_stand_down()` 或 `callPlatformFunction("PianoNullEthernetStandDown", ...)`
+- `nulleth_stand_down()` 或 `callPlatformFunction("PianoNullEthernetStandDown", ...)`
   把 `.bss` 全局 `gStoodDown` 置 `TRUE`，同步把 `active`/`linkUp` 置 `FALSE`、stage 置 INERT。
-- 锁存期间 `piano_nulleth_init()` 返回 `FALSE`；XNU `init()` 返回 `false`、`probe()` 返回
+- 锁存期间 `nulleth_init()` 返回 `FALSE`；XNU `init()` 返回 `false`、`probe()` 返回
   `nullptr`、`start()` 返回 `false`——任何 `IOResources` 重新匹配/新实例都不能重新认领 en0。
-- `piano_nulleth_stop()`（XNU `stop()`/`free()` 调用）只关闭运行时状态（active/link/ stage），
+- `nulleth_stop()`（XNU `stop()`/`free()` 调用）只关闭运行时状态（active/link/ stage），
   **不清除** `gStoodDown`，也不清 TX 累计值。
-- 只有显式的 `piano_nulleth_reset()`（供主机测试/重新初始化）清除锁存、stage 与 TX 累计值。
+- 只有显式的 `nulleth_reset()`（供主机测试/重新初始化）清除锁存、stage 与 TX 累计值。
 - 与参考实现的差异：参考实现的 `callPlatformFunction` 在 `fInterface == nullptr` 时直接返回
   `kIOReturnSuccess` 而不置 `sStoodDown`；本实现按规格"调用即置锁存"，即使服务尚未 `start()`。
 
 ## 6. IORegistry 属性
 
-在 `PianoNullEthernetService`（`this`）上发布：
+在 `NullEthernetService`（`this`）上发布：
 
 | 属性 | 类型 | 值 |
 |---|---|---|
@@ -105,21 +105,21 @@ BSD-2-Clause-Patent）说明了它为什么存在：`IOTimeSyncClockManager` 从
 
 ## 7. XNU 适配层与 `callPlatformFunction`
 
-`class PianoNullEthernetService : public IOService`（`OSDeclareDefaultStructors` /
-`OSDefineMetaClassAndStructors(PianoNullEthernetService, IOService)`）：
+`class NullEthernetService : public IOService`（`OSDeclareDefaultStructors` /
+`OSDefineMetaClassAndStructors(NullEthernetService, IOService)`）：
 
-- `init(dictionary)`：先 `IOService::init()`；若 `piano_nulleth_is_stood_down()` 为真则返回 `false`
+- `init(dictionary)`：先 `IOService::init()`；若 `nulleth_is_stood_down()` 为真则返回 `false`
   （拒绝同一启动内创建新实例）。
 - `probe(provider, score)`：`provider == nullptr`、锁存已置或 `featureGetStage == INERT` 时返回
   `nullptr`；否则 `*score = 1000` 并返回 `this`。全程零 map。
 - `start(provider)`：`provider == nullptr` / 锁存 / stage 0 时返回 `false`；已启动则幂等返回 `true`。
-  否则 `IOService::start()` → `piano_nulleth_init()` → 发布属性 → `registerService()`。任一发布失败
+  否则 `IOService::start()` → `nulleth_init()` → 发布属性 → `registerService()`。任一发布失败
   调用 `stop(provider)` 并返回 `false`。
-- `stop(provider)`：`piano_nulleth_stop()`（保留锁存与 TX 累计）→ 刷新状态属性 →
+- `stop(provider)`：`nulleth_stop()`（保留锁存与 TX 累计）→ 刷新状态属性 →
   `IOService::stop(provider)`。
-- `free()`：`piano_nulleth_stop()`（保留锁存）→ `IOService::free()`。不释放/清空锁存。
+- `free()`：`nulleth_stop()`（保留锁存）→ `IOService::free()`。不释放/清空锁存。
 - `callPlatformFunction(const OSSymbol *, ...)` 与 `callPlatformFunction(const char *, ...)`：
-  函数名等于 `"PianoNullEthernetStandDown"` 时执行 `standDown()`：`piano_nulleth_stand_down()`、
+  函数名等于 `"PianoNullEthernetStandDown"` 时执行 `standDown()`：`nulleth_stand_down()`、
   刷新状态属性、撤销服务（`NullEthernetWithdraw(this)`，见下）、`started_ = false`，返回
   `kIOReturnSuccess`。未知名字（以及 `nullptr`）委托给 `IOService::callPlatformFunction`
   （mock 对未知 C 字符串返回 `kIOReturnUnsupported`、对空 `OSSymbol` 返回
@@ -133,7 +133,7 @@ BSD-2-Clause-Patent）说明了它为什么存在：`IOTimeSyncClockManager` 从
   内核集成若提供 `unregisterService()` 会自动走前者。这也解释了为什么本模块能在
   `clang++ -fsyntax-only` 的真实 Kernel.framework 头文件下编译通过。
 
-服务不持有任何 `IOMemoryMap`/`IODeviceMemory`，也没有 `#ifdef PIANO_HOST_TEST` 之类的分支。
+服务不持有任何 `IOMemoryMap`/`IODeviceMemory`，也没有 `#ifdef NULLETH_HOST_TEST` 之类的分支。
 
 ## 8. 与参考实现（mccding/PianoNullEthernet）的对照与发现
 
@@ -156,7 +156,7 @@ BSD-2-Clause-Patent）说明了它为什么存在：`IOTimeSyncClockManager` 从
     `IOTimeSyncRootService` 的 gate（descriptor 在 `tooling/k27/kext/PianoNullEthernet.json`）。
 - 本 L4 实现保留上述固定 MAC / 1 Gbps / 内置 / NoBSDWait / 启动级锁存 / TX 丢弃计数语义；由于
   `mock_xnu` 没有 IONetworkFamily，且本模块必须能在宿主与内核两种构建中编译，接口层改为在
-  `PianoNullEthernetService` 上发布属性。`publishResource("PianoNullEthernet")`、
+  `NullEthernetService` 上发布属性。`publishResource("PianoNullEthernet")`、
   `IONetworkMedium` 字典、`attachInterface`/`detachInterface` 未在本模块复现——后续把本服务接入
   `IOEthernetController`（或 IONetworkFamily 适配器）时，必须同时接上 resource gate 与接口
   同步 detach，否则 TimeSync 放行与 en0 让位语义不完整。
@@ -170,9 +170,9 @@ BSD-2-Clause-Patent）说明了它为什么存在：`IOTimeSyncClockManager` 从
 
 | 文件 | 内容 |
 |---|---|
-| `NullEthernetService.h` | C/C++ 兼容 ABI：常量、属性/平台函数键名、`piano_nulleth_*` 15 个函数 |
+| `NullEthernetService.h` | C/C++ 兼容 ABI：常量、属性/平台函数键名、`nulleth_*` 15 个函数 |
 | `NullEthernetService.cpp` | 固定 MAC/速率/特性常量、stage 状态机、boot-wide 锁存、TX 丢弃计数（零堆、零静态构造器） |
-| `xnu/NullEthernetXnu.h` | `PianoNullEthernetService : IOService` 声明（核心与 XNU 测试共享同一类布局） |
+| `xnu/NullEthernetXnu.h` | `NullEthernetService : IOService` 声明（核心与 XNU 测试共享同一类布局） |
 | `xnu/NullEthernetXnu.cpp` | IOService 生命周期、属性发布、两个 `callPlatformFunction` 重载、stand-down |
 | `build.mk` | `DEPS := Common Contracts Board`、`SRCS`/`KERNEL_SRCS`、15 个 `EXPORTS` |
 | `tests/nulleth_test.cpp` | 核心状态机 + 常量 + 锁存/stop/reset/TX 计数主机测试（ASan/UBSan） |

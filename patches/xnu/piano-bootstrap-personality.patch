@@ -10,8 +10,8 @@ diff --git a/iokit/KernelConfigTables.cpp b/iokit/KernelConfigTables.cpp
      "   }"
  #endif
 +    "   ,{"
-+    "     'IOClass'         = PianoBootstrapService;"
-+    "     'IOMatchCategory' = PianoBootstrapService;"
++    "     'IOClass'         = BootstrapService;"
++    "     'IOMatchCategory' = BootstrapService;"
 +    "     'IOProviderClass' = IOPlatformExpert;"
 +    "     'IOProbeScore'    = 1000:32;"
 +    "   }"

@@ -6,7 +6,7 @@
 #include "types.h"
 #include "PolicyHwAdapter.h"
 
-namespace pianopolicy {
+namespace policy_svc {
 
 namespace {
 
@@ -462,4 +462,4 @@ VOID HwAdapter::ArbiterDelayUs(VOID *ctx, UINT32 microseconds)
 #endif
 }
 
-} /* namespace pianopolicy */
+} /* namespace policy_svc */

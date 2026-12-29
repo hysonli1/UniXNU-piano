@@ -8,8 +8,8 @@
  *                              (CORE, CNFG0, OBSRVR); map optional [3] (CHNLS) ONLY when
  *                              BOTH FEATURE_SW_POLICY and FEATURE_SW_MAILBOX are
  *                              DRV_STAGE_ACTIVE; bind PolicyHwAdapter; call
- *                              piano_policy_init(); publish state; registerService().
- *   stop()/free()           -> piano_policy_reset(), unbind ops, reset adapter, release
+ *                              policy_init(); publish state; registerService().
+ *   stop()/free()           -> policy_reset(), unbind ops, reset adapter, release
  *                              all IOMemoryMaps cleanly.
  *
  * Zero static SYSCTL_* macros; zero L3 driver or sibling service includes.
@@ -37,7 +37,7 @@
 #include "../PolicyHwAdapter.h"
 #include "PolicyXnu.h"
 
-OSDefineMetaClassAndStructors(PianoPolicyService, IOService)
+OSDefineMetaClassAndStructors(PolicyService, IOService)
 
 namespace {
 
@@ -102,13 +102,13 @@ bool readEntryU32(IORegistryEntry *entry, const char *key, UINT32 *out)
 
 IOReturn observeRcToIOReturn(INT32 rc)
 {
-    if (rc == PIANO_OBSERVE_OK) {
+    if (rc == OBSERVE_OK) {
         return kIOReturnSuccess;
     }
-    if (rc == PIANO_OBSERVE_ERR_PERM || rc == PIANO_OBSERVE_ERR_RO) {
+    if (rc == OBSERVE_ERR_PERM || rc == OBSERVE_ERR_RO) {
         return kIOReturnNotPermitted;
     }
-    if (rc == PIANO_OBSERVE_ERR_NOT_READY) {
+    if (rc == OBSERVE_ERR_NOT_READY) {
         return kIOReturnNotReady;
     }
     return kIOReturnBadArgument;
@@ -116,7 +116,7 @@ IOReturn observeRcToIOReturn(INT32 rc)
 
 } /* namespace */
 
-bool PianoPolicyService::init(OSDictionary *dictionary)
+bool PolicyService::init(OSDictionary *dictionary)
 {
     if (!IOService::init(dictionary)) {
         return false;
@@ -132,17 +132,17 @@ bool PianoPolicyService::init(OSDictionary *dictionary)
     return true;
 }
 
-void PianoPolicyService::free()
+void PolicyService::free()
 {
-    piano_policy_reset();
-    piano_policy_bind_ops(nullptr);
+    policy_reset();
+    policy_bind_ops(nullptr);
     adapter_.reset();
     releaseMaps();
     started_ = false;
     IOService::free();
 }
 
-IOService *PianoPolicyService::probe(IOService *provider, SInt32 *score)
+IOService *PolicyService::probe(IOService *provider, SInt32 *score)
 {
     if (provider == nullptr) {
         return nullptr;
@@ -156,7 +156,7 @@ IOService *PianoPolicyService::probe(IOService *provider, SInt32 *score)
     return this;
 }
 
-bool PianoPolicyService::mapWindow(IOService *provider, unsigned int index,
+bool PolicyService::mapWindow(IOService *provider, unsigned int index,
                                    UINT32 minSize, IOMemoryMap **outMap)
 {
     if (provider == nullptr || outMap == nullptr || index >= kWindowCount) {
@@ -178,7 +178,7 @@ bool PianoPolicyService::mapWindow(IOService *provider, unsigned int index,
     return true;
 }
 
-void PianoPolicyService::releaseMaps()
+void PolicyService::releaseMaps()
 {
     for (unsigned int i = 0u; i < kWindowCount; ++i) {
         if (maps_[i] != nullptr) {
@@ -188,7 +188,7 @@ void PianoPolicyService::releaseMaps()
     }
 }
 
-bool PianoPolicyService::start(IOService *provider)
+bool PolicyService::start(IOService *provider)
 {
     if (provider == nullptr) {
         return false;
@@ -214,7 +214,7 @@ bool PianoPolicyService::start(IOService *provider)
     adapter_.reset();
 
     if (hasIoOverride_) {
-        pianopolicy::HwAdapterIo io = ioOverride_;
+        policy_svc::HwAdapterIo io = ioOverride_;
         io.allowWrites = (allowWrites != FALSE && io.allowWrites != FALSE) ? TRUE : FALSE;
         if (io.arbiter == nullptr) {
             io.arbiter = arbiterOverride_;
@@ -224,17 +224,17 @@ bool PianoPolicyService::start(IOService *provider)
             return false;
         }
     } else {
-        if (!mapWindow(provider, kWinSpmiCore, pianopolicy::kMinSpmiCoreSize,
+        if (!mapWindow(provider, kWinSpmiCore, policy_svc::kMinSpmiCoreSize,
                        &maps_[kWinSpmiCore]) ||
-            !mapWindow(provider, kWinSpmiCnfg0, pianopolicy::kMinSpmiCnfgSize,
+            !mapWindow(provider, kWinSpmiCnfg0, policy_svc::kMinSpmiCnfgSize,
                        &maps_[kWinSpmiCnfg0]) ||
-            !mapWindow(provider, kWinSpmiObsrvr, pianopolicy::kMinSpmiObsrvrSize,
+            !mapWindow(provider, kWinSpmiObsrvr, policy_svc::kMinSpmiObsrvrSize,
                        &maps_[kWinSpmiObsrvr])) {
             stop(provider);
             return false;
         }
 
-        pianopolicy::HwAdapterConfig config = {};
+        policy_svc::HwAdapterConfig config = {};
         config.coreBase = reinterpret_cast<VOID *>(maps_[kWinSpmiCore]->getVirtualAddress());
         config.coreSize = PolicyWindowSize(maps_[kWinSpmiCore]->getLength());
         config.cnfgBase = reinterpret_cast<VOID *>(maps_[kWinSpmiCnfg0]->getVirtualAddress());
@@ -247,7 +247,7 @@ bool PianoPolicyService::start(IOService *provider)
         if (allowWrites != FALSE &&
             provider->getDeviceMemoryWithIndex(kWinSpmiChnls) != nullptr) {
             IOMemoryMap *chnlsMap = nullptr;
-            if (mapWindow(provider, kWinSpmiChnls, pianopolicy::kMinSpmiChnlsSize,
+            if (mapWindow(provider, kWinSpmiChnls, policy_svc::kMinSpmiChnlsSize,
                           &chnlsMap)) {
                 maps_[kWinSpmiChnls] = chnlsMap;
                 config.chnlsBase = reinterpret_cast<VOID *>(chnlsMap->getVirtualAddress());
@@ -268,8 +268,8 @@ bool PianoPolicyService::start(IOService *provider)
         }
     }
 
-    piano_policy_bind_ops(adapter_.platformOps());
-    if (piano_policy_init() == FALSE) {
+    policy_bind_ops(adapter_.platformOps());
+    if (policy_init() == FALSE) {
         stop(provider);
         return false;
     }
@@ -280,17 +280,17 @@ bool PianoPolicyService::start(IOService *provider)
     return true;
 }
 
-void PianoPolicyService::stop(IOService *provider)
+void PolicyService::stop(IOService *provider)
 {
-    piano_policy_reset();
-    piano_policy_bind_ops(nullptr);
+    policy_reset();
+    policy_bind_ops(nullptr);
     adapter_.reset();
     releaseMaps();
     started_ = false;
     IOService::stop(provider);
 }
 
-bool PianoPolicyService::publishNumber(const char *key, UINT32 value)
+bool PolicyService::publishNumber(const char *key, UINT32 value)
 {
     if (key == nullptr) {
         return false;
@@ -304,7 +304,7 @@ bool PianoPolicyService::publishNumber(const char *key, UINT32 value)
     return ok;
 }
 
-bool PianoPolicyService::publishString(const char *key, const char *value)
+bool PolicyService::publishString(const char *key, const char *value)
 {
     if (key == nullptr || value == nullptr) {
         return false;
@@ -318,58 +318,52 @@ bool PianoPolicyService::publishString(const char *key, const char *value)
     return ok;
 }
 
-void PianoPolicyService::clearProperty(const char *key)
+void PolicyService::clearProperty(const char *key)
 {
     if (key == nullptr) {
         return;
     }
-#if defined(PIANO_MOCK_IOKIT_IOSERVICE_H)
-    if (properties_ != nullptr) {
-        (void)properties_->removeObject(key);
-    }
-#else
     removeProperty(key);
-#endif
 }
 
-void PianoPolicyService::publishState()
+void PolicyService::publishState()
 {
     PolicySnapshot snap = {};
-    if (piano_policy_get_snapshot(&snap) == FALSE) {
+    if (policy_get_snapshot(&snap) == FALSE) {
         return;
     }
 
-    (void)publishNumber(PIANO_PROP_POLICY_STAGE, (UINT32)snap.stage);
-    (void)publishNumber(PIANO_PROP_MAILBOX_STAGE, (UINT32)snap.mailboxStage);
-    (void)publishNumber(PIANO_PROP_MAILBOX_HAVE_ANDROID,
-                        ((snap.mailbox.installedOsMask & PIANO_BOOT_OS_ANDROID) != 0u)
+    (void)publishNumber(POLICY_PROP_STAGE, (UINT32)snap.stage);
+    (void)publishNumber(MAILBOX_PROP_STAGE, (UINT32)snap.mailboxStage);
+    (void)publishNumber(MAILBOX_PROP_HAVE_ANDROID,
+                        ((snap.mailbox.installedOsMask & BOOT_OS_ANDROID) != 0u)
                             ? 1u
                             : 0u);
-    (void)publishNumber(PIANO_PROP_MAILBOX_HAVE_MACOS,
-                        ((snap.mailbox.installedOsMask & PIANO_BOOT_OS_MACOS) != 0u)
+    (void)publishNumber(MAILBOX_PROP_HAVE_MACOS,
+                        ((snap.mailbox.installedOsMask & BOOT_OS_MACOS) != 0u)
                             ? 1u
                             : 0u);
-    (void)publishNumber(PIANO_PROP_MAILBOX_WRITABLE,
+    (void)publishNumber(MAILBOX_PROP_WRITABLE,
                         (snap.mailbox.writable != FALSE) ? 1u : 0u);
-    (void)publishNumber(PIANO_PROP_MAILBOX_EE0_OWNED,
+    (void)publishNumber(MAILBOX_PROP_EE0_OWNED,
                         (snap.mailbox.ee0Owned != FALSE) ? 1u : 0u);
-    (void)publishNumber(PIANO_PROP_POLICY_PROFILE, (UINT32)snap.outputs.thermalProfile);
-    (void)publishNumber(PIANO_PROP_POLICY_GPU_CEILING, snap.outputs.gpuCeilingKhz);
-    (void)publishNumber(PIANO_PROP_POLICY_DARK_IDLE, snap.outputs.darkIdleMask);
-    (void)publishNumber(PIANO_PROP_POLICY_CLAMSHELL_ALLOW,
+    (void)publishNumber(POLICY_PROP_PROFILE, (UINT32)snap.outputs.thermalProfile);
+    (void)publishNumber(POLICY_PROP_GPU_CEILING, snap.outputs.gpuCeilingKhz);
+    (void)publishNumber(POLICY_PROP_DARK_IDLE, snap.outputs.darkIdleMask);
+    (void)publishNumber(POLICY_PROP_CLAMSHELL_ALLOW,
                         (snap.outputs.clamshellSleepAllowed != FALSE) ? 1u : 0u);
-    (void)publishNumber(PIANO_PROP_POLICY_OBSERVE_READY,
+    (void)publishNumber(POLICY_PROP_OBSERVE_READY,
                         (snap.stage == DRV_STAGE_ACTIVE) ? 1u : 0u);
 
-    const CHAR8 *pending = pianopolicy::targetName(snap.mailbox.pendingTarget);
+    const CHAR8 *pending = policy_svc::targetName(snap.mailbox.pendingTarget);
     if (pending != nullptr) {
-        (void)publishString(PIANO_PROP_MAILBOX_PENDING, pending);
+        (void)publishString(MAILBOX_PROP_PENDING, pending);
     } else {
-        clearProperty(PIANO_PROP_MAILBOX_PENDING);
+        clearProperty(MAILBOX_PROP_PENDING);
     }
 }
 
-bool PianoPolicyService::ingestInputsFromEntries(IORegistryEntry *keyboardEntry,
+bool PolicyService::ingestInputsFromEntries(IORegistryEntry *keyboardEntry,
                                                  IORegistryEntry *displayEntry,
                                                  IORegistryEntry *thermalEntry,
                                                  PolicyInputs *out) const
@@ -408,70 +402,70 @@ bool PianoPolicyService::ingestInputsFromEntries(IORegistryEntry *keyboardEntry,
     return true;
 }
 
-bool PianoPolicyService::evaluatePolicy(const PolicyInputs *inputs, UINT64 nowMs,
+bool PolicyService::evaluatePolicy(const PolicyInputs *inputs, UINT64 nowMs,
                                         PolicyOutputs *out)
 {
     if (!started_) {
         return false;
     }
-    const bool ok = (piano_policy_evaluate(inputs, nowMs, out) != FALSE);
+    const bool ok = (policy_evaluate(inputs, nowMs, out) != FALSE);
     publishState();
     return ok;
 }
 
-INT32 PianoPolicyService::requestNextBoot(const CallerCreds *creds,
+INT32 PolicyService::requestNextBoot(const CallerCreds *creds,
                                           const CHAR8 *targetNameStr)
 {
     if (!started_) {
-        return PIANO_MAILBOX_ERR_NOT_READY;
+        return MAILBOX_ERR_NOT_READY;
     }
-    PianoBootTarget target = PIANO_BOOT_TARGET_NONE;
-    if (pianopolicy::parseTargetName(targetNameStr, &target) == FALSE) {
-        return PIANO_MAILBOX_ERR_INVALID_TARGET;
+    BootTarget target = BOOT_TARGET_NONE;
+    if (policy_svc::parseTargetName(targetNameStr, &target) == FALSE) {
+        return MAILBOX_ERR_INVALID_TARGET;
     }
-    const INT32 rc = piano_mailbox_request_next(creds, target);
+    const INT32 rc = mailbox_request_next(creds, target);
     publishState();
     return rc;
 }
 
-INT32 PianoPolicyService::clearPendingBoot(const CallerCreds *creds)
+INT32 PolicyService::clearPendingBoot(const CallerCreds *creds)
 {
     if (!started_) {
-        return PIANO_MAILBOX_ERR_NOT_READY;
+        return MAILBOX_ERR_NOT_READY;
     }
-    const INT32 rc = piano_mailbox_clear_pending(creds);
+    const INT32 rc = mailbox_clear_pending(creds);
     publishState();
     return rc;
 }
 
-bool PianoPolicyService::handleSystemWillPowerOff()
+bool PolicyService::handleSystemWillPowerOff()
 {
     if (!started_) {
         return true;
     }
-    const bool ok = (piano_mailbox_handle_power_off() != FALSE);
+    const bool ok = (mailbox_handle_power_off() != FALSE);
     publishState();
     return ok;
 }
 
-INT32 PianoPolicyService::readObserve(BOOL isRoot, BOOL isWrite, CHAR8 *outBuf,
+INT32 PolicyService::readObserve(BOOL isRoot, BOOL isWrite, CHAR8 *outBuf,
                                       UINT32 outCap, UINT32 *outLen)
 {
     if (!started_) {
         if (outLen != nullptr) {
             *outLen = 0u;
         }
-        return PIANO_OBSERVE_ERR_NOT_READY;
+        return OBSERVE_ERR_NOT_READY;
     }
-    return piano_observe_read(isRoot, isWrite, outBuf, outCap, outLen);
+    return observe_read(isRoot, isWrite, outBuf, outCap, outLen);
 }
 
-void PianoPolicyService::setArbiter(QcomBusArbiter *arbiter)
+void PolicyService::setArbiter(QcomBusArbiter *arbiter)
 {
     arbiterOverride_ = arbiter;
 }
 
-void PianoPolicyService::setSpmiIo(const pianopolicy::HwAdapterIo *io)
+void PolicyService::setSpmiIo(const policy_svc::HwAdapterIo *io)
 {
     if (io != nullptr) {
         ioOverride_ = *io;
@@ -482,7 +476,7 @@ void PianoPolicyService::setSpmiIo(const pianopolicy::HwAdapterIo *io)
     }
 }
 
-IOReturn PianoPolicyService::callPlatformFunction(const OSSymbol *functionName,
+IOReturn PolicyService::callPlatformFunction(const OSSymbol *functionName,
                                                   bool waitForFunction, void *param1,
                                                   void *param2, void *param3,
                                                   void *param4)
@@ -494,43 +488,43 @@ IOReturn PianoPolicyService::callPlatformFunction(const OSSymbol *functionName,
                                 param2, param3, param4);
 }
 
-IOReturn PianoPolicyService::callPlatformFunction(const char *functionName,
+IOReturn PolicyService::callPlatformFunction(const char *functionName,
                                                   bool waitForFunction, void *param1,
                                                   void *param2, void *param3,
                                                   void *param4)
 {
     if (PolicyStrEq(functionName, CROSS_PFN_SLEEP_CANCEL) != FALSE) {
-        if (!started_ || (piano_policy_stage() != DRV_STAGE_INIT &&
-                          piano_policy_stage() != DRV_STAGE_ACTIVE)) {
+        if (!started_ || (policy_stage() != DRV_STAGE_INIT &&
+                          policy_stage() != DRV_STAGE_ACTIVE)) {
             return kIOReturnNotReady;
         }
-        piano_policy_sleep_cancel();
+        policy_sleep_cancel();
         publishState();
         return kIOReturnSuccess;
     }
 
     if (PolicyStrEq(functionName, CROSS_PFN_PERF_INPUT) != FALSE) {
-        if (!started_ || piano_policy_stage() != DRV_STAGE_ACTIVE) {
+        if (!started_ || policy_stage() != DRV_STAGE_ACTIVE) {
             return kIOReturnNotReady;
         }
         const UINT32 durationMs =
             (param1 != nullptr) ? *reinterpret_cast<const UINT32 *>(param1)
-                                : pianopolicy::kDefaultPerfBoostMs;
-        if (piano_policy_perf_input(durationMs, 0u) == FALSE) {
+                                : policy_svc::kDefaultPerfBoostMs;
+        if (policy_perf_input(durationMs, 0u) == FALSE) {
             return kIOReturnError;
         }
         publishState();
         return kIOReturnSuccess;
     }
 
-    if (PolicyStrEq(functionName, PIANO_PFN_POLICY_POWER_KEY) != FALSE) {
-        if (!started_ || piano_policy_stage() != DRV_STAGE_ACTIVE) {
+    if (PolicyStrEq(functionName, POLICY_PFN_POWER_KEY) != FALSE) {
+        if (!started_ || policy_stage() != DRV_STAGE_ACTIVE) {
             return kIOReturnNotReady;
         }
         const UINT32 heldMs =
             (param1 != nullptr) ? *reinterpret_cast<const UINT32 *>(param1) : 0u;
         PolicyOutputs outputs = {};
-        if (piano_policy_handle_power_key(heldMs, 0u, &outputs) == FALSE) {
+        if (policy_handle_power_key(heldMs, 0u, &outputs) == FALSE) {
             return kIOReturnError;
         }
         if (param2 != nullptr) {
@@ -540,7 +534,7 @@ IOReturn PianoPolicyService::callPlatformFunction(const char *functionName,
         return kIOReturnSuccess;
     }
 
-    if (PolicyStrEq(functionName, PIANO_PFN_POLICY_OBSERVE) != FALSE) {
+    if (PolicyStrEq(functionName, POLICY_PFN_OBSERVE) != FALSE) {
         if (param1 == nullptr) {
             return kIOReturnBadArgument;
         }
@@ -550,7 +544,7 @@ IOReturn PianoPolicyService::callPlatformFunction(const char *functionName,
             return kIOReturnNotReady;
         }
         UINT32 outLen = 0u;
-        const INT32 rc = piano_observe_read(req->isRoot, req->isWrite, req->buf, req->cap,
+        const INT32 rc = observe_read(req->isRoot, req->isWrite, req->buf, req->cap,
                                             &outLen);
         req->outLen = outLen;
         return observeRcToIOReturn(rc);

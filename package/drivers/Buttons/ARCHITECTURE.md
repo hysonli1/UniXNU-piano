@@ -85,7 +85,7 @@ Identity: non-Apple vendor `0x1AF4`, product `0x5042` (`'PB'`), location `0x5042
 
 ## XNU `IOService` wrapper (`xnu/ButtonsXnu.{h,cpp}`, `KERNEL_SRCS`)
 
-Matches `PianoBoardNub` `"xiaomi,piano-buttons"` (`package/services/Bootstrap/BootstrapDevices.def`):
+Matches `BoardNub` `"xiaomi,piano-buttons"` (`package/services/Bootstrap/BootstrapDevices.def`):
 
 - Window 0: `QCOM_SOC_SPMI_CORE_BASE` (`0x3000`, required)
 - Window 1: `QCOM_SOC_SPMI0_CNFG_BASE` (`0x4000`, required)
@@ -124,7 +124,7 @@ references (`ErhaiButtons`, `mccding/PianoInput`). No GPL or PolyForm code was c
 4. **Debounce isolation**: `ErhaiButtons` uses a single combined byte debounce state across
    all three keys; `mccding/PianoInput` and this driver track each key independently.
 5. **Service boundary**: unlike the standalone `IOHIDDevice`-embedding references, this L3
-   module stays a minimal `IOService` wrapper matching `PianoBoardNub` (same pattern as
+   module stays a minimal `IOService` wrapper matching `BoardNub` (same pattern as
    `Backlight` and `Touch`), with zero `SYSCTL_*` macros and `pollOnce(nowMs)` for the
    timer/HID consumer.
 

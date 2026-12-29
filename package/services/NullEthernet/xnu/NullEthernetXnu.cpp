@@ -26,7 +26,7 @@
 #include "../NullEthernetService.h"
 #include "NullEthernetXnu.h"
 
-OSDefineMetaClassAndStructors(PianoNullEthernetService, IOService)
+OSDefineMetaClassAndStructors(NullEthernetService, IOService)
 
 namespace {
 
@@ -87,31 +87,31 @@ bool NullEthernetPublishNumber(IOService *service, const char *key, UINT64 value
 
 } /* namespace */
 
-bool PianoNullEthernetService::init(OSDictionary *dictionary)
+bool NullEthernetService::init(OSDictionary *dictionary)
 {
     if (!IOService::init(dictionary)) {
         return false;
     }
-    if (piano_nulleth_is_stood_down() != FALSE) {
+    if (nulleth_is_stood_down() != FALSE) {
         return false; /* boot-wide latch: refuse a new instance for this boot */
     }
     started_ = false;
     return true;
 }
 
-void PianoNullEthernetService::free()
+void NullEthernetService::free()
 {
-    piano_nulleth_stop(); /* does not clear the boot-wide stand-down latch */
+    nulleth_stop(); /* does not clear the boot-wide stand-down latch */
     started_ = false;
     IOService::free();
 }
 
-IOService *PianoNullEthernetService::probe(IOService *provider, SInt32 *score)
+IOService *NullEthernetService::probe(IOService *provider, SInt32 *score)
 {
     if (provider == nullptr) {
         return nullptr;
     }
-    if (piano_nulleth_is_stood_down() != FALSE) {
+    if (nulleth_is_stood_down() != FALSE) {
         return nullptr;
     }
     if (featureGetStage(FEATURE_SW_NULL_ETH) == DRV_STAGE_INERT) {
@@ -123,12 +123,12 @@ IOService *PianoNullEthernetService::probe(IOService *provider, SInt32 *score)
     return this;
 }
 
-bool PianoNullEthernetService::start(IOService *provider)
+bool NullEthernetService::start(IOService *provider)
 {
     if (provider == nullptr) {
         return false;
     }
-    if (piano_nulleth_is_stood_down() != FALSE) {
+    if (nulleth_is_stood_down() != FALSE) {
         return false; /* en0 is Wi-Fi's for this boot */
     }
     if (featureGetStage(FEATURE_SW_NULL_ETH) == DRV_STAGE_INERT) {
@@ -140,7 +140,7 @@ bool PianoNullEthernetService::start(IOService *provider)
     if (!IOService::start(provider)) {
         return false;
     }
-    if (piano_nulleth_init() == FALSE) {
+    if (nulleth_init() == FALSE) {
         stop(provider);
         return false;
     }
@@ -153,62 +153,62 @@ bool PianoNullEthernetService::start(IOService *provider)
     return true;
 }
 
-void PianoNullEthernetService::stop(IOService *provider)
+void NullEthernetService::stop(IOService *provider)
 {
-    piano_nulleth_stop(); /* runtime off; the boot-wide stood-down latch is preserved */
+    nulleth_stop(); /* runtime off; the boot-wide stood-down latch is preserved */
     started_ = false;
     (VOID)publishState();
     IOService::stop(provider);
 }
 
-IOReturn PianoNullEthernetService::standDown()
+IOReturn NullEthernetService::standDown()
 {
-    piano_nulleth_stand_down();
+    nulleth_stand_down();
     (VOID)publishState();
     NullEthernetWithdraw(this, 0);
     started_ = false;
     return kIOReturnSuccess;
 }
 
-IOReturn PianoNullEthernetService::callPlatformFunction(const OSSymbol *functionName,
+IOReturn NullEthernetService::callPlatformFunction(const OSSymbol *functionName,
                                                         bool waitForFunction, void *param1,
                                                         void *param2, void *param3,
                                                         void *param4)
 {
     if ((functionName != nullptr) &&
         (NullEthernetStrEq(functionName->getCStringNoCopy(),
-                           PIANO_NULLETH_PFN_STAND_DOWN) != FALSE)) {
+                           NULLETH_PFN_STAND_DOWN) != FALSE)) {
         return standDown();
     }
     return IOService::callPlatformFunction(functionName, waitForFunction, param1, param2,
                                            param3, param4);
 }
 
-IOReturn PianoNullEthernetService::callPlatformFunction(const char *functionName,
+IOReturn NullEthernetService::callPlatformFunction(const char *functionName,
                                                         bool waitForFunction, void *param1,
                                                         void *param2, void *param3,
                                                         void *param4)
 {
     if ((functionName != nullptr) &&
-        (NullEthernetStrEq(functionName, PIANO_NULLETH_PFN_STAND_DOWN) != FALSE)) {
+        (NullEthernetStrEq(functionName, NULLETH_PFN_STAND_DOWN) != FALSE)) {
         return standDown();
     }
     return IOService::callPlatformFunction(functionName, waitForFunction, param1, param2,
                                            param3, param4);
 }
 
-bool PianoNullEthernetService::publishStaticProperties()
+bool NullEthernetService::publishStaticProperties()
 {
     OSData *macData;
     OSBoolean *builtin;
     bool ok = true;
 
-    macData = OSData::withBytes(piano_nulleth_mac(),
-                                (unsigned int)PIANO_NULLETH_MAC_LENGTH);
+    macData = OSData::withBytes(nulleth_mac(),
+                                (unsigned int)NULLETH_MAC_LENGTH);
     if (macData == nullptr) {
         return false;
     }
-    if (!setProperty(PIANO_NULLETH_PROP_MAC, macData)) {
+    if (!setProperty(NULLETH_PROP_MAC, macData)) {
         ok = false;
     }
     macData->release();
@@ -217,40 +217,40 @@ bool PianoNullEthernetService::publishStaticProperties()
     if (builtin == nullptr) {
         return false;
     }
-    if (!setProperty(PIANO_NULLETH_PROP_BUILTIN, builtin)) {
+    if (!setProperty(NULLETH_PROP_BUILTIN, builtin)) {
         ok = false;
     }
-    if (!NullEthernetPublishNumber(this, PIANO_NULLETH_PROP_LINK_SPEED,
-                                   piano_nulleth_link_speed(), kBits64)) {
+    if (!NullEthernetPublishNumber(this, NULLETH_PROP_LINK_SPEED,
+                                   nulleth_link_speed(), kBits64)) {
         ok = false;
     }
-    if (!NullEthernetPublishNumber(this, PIANO_NULLETH_PROP_FEATURES,
-                                   (UINT64)piano_nulleth_features(), kBits32)) {
+    if (!NullEthernetPublishNumber(this, NULLETH_PROP_FEATURES,
+                                   (UINT64)nulleth_features(), kBits32)) {
         ok = false;
     }
     return ok;
 }
 
-bool PianoNullEthernetService::publishState()
+bool NullEthernetService::publishState()
 {
     bool ok = true;
 
-    if (!NullEthernetPublishNumber(this, PIANO_NULLETH_PROP_LINK_STATUS,
-                                   (UINT64)piano_nulleth_link_status(), kBits32)) {
+    if (!NullEthernetPublishNumber(this, NULLETH_PROP_LINK_STATUS,
+                                   (UINT64)nulleth_link_status(), kBits32)) {
         ok = false;
     }
-    if (!NullEthernetPublishNumber(this, PIANO_NULLETH_PROP_ACTIVE,
-                                   (piano_nulleth_is_active() != FALSE) ? 1u : 0u,
+    if (!NullEthernetPublishNumber(this, NULLETH_PROP_ACTIVE,
+                                   (nulleth_is_active() != FALSE) ? 1u : 0u,
                                    kBits32)) {
         ok = false;
     }
-    if (!NullEthernetPublishNumber(this, PIANO_NULLETH_PROP_STOOD_DOWN,
-                                   (piano_nulleth_is_stood_down() != FALSE) ? 1u : 0u,
+    if (!NullEthernetPublishNumber(this, NULLETH_PROP_STOOD_DOWN,
+                                   (nulleth_is_stood_down() != FALSE) ? 1u : 0u,
                                    kBits32)) {
         ok = false;
     }
-    if (!NullEthernetPublishNumber(this, PIANO_NULLETH_PROP_TX_DROPS,
-                                   piano_nulleth_tx_drops(), kBits64)) {
+    if (!NullEthernetPublishNumber(this, NULLETH_PROP_TX_DROPS,
+                                   nulleth_tx_drops(), kBits64)) {
         ok = false;
     }
     return ok;

@@ -6,13 +6,13 @@
  * CROSS_PFN_PERF_INPUT). Zero IOKit, zero heap, zero static constructors.
  */
 #pragma once
-#ifndef PIANO_POLICY_ENGINE_H
-#define PIANO_POLICY_ENGINE_H
+#ifndef SERVICES_POLICY_ENGINE_H
+#define SERVICES_POLICY_ENGINE_H
 
 #include "types.h"
 #include "PolicyService.h"
 
-namespace pianopolicy {
+namespace policy_svc {
 
 constexpr UINT32 kGpuDefaultMaxKhz      = 1100000u; /* Adreno 830 max kHz */
 constexpr UINT32 kGpuLpmCeilingKhz      = 650000u;  /* matches ThermalPolicy.h */
@@ -79,7 +79,7 @@ public:
             (in.lidKnown != FALSE &&
              seenLidOpen_ != FALSE &&
              in.sleepCapable != FALSE &&
-             (in.wakeMask & PIANO_WAKE_LID) != 0u &&
+             (in.wakeMask & POLICY_WAKE_LID) != 0u &&
              in.acKnown != FALSE &&
              dockedExternal == FALSE)
                 ? TRUE
@@ -205,17 +205,17 @@ public:
     UINT32 powerKeyCount() const { return powerKeyCount_; }
 
 private:
-    static PianoPolicyProfile computeProfile(const PolicyInputs &in, BOOL perfBoost)
+    static PolicyProfile computeProfile(const PolicyInputs &in, BOOL perfBoost)
     {
         if (in.lpmEnabled != FALSE ||
             (in.thermalKnown != FALSE && in.thermalPressure >= 2u)) {
-            return PIANO_POLICY_PROFILE_POWER_SAVER;
+            return POLICY_PROFILE_POWER_SAVER;
         }
         if (perfBoost != FALSE &&
             (in.thermalKnown == FALSE || in.thermalPressure == 0u)) {
-            return PIANO_POLICY_PROFILE_PERFORMANCE;
+            return POLICY_PROFILE_PERFORMANCE;
         }
-        return PIANO_POLICY_PROFILE_BALANCED;
+        return POLICY_PROFILE_BALANCED;
     }
 
     VOID applyPowerKey(const PolicyInputs &in, UINT32 heldMs, PolicyOutputs *out) const
@@ -245,6 +245,6 @@ private:
     BOOL           perfBoostActive_;
 };
 
-} /* namespace pianopolicy */
+} /* namespace policy_svc */
 
-#endif /* PIANO_POLICY_ENGINE_H */
+#endif /* SERVICES_POLICY_ENGINE_H */

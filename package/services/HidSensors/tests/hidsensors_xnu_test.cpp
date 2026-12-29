@@ -91,8 +91,8 @@ static void XnuPublishFull(UINT64 nowUs)
 
 static void MakeProvider(IOService *provider)
 {
-    provider->setName(PIANO_HIDSENSORS_COMPATIBLE);
-    CHECK(provider->setProperty("compatible", PIANO_HIDSENSORS_COMPATIBLE) == true);
+    provider->setName(HIDSENSORS_COMPATIBLE);
+    CHECK(provider->setProperty("compatible", HIDSENSORS_COMPATIBLE) == true);
     provider->mockResetMapCount();
 }
 
@@ -153,7 +153,7 @@ static BOOL xnuValueAbsent(IORegistryEntry *entry, UINT32 index)
     OSObject *object;
     OSString *string;
 
-    SensorKey(key, index, PIANO_HIDSENSORS_PROP_VALUE_SUFFIX);
+    SensorKey(key, index, HIDSENSORS_PROP_VALUE_SUFFIX);
     object = entry->getProperty(key);
     if (object == 0) {
         return TRUE;
@@ -162,7 +162,7 @@ static BOOL xnuValueAbsent(IORegistryEntry *entry, UINT32 index)
     if (string == 0) {
         return FALSE;
     }
-    return string->isEqualTo(PIANO_HIDSENSORS_PROP_ABSENT) ? TRUE : FALSE;
+    return string->isEqualTo(HIDSENSORS_PROP_ABSENT) ? TRUE : FALSE;
 }
 
 static BOOL xnuValueNumber(IORegistryEntry *entry, UINT32 index, UINT32 *value)
@@ -171,7 +171,7 @@ static BOOL xnuValueNumber(IORegistryEntry *entry, UINT32 index, UINT32 *value)
     BOOL found = FALSE;
     UINT32 v;
 
-    SensorKey(key, index, PIANO_HIDSENSORS_PROP_VALUE_SUFFIX);
+    SensorKey(key, index, HIDSENSORS_PROP_VALUE_SUFFIX);
     v = xnuPropertyU32(entry, key, &found);
     if (found == FALSE) {
         return FALSE;
@@ -185,7 +185,7 @@ static BOOL xnuValueNumber(IORegistryEntry *entry, UINT32 index, UINT32 *value)
 static void testXnuStage0(void)
 {
     IOService provider;
-    PianoHidSensorsService *svc;
+    HidSensorsService *svc;
     SInt32 score = 1234;
     HidReading r;
 
@@ -193,7 +193,7 @@ static void testXnuStage0(void)
     XnuPublishFull(0u);
     SetStage(0u);
     MakeProvider(&provider);
-    svc = new PianoHidSensorsService();
+    svc = new HidSensorsService();
     CHECK(svc != nullptr);
     CHECK(svc->init() == true);
 
@@ -203,7 +203,7 @@ static void testXnuStage0(void)
     CHECK(svc->start(&provider) == false);
     CHECK(provider.mockMapCount() == 0u);
     CHECK(svc->mockRegistered() == false);
-    CHECK(piano_hidsensors_stage() == DRV_STAGE_INERT);
+    CHECK(hidsensors_stage() == DRV_STAGE_INERT);
 
     CHECK(svc->refreshAt(0u) == false);
     CHECK(provider.mockMapCount() == 0u);
@@ -215,8 +215,8 @@ static void testXnuStage0(void)
     CHECK(provider.mockMapCount() == 0u);
 
     /* Nothing is published before a successful start(). */
-    CHECK(svc->getProperty(PIANO_HIDSENSORS_PROP_SENSOR_COUNT) == nullptr);
-    CHECK(svc->getProperty(PIANO_HIDSENSORS_PROP_ACTIVE_MASK) == nullptr);
+    CHECK(svc->getProperty(HIDSENSORS_PROP_SENSOR_COUNT) == nullptr);
+    CHECK(svc->getProperty(HIDSENSORS_PROP_ACTIVE_MASK) == nullptr);
 
     svc->release();
     provider.free();
@@ -225,7 +225,7 @@ static void testXnuStage0(void)
 static void testXnuStage1(void)
 {
     IOService provider;
-    PianoHidSensorsService *svc;
+    HidSensorsService *svc;
     SInt32 score = 0;
     BOOL found = FALSE;
     UINT32 value;
@@ -237,7 +237,7 @@ static void testXnuStage1(void)
     XnuPublishFull(T);
     SetStage(1u);
     MakeProvider(&provider);
-    svc = new PianoHidSensorsService();
+    svc = new HidSensorsService();
     CHECK(svc->init() == true);
 
     CHECK(svc->probe(&provider, &score) == svc);
@@ -246,46 +246,46 @@ static void testXnuStage1(void)
     CHECK(svc->start(&provider) == true);
     CHECK(provider.mockMapCount() == 0u);
     CHECK(svc->mockRegistered() == true);
-    CHECK(piano_hidsensors_stage() == DRV_STAGE_SURVEY);
+    CHECK(hidsensors_stage() == DRV_STAGE_SURVEY);
     CHECK(svc->getDeviceMemory() == nullptr);
 
-    value = xnuPropertyU32(svc, PIANO_HIDSENSORS_PROP_SENSOR_COUNT, &found);
+    value = xnuPropertyU32(svc, HIDSENSORS_PROP_SENSOR_COUNT, &found);
     CHECK(found == TRUE && value == 6u);
-    value = xnuPropertyU32(svc, PIANO_HIDSENSORS_PROP_ACTIVE_MASK, &found);
+    value = xnuPropertyU32(svc, HIDSENSORS_PROP_ACTIVE_MASK, &found);
     CHECK(found == TRUE && value == 0u);
-    value = xnuPropertyU32(svc, PIANO_HIDSENSORS_PROP_PRIMARY_USAGE_PAGE, &found);
+    value = xnuPropertyU32(svc, HIDSENSORS_PROP_PRIMARY_USAGE_PAGE, &found);
     CHECK(found == TRUE && value == 0xFF00u);
-    value = xnuPropertyU32(svc, PIANO_HIDSENSORS_PROP_PRIMARY_USAGE, &found);
+    value = xnuPropertyU32(svc, HIDSENSORS_PROP_PRIMARY_USAGE, &found);
     CHECK(found == TRUE && value == 5u);
-    value = xnuPropertyU32(svc, PIANO_HIDSENSORS_PROP_SURVEY_READABLE, &found);
+    value = xnuPropertyU32(svc, HIDSENSORS_PROP_SURVEY_READABLE, &found);
     CHECK(found == TRUE && value == 1u);
-    value = xnuPropertyU32(svc, PIANO_HIDSENSORS_PROP_SURVEY_CHANNEL_MASK, &found);
+    value = xnuPropertyU32(svc, HIDSENSORS_PROP_SURVEY_CHANNEL_MASK, &found);
     CHECK(found == TRUE && value == 0x3Fu);
 
     /* Stage 1 publishes no per-sensor descriptor or dynamic value properties. */
-    SensorKey(key, 0u, PIANO_HIDSENSORS_PROP_NAME_SUFFIX);
+    SensorKey(key, 0u, HIDSENSORS_PROP_NAME_SUFFIX);
     CHECK(svc->getProperty(key) == nullptr);
-    SensorKey(key, 0u, PIANO_HIDSENSORS_PROP_USAGE_PAGE_SUFFIX);
+    SensorKey(key, 0u, HIDSENSORS_PROP_USAGE_PAGE_SUFFIX);
     CHECK(svc->getProperty(key) == nullptr);
-    SensorKey(key, 0u, PIANO_HIDSENSORS_PROP_USAGE_SUFFIX);
+    SensorKey(key, 0u, HIDSENSORS_PROP_USAGE_SUFFIX);
     CHECK(svc->getProperty(key) == nullptr);
-    SensorKey(key, 0u, PIANO_HIDSENSORS_PROP_VALUE_SUFFIX);
+    SensorKey(key, 0u, HIDSENSORS_PROP_VALUE_SUFFIX);
     CHECK(svc->getProperty(key) == nullptr);
 
     CHECK(svc->refreshAt(T) == false);
-    CHECK(xnuPropertyU32(svc, PIANO_HIDSENSORS_PROP_ACTIVE_MASK, &found) == 0u);
+    CHECK(xnuPropertyU32(svc, HIDSENSORS_PROP_ACTIVE_MASK, &found) == 0u);
     CHECK(found == TRUE);
     r.valid = TRUE;
     r.fixed16_16 = 3;
     CHECK(svc->readSensor(0u, T, &r) == false);
     CHECK(r.valid == FALSE && r.fixed16_16 == 0);
-    CHECK(xnuPropertyU32(svc, PIANO_HIDSENSORS_PROP_ACTIVE_MASK, &found) == 0u);
+    CHECK(xnuPropertyU32(svc, HIDSENSORS_PROP_ACTIVE_MASK, &found) == 0u);
     CHECK(found == TRUE);
     CHECK(xnuValueAbsent(svc, 0u) == TRUE);
     CHECK(provider.mockMapCount() == 0u);
 
     svc->stop(&provider);
-    CHECK(piano_hidsensors_stage() == DRV_STAGE_INERT);
+    CHECK(hidsensors_stage() == DRV_STAGE_INERT);
     CHECK(svc->refreshAt(T) == false);
     CHECK(svc->readSensor(0u, T, &r) == false);
     CHECK(provider.mockMapCount() == 0u);
@@ -296,7 +296,7 @@ static void testXnuStage1(void)
 static void testXnuStage2(void)
 {
     IOService provider;
-    PianoHidSensorsService *svc;
+    HidSensorsService *svc;
     BOOL found = FALSE;
     UINT32 value;
     HidReading r;
@@ -308,33 +308,33 @@ static void testXnuStage2(void)
     XnuPublishFull(T);
     SetStage(2u);
     MakeProvider(&provider);
-    svc = new PianoHidSensorsService();
+    svc = new HidSensorsService();
     CHECK(svc->init() == true);
     CHECK(svc->start(&provider) == true);
     CHECK(provider.mockMapCount() == 0u);
     CHECK(svc->mockRegistered() == true);
-    CHECK(piano_hidsensors_stage() == DRV_STAGE_INIT);
+    CHECK(hidsensors_stage() == DRV_STAGE_INIT);
 
-    value = xnuPropertyU32(svc, PIANO_HIDSENSORS_PROP_SENSOR_COUNT, &found);
+    value = xnuPropertyU32(svc, HIDSENSORS_PROP_SENSOR_COUNT, &found);
     CHECK(found == TRUE && value == 6u);
-    value = xnuPropertyU32(svc, PIANO_HIDSENSORS_PROP_ACTIVE_MASK, &found);
+    value = xnuPropertyU32(svc, HIDSENSORS_PROP_ACTIVE_MASK, &found);
     CHECK(found == TRUE && value == 0u);
 
     /* Static descriptors are visible from stage INIT. */
     for (i = 0u; i < 6u; ++i) {
         const char *name;
 
-        SensorKey(key, i, PIANO_HIDSENSORS_PROP_NAME_SUFFIX);
+        SensorKey(key, i, HIDSENSORS_PROP_NAME_SUFFIX);
         name = xnuPropertyString(svc, key, &found);
         CHECK(found == TRUE && name != nullptr);
         CHECK(name != nullptr &&
-              strcmp(name, piano_hidsensors_descriptor[i].name) == 0);
-        SensorKey(key, i, PIANO_HIDSENSORS_PROP_USAGE_PAGE_SUFFIX);
+              strcmp(name, hidsensors_descriptor[i].name) == 0);
+        SensorKey(key, i, HIDSENSORS_PROP_USAGE_PAGE_SUFFIX);
         value = xnuPropertyU32(svc, key, &found);
-        CHECK(found == TRUE && value == piano_hidsensors_descriptor[i].usagePage);
-        SensorKey(key, i, PIANO_HIDSENSORS_PROP_USAGE_SUFFIX);
+        CHECK(found == TRUE && value == hidsensors_descriptor[i].usagePage);
+        SensorKey(key, i, HIDSENSORS_PROP_USAGE_SUFFIX);
         value = xnuPropertyU32(svc, key, &found);
-        CHECK(found == TRUE && value == piano_hidsensors_descriptor[i].usage);
+        CHECK(found == TRUE && value == hidsensors_descriptor[i].usage);
     }
     CHECK(strcmp(xnuPropertyString(svc, "HidSensor0Name", &found),
                  HID_SENSOR_NAME_EACC_TEMP) == 0);
@@ -345,11 +345,11 @@ static void testXnuStage2(void)
 
     /* No dynamic value properties and no active sensors before ACTIVE. */
     for (i = 0u; i < 6u; ++i) {
-        SensorKey(key, i, PIANO_HIDSENSORS_PROP_VALUE_SUFFIX);
+        SensorKey(key, i, HIDSENSORS_PROP_VALUE_SUFFIX);
         CHECK(svc->getProperty(key) == nullptr);
     }
     CHECK(svc->refreshAt(T) == false);
-    CHECK(xnuPropertyU32(svc, PIANO_HIDSENSORS_PROP_ACTIVE_MASK, &found) == 0u);
+    CHECK(xnuPropertyU32(svc, HIDSENSORS_PROP_ACTIVE_MASK, &found) == 0u);
     CHECK(found == TRUE);
     r.valid = TRUE;
     r.fixed16_16 = 11;
@@ -359,7 +359,7 @@ static void testXnuStage2(void)
     CHECK(provider.mockMapCount() == 0u);
 
     svc->stop(&provider);
-    CHECK(piano_hidsensors_stage() == DRV_STAGE_INERT);
+    CHECK(hidsensors_stage() == DRV_STAGE_INERT);
     svc->release();
     provider.free();
 }
@@ -367,7 +367,7 @@ static void testXnuStage2(void)
 static void testXnuStage3Full(void)
 {
     IOService provider;
-    PianoHidSensorsService *svc;
+    HidSensorsService *svc;
     BOOL found = FALSE;
     UINT32 value;
     HidReading r;
@@ -381,22 +381,22 @@ static void testXnuStage3Full(void)
     XnuPublishFull(T);
     SetStage(3u);
     MakeProvider(&provider);
-    svc = new PianoHidSensorsService();
+    svc = new HidSensorsService();
     CHECK(svc->init() == true);
     CHECK(svc->probe(&provider, nullptr) == svc);
 
     CHECK(svc->start(&provider) == true);
     CHECK(provider.mockMapCount() == 0u);
     CHECK(svc->mockRegistered() == true);
-    CHECK(piano_hidsensors_stage() == DRV_STAGE_ACTIVE);
+    CHECK(hidsensors_stage() == DRV_STAGE_ACTIVE);
 
-    value = xnuPropertyU32(svc, PIANO_HIDSENSORS_PROP_SENSOR_COUNT, &found);
+    value = xnuPropertyU32(svc, HIDSENSORS_PROP_SENSOR_COUNT, &found);
     CHECK(found == TRUE && value == 6u);
-    value = xnuPropertyU32(svc, PIANO_HIDSENSORS_PROP_ACTIVE_MASK, &found);
+    value = xnuPropertyU32(svc, HIDSENSORS_PROP_ACTIVE_MASK, &found);
     CHECK(found == TRUE && value == 0x3Fu);
-    value = xnuPropertyU32(svc, PIANO_HIDSENSORS_PROP_PRIMARY_USAGE_PAGE, &found);
+    value = xnuPropertyU32(svc, HIDSENSORS_PROP_PRIMARY_USAGE_PAGE, &found);
     CHECK(found == TRUE && value == 0xFF00u);
-    value = xnuPropertyU32(svc, PIANO_HIDSENSORS_PROP_PRIMARY_USAGE, &found);
+    value = xnuPropertyU32(svc, HIDSENSORS_PROP_PRIMARY_USAGE, &found);
     CHECK(found == TRUE && value == 5u);
 
     /* start() at ACTIVE refreshed at archTimerNowUs() and published fresh values. */
@@ -418,13 +418,13 @@ static void testXnuStage3Full(void)
 
     /* Exactly maxAge (10 s) still fresh. */
     CHECK(svc->refreshAt(T + 10000000ULL) == TRUE);
-    value = xnuPropertyU32(svc, PIANO_HIDSENSORS_PROP_ACTIVE_MASK, &found);
+    value = xnuPropertyU32(svc, HIDSENSORS_PROP_ACTIVE_MASK, &found);
     CHECK(found == TRUE && value == 0x3Fu);
     CHECK(xnuValueNumber(svc, 0u, &value) == TRUE && value == expected[0]);
 
     /* One microsecond past maxAge: every value withdrawn and mask cleared. */
     CHECK(svc->refreshAt(T + 10000001ULL) == TRUE);
-    value = xnuPropertyU32(svc, PIANO_HIDSENSORS_PROP_ACTIVE_MASK, &found);
+    value = xnuPropertyU32(svc, HIDSENSORS_PROP_ACTIVE_MASK, &found);
     CHECK(found == TRUE && value == 0u);
     for (i = 0u; i < 6u; ++i) {
         CHECK(xnuValueAbsent(svc, i) == TRUE);
@@ -435,40 +435,40 @@ static void testXnuStage3Full(void)
     CHECK(svc->readSensor(0u, T + 10000001ULL, &r) == FALSE);
     CHECK(r.valid == FALSE && r.fixed16_16 == 0);
     CHECK(xnuValueAbsent(svc, 0u) == TRUE);
-    value = xnuPropertyU32(svc, PIANO_HIDSENSORS_PROP_ACTIVE_MASK, &found);
+    value = xnuPropertyU32(svc, HIDSENSORS_PROP_ACTIVE_MASK, &found);
     CHECK(found == TRUE && value == 0u);
 
     /* Recover at the original timestamp, then reject a backwards timestamp. */
     CHECK(svc->refreshAt(T) == TRUE);
-    value = xnuPropertyU32(svc, PIANO_HIDSENSORS_PROP_ACTIVE_MASK, &found);
+    value = xnuPropertyU32(svc, HIDSENSORS_PROP_ACTIVE_MASK, &found);
     CHECK(found == TRUE && value == 0x3Fu);
     CHECK(xnuValueNumber(svc, 5u, &value) == TRUE && value == expected[5]);
     CHECK(svc->refreshAt(T - 1ULL) == TRUE);
-    value = xnuPropertyU32(svc, PIANO_HIDSENSORS_PROP_ACTIVE_MASK, &found);
+    value = xnuPropertyU32(svc, HIDSENSORS_PROP_ACTIVE_MASK, &found);
     CHECK(found == TRUE && value == 0u);
     CHECK(xnuValueAbsent(svc, 5u) == TRUE);
 
     /* Configured window is honored by the wrapper's refresh path too. */
     CHECK(svc->refreshAt(T) == TRUE);
-    piano_hidsensors_set_max_age_us(1000ULL);
+    hidsensors_set_max_age_us(1000ULL);
     CHECK(svc->refreshAt(T + 1000ULL) == TRUE);
-    value = xnuPropertyU32(svc, PIANO_HIDSENSORS_PROP_ACTIVE_MASK, &found);
+    value = xnuPropertyU32(svc, HIDSENSORS_PROP_ACTIVE_MASK, &found);
     CHECK(found == TRUE && value == 0x3Fu);
     CHECK(svc->refreshAt(T + 1001ULL) == TRUE);
-    value = xnuPropertyU32(svc, PIANO_HIDSENSORS_PROP_ACTIVE_MASK, &found);
+    value = xnuPropertyU32(svc, HIDSENSORS_PROP_ACTIVE_MASK, &found);
     CHECK(found == TRUE && value == 0u);
     CHECK(xnuValueAbsent(svc, 0u) == TRUE);
 
     /* stop() resets the core to INERT; a restart re-initialises and serves again. */
     svc->stop(&provider);
-    CHECK(piano_hidsensors_stage() == DRV_STAGE_INERT);
-    CHECK(piano_hidsensors_active_mask() == 0u);
+    CHECK(hidsensors_stage() == DRV_STAGE_INERT);
+    CHECK(hidsensors_active_mask() == 0u);
     CHECK(svc->refreshAt(T) == FALSE);
     CHECK(svc->readSensor(0u, T, &r) == FALSE);
     CHECK(provider.mockMapCount() == 0u);
     CHECK(svc->start(&provider) == TRUE);
-    CHECK(piano_hidsensors_stage() == DRV_STAGE_ACTIVE);
-    value = xnuPropertyU32(svc, PIANO_HIDSENSORS_PROP_ACTIVE_MASK, &found);
+    CHECK(hidsensors_stage() == DRV_STAGE_ACTIVE);
+    value = xnuPropertyU32(svc, HIDSENSORS_PROP_ACTIVE_MASK, &found);
     CHECK(found == TRUE && value == 0x3Fu);
     CHECK(xnuValueNumber(svc, 0u, &value) == TRUE && value == expected[0]);
     svc->stop(&provider);
@@ -479,7 +479,7 @@ static void testXnuStage3Full(void)
 static void testXnuStage3PartialAndMissing(void)
 {
     IOService provider;
-    PianoHidSensorsService *svc;
+    HidSensorsService *svc;
     BOOL found = FALSE;
     UINT32 value;
     HidReading r;
@@ -493,10 +493,10 @@ static void testXnuStage3PartialAndMissing(void)
     XnuPublishPower(TRUE, 4200, 1500, FALSE, 0, 0, T);
     SetStage(3u);
     MakeProvider(&provider);
-    svc = new PianoHidSensorsService();
+    svc = new HidSensorsService();
     CHECK(svc->init() == true);
     CHECK(svc->start(&provider) == true);
-    value = xnuPropertyU32(svc, PIANO_HIDSENSORS_PROP_ACTIVE_MASK, &found);
+    value = xnuPropertyU32(svc, HIDSENSORS_PROP_ACTIVE_MASK, &found);
     CHECK(found == TRUE && value == 0x3Fu);
     CHECK(xnuValueNumber(svc, 4u, &value) == TRUE && value == 98304u);
     CHECK(xnuValueNumber(svc, 5u, &value) == TRUE && value == 275251u);
@@ -505,7 +505,7 @@ static void testXnuStage3PartialAndMissing(void)
     /* Only pack 1 valid. */
     XnuPublishPower(FALSE, 0, 0, TRUE, 3700, -800, T);
     CHECK(svc->refreshAt(T) == TRUE);
-    value = xnuPropertyU32(svc, PIANO_HIDSENSORS_PROP_ACTIVE_MASK, &found);
+    value = xnuPropertyU32(svc, HIDSENSORS_PROP_ACTIVE_MASK, &found);
     CHECK(found == TRUE && value == 0x3Fu);
     CHECK(xnuValueNumber(svc, 4u, &value) == TRUE &&
           value == (UINT32)(INT32)(-52429));
@@ -514,7 +514,7 @@ static void testXnuStage3PartialAndMissing(void)
     /* Both packs invalid: current/voltage become absent, temperature bits remain. */
     XnuPublishPower(FALSE, 0, 0, FALSE, 0, 0, T);
     CHECK(svc->refreshAt(T) == TRUE);
-    value = xnuPropertyU32(svc, PIANO_HIDSENSORS_PROP_ACTIVE_MASK, &found);
+    value = xnuPropertyU32(svc, HIDSENSORS_PROP_ACTIVE_MASK, &found);
     CHECK(found == TRUE && value == 0x0Fu);
     CHECK(xnuValueAbsent(svc, 4u) == TRUE);
     CHECK(xnuValueAbsent(svc, 5u) == TRUE);
@@ -527,7 +527,7 @@ static void testXnuStage3PartialAndMissing(void)
     /* Missing temperature channels are absent; eACC alone keeps bit 0. */
     telemetryPublishThermal(41000, TRUE, 0, FALSE, 0, FALSE, 0, FALSE, T);
     CHECK(svc->refreshAt(T) == TRUE);
-    value = xnuPropertyU32(svc, PIANO_HIDSENSORS_PROP_ACTIVE_MASK, &found);
+    value = xnuPropertyU32(svc, HIDSENSORS_PROP_ACTIVE_MASK, &found);
     CHECK(found == TRUE && value == 0x01u);
     CHECK(xnuValueNumber(svc, 0u, &value) == TRUE && value == 2686976u);
     for (i = 1u; i < 6u; ++i) {
@@ -537,7 +537,7 @@ static void testXnuStage3PartialAndMissing(void)
     /* All channels missing: mask 0 and every value absent. */
     telemetryPublishThermal(0, FALSE, 0, FALSE, 0, FALSE, 0, FALSE, T);
     CHECK(svc->refreshAt(T) == TRUE);
-    value = xnuPropertyU32(svc, PIANO_HIDSENSORS_PROP_ACTIVE_MASK, &found);
+    value = xnuPropertyU32(svc, HIDSENSORS_PROP_ACTIVE_MASK, &found);
     CHECK(found == TRUE && value == 0u);
     for (i = 0u; i < 6u; ++i) {
         CHECK(xnuValueAbsent(svc, i) == TRUE);

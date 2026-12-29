@@ -40,7 +40,7 @@ private:
 
 inline IORegistryPlane gPianoMockIODTPlane("IODeviceTree");
 inline IORegistryPlane gPianoMockIOServicePlane("IOService");
-inline IORegistryPlane *gIODTPlane = &gPianoMockIODTPlane;
+inline const IORegistryPlane *gIODTPlane = &gPianoMockIODTPlane;
 inline IORegistryPlane *gIOServicePlane = &gPianoMockIOServicePlane;
 
 class IORegistryEntry : public OSObject {
@@ -165,6 +165,13 @@ public:
         ok = setProperty(aKey, value);
         value->release();
         return ok;
+    }
+
+    virtual void removeProperty(const char *aKey)
+    {
+        if (properties_ != nullptr && aKey != nullptr) {
+            properties_->removeObject(aKey);
+        }
     }
 
     /* ---- host-test path lookup (XNU-compatible +1 retain semantics) ----

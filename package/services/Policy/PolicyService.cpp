@@ -13,8 +13,8 @@
 
 namespace {
 
-using pianopolicy::BootMailbox;
-using pianopolicy::PolicyEngine;
+using policy_svc::BootMailbox;
+using policy_svc::PolicyEngine;
 
 struct PolicyServiceState {
     PolicyEngine             engine;
@@ -74,7 +74,7 @@ VOID ResetCoreState(BOOL clearOps)
 
 extern "C" {
 
-BOOL piano_policy_init(VOID)
+BOOL policy_init(VOID)
 {
     const DriverStage policyStage = featureGetStage(FEATURE_SW_POLICY);
     const DriverStage mailboxStage = featureGetStage(FEATURE_SW_MAILBOX);
@@ -104,7 +104,7 @@ BOOL piano_policy_init(VOID)
     return TRUE;
 }
 
-VOID piano_policy_reset(VOID)
+VOID policy_reset(VOID)
 {
     if (gPolicy.ops != 0 && gPolicy.ops->setWritesAllowed != 0) {
         gPolicy.ops->setWritesAllowed(gPolicy.ops->ctx, FALSE);
@@ -113,7 +113,7 @@ VOID piano_policy_reset(VOID)
     gObserveBuf[0] = '\0';
 }
 
-VOID piano_policy_bind_ops(const PolicyPlatformOps *ops)
+VOID policy_bind_ops(const PolicyPlatformOps *ops)
 {
     if (gPolicy.ops != 0 && gPolicy.ops->setWritesAllowed != 0) {
         gPolicy.ops->setWritesAllowed(gPolicy.ops->ctx, FALSE);
@@ -125,12 +125,12 @@ VOID piano_policy_bind_ops(const PolicyPlatformOps *ops)
     ResetCoreState(FALSE);
 }
 
-DriverStage piano_policy_stage(VOID)
+DriverStage policy_stage(VOID)
 {
     return gPolicy.policyStage;
 }
 
-BOOL piano_policy_evaluate(const PolicyInputs *inputs, UINT64 nowMs, PolicyOutputs *out)
+BOOL policy_evaluate(const PolicyInputs *inputs, UINT64 nowMs, PolicyOutputs *out)
 {
     if (gPolicy.policyStage != DRV_STAGE_INIT &&
         gPolicy.policyStage != DRV_STAGE_ACTIVE) {
@@ -157,7 +157,7 @@ BOOL piano_policy_evaluate(const PolicyInputs *inputs, UINT64 nowMs, PolicyOutpu
     return TRUE;
 }
 
-BOOL piano_policy_handle_power_key(UINT32 heldMs, UINT64 nowMs, PolicyOutputs *out)
+BOOL policy_handle_power_key(UINT32 heldMs, UINT64 nowMs, PolicyOutputs *out)
 {
     if (gPolicy.policyStage != DRV_STAGE_ACTIVE) {
         return FALSE;
@@ -167,7 +167,7 @@ BOOL piano_policy_handle_power_key(UINT32 heldMs, UINT64 nowMs, PolicyOutputs *o
     return TRUE;
 }
 
-VOID piano_policy_sleep_cancel(VOID)
+VOID policy_sleep_cancel(VOID)
 {
     if (gPolicy.policyStage != DRV_STAGE_INIT &&
         gPolicy.policyStage != DRV_STAGE_ACTIVE) {
@@ -176,7 +176,7 @@ VOID piano_policy_sleep_cancel(VOID)
     gPolicy.engine.cancelSleep();
 }
 
-BOOL piano_policy_perf_input(UINT32 durationMs, UINT64 nowMs)
+BOOL policy_perf_input(UINT32 durationMs, UINT64 nowMs)
 {
     if (gPolicy.policyStage != DRV_STAGE_ACTIVE) {
         return FALSE;
@@ -186,7 +186,7 @@ BOOL piano_policy_perf_input(UINT32 durationMs, UINT64 nowMs)
     return TRUE;
 }
 
-BOOL piano_policy_get_snapshot(PolicySnapshot *out)
+BOOL policy_get_snapshot(PolicySnapshot *out)
 {
     if (out == 0) {
         return FALSE;
@@ -206,37 +206,37 @@ BOOL piano_policy_get_snapshot(PolicySnapshot *out)
     return TRUE;
 }
 
-DriverStage piano_mailbox_stage(VOID)
+DriverStage mailbox_stage(VOID)
 {
     return gPolicy.mailboxStage;
 }
 
-INT32 piano_mailbox_configure(UINT8 offset, UINT32 installedOsMask)
+INT32 mailbox_configure(UINT8 offset, UINT32 installedOsMask)
 {
     return gPolicy.mailbox.configure(offset, installedOsMask, gPolicy.ops);
 }
 
-INT32 piano_mailbox_read_pending(PianoBootTarget *outTarget, BOOL *outCorrupted)
+INT32 mailbox_read_pending(BootTarget *outTarget, BOOL *outCorrupted)
 {
     return gPolicy.mailbox.readPending(gPolicy.ops, outTarget, outCorrupted);
 }
 
-INT32 piano_mailbox_request_next(const CallerCreds *creds, PianoBootTarget target)
+INT32 mailbox_request_next(const CallerCreds *creds, BootTarget target)
 {
     return gPolicy.mailbox.requestNext(gPolicy.ops, creds, target);
 }
 
-INT32 piano_mailbox_clear_pending(const CallerCreds *creds)
+INT32 mailbox_clear_pending(const CallerCreds *creds)
 {
     return gPolicy.mailbox.clearPending(gPolicy.ops, creds);
 }
 
-BOOL piano_mailbox_handle_power_off(VOID)
+BOOL mailbox_handle_power_off(VOID)
 {
     return gPolicy.mailbox.handleSystemWillPowerOff(gPolicy.ops);
 }
 
-BOOL piano_mailbox_get_state(BootMailboxState *out)
+BOOL mailbox_get_state(BootMailboxState *out)
 {
     if (out == 0) {
         return FALSE;
@@ -245,7 +245,7 @@ BOOL piano_mailbox_get_state(BootMailboxState *out)
     return TRUE;
 }
 
-INT32 piano_observe_read(BOOL isRoot, BOOL isWrite, CHAR8 *outBuf, UINT32 outCap,
+INT32 observe_read(BOOL isRoot, BOOL isWrite, CHAR8 *outBuf, UINT32 outCap,
                          UINT32 *outLen)
 {
     if (outLen != 0) {
@@ -253,17 +253,17 @@ INT32 piano_observe_read(BOOL isRoot, BOOL isWrite, CHAR8 *outBuf, UINT32 outCap
     }
     if (observeTextAccessAllowed(isRoot, isWrite) == FALSE) {
         gPolicy.observeDeniedCount++;
-        return (isWrite != FALSE) ? PIANO_OBSERVE_ERR_RO : PIANO_OBSERVE_ERR_PERM;
+        return (isWrite != FALSE) ? OBSERVE_ERR_RO : OBSERVE_ERR_PERM;
     }
     if (gPolicy.policyStage != DRV_STAGE_ACTIVE) {
-        return PIANO_OBSERVE_ERR_NOT_READY;
+        return OBSERVE_ERR_NOT_READY;
     }
 
     BOOL overflow = FALSE;
     const UINT32 len = telemetryFormatObserveKv(gObserveBuf, OBSERVE_TEXT_MAX_BYTES,
                                                 &overflow);
     if (overflow != FALSE) {
-        return PIANO_OBSERVE_ERR_OVERFLOW;
+        return OBSERVE_ERR_OVERFLOW;
     }
 
     /* Size-query mode (matches sysctlbyname(name, NULL, &sz, NULL, 0)): report required
@@ -274,17 +274,17 @@ INT32 piano_observe_read(BOOL isRoot, BOOL isWrite, CHAR8 *outBuf, UINT32 outCap
     }
     if (outBuf == 0) {
         gPolicy.observeReadCount++;
-        return PIANO_OBSERVE_OK;
+        return OBSERVE_OK;
     }
     if (outCap < needed) {
-        return PIANO_OBSERVE_ERR_OVERFLOW;
+        return OBSERVE_ERR_OVERFLOW;
     }
     for (UINT32 i = 0u; i < len; ++i) {
         outBuf[i] = gObserveBuf[i];
     }
     outBuf[len] = '\0';
     gPolicy.observeReadCount++;
-    return PIANO_OBSERVE_OK;
+    return OBSERVE_OK;
 }
 
 } /* extern "C" */

@@ -51,32 +51,32 @@ echo "== bootstrap: C11/C++20 header probes"
 cat > "$OUT/header_probe.c" <<'PROBE'
 #include "types.h"
 #include "services/Bootstrap/BootstrapService.h"
-_Static_assert(PIANO_BOARD_NUB_MAX_WINDOWS == 16u, "nub max windows");
-_Static_assert(PIANO_BOARD_NUB_MAX_PROPS == 4u, "nub max props");
-_Static_assert(offsetof(PianoDtPersonality, probeScore) == sizeof(const CHAR8 *) * 4u,
-               "PianoDtPersonality layout");
+_Static_assert(BOARD_NUB_MAX_WINDOWS == 16u, "nub max windows");
+_Static_assert(BOARD_NUB_MAX_PROPS == 4u, "nub max props");
+_Static_assert(offsetof(BootstrapDtPersonality, probeScore) == sizeof(const CHAR8 *) * 4u,
+               "BootstrapDtPersonality layout");
 
 int main(void)
 {
-    PianoDtPersonality p = { "IOClass", "IOProviderClass", "ioname", "bundle", 1000u };
-    PianoBoardNubDesc d = { "piano-touch", "xiaomi,piano-touch", 0u, 0u, {{ 0u, 0u }}, 0u, {{ 0, 0 }} };
-    return (p.probeScore == 1000u && d.windowCount == 0u && PIANO_BOARD_NUB_MAX_WINDOWS == 16u) ? 0 : 1;
+    BootstrapDtPersonality p = { "IOClass", "IOProviderClass", "ioname", "bundle", 1000u };
+    BoardNubDesc d = { "piano-touch", "xiaomi,piano-touch", 0u, 0u, {{ 0u, 0u }}, 0u, {{ 0, 0 }} };
+    return (p.probeScore == 1000u && d.windowCount == 0u && BOARD_NUB_MAX_WINDOWS == 16u) ? 0 : 1;
 }
 PROBE
 cat > "$OUT/header_probe.cpp" <<'PROBE'
 #include "types.h"
 #include "services/Bootstrap/BootstrapService.h"
 
-static_assert(PIANO_BOARD_NUB_MAX_WINDOWS == 16u, "nub max windows");
-static_assert(PIANO_BOARD_NUB_MAX_PROPS == 4u, "nub max props");
-static_assert(offsetof(PianoDtPersonality, probeScore) == sizeof(const CHAR8 *) * 4u,
-              "PianoDtPersonality layout");
-static_assert(PIANO_BOOTLOG_TAG_EARLY_BOOTSTRAP == 0x4542524Cu, "checkpoint tag");
+static_assert(BOARD_NUB_MAX_WINDOWS == 16u, "nub max windows");
+static_assert(BOARD_NUB_MAX_PROPS == 4u, "nub max props");
+static_assert(offsetof(BootstrapDtPersonality, probeScore) == sizeof(const CHAR8 *) * 4u,
+              "BootstrapDtPersonality layout");
+static_assert(BOOTSTRAP_BOOTLOG_TAG_EARLY == 0x4542524Cu, "checkpoint tag");
 
 int main()
 {
-    PianoDtPersonality p = { "IOClass", "IOProviderClass", "ioname", "bundle", 1000u };
-    PianoBoardNubDesc d = { "piano-touch", "xiaomi,piano-touch", 0u, 0u, {}, 0u, {} };
+    BootstrapDtPersonality p = { "IOClass", "IOProviderClass", "ioname", "bundle", 1000u };
+    BoardNubDesc d = { "piano-touch", "xiaomi,piano-touch", 0u, 0u, {}, 0u, {} };
     return (p.probeScore == 1000u && d.propCount == 0u) ? 0 : 1;
 }
 PROBE
@@ -102,9 +102,9 @@ $CXX $SYSROOT_FLAG $COMMON_FLAGS $PROD_STACK_FLAG -std=c++20 -Wall -Wextra -Werr
 GATE="$DEVICE/scripts/piano/archive-gate.sh"
 if [ -x "$GATE" ]; then
     "$GATE" "$OUT/libBootstrap.a" "$NM" "$OTOOL" \
-        piano_bootstrap_personalities piano_bootstrap_board_nubs \
-        piano_bootstrap_run piano_bootstrap_run_late \
-        piano_bootstrap_reset piano_bootstrap_is_done piano_bootstrap_is_late_done
+        bootstrap_personalities bootstrap_board_nubs \
+        bootstrap_run bootstrap_run_late \
+        bootstrap_reset bootstrap_is_done bootstrap_is_late_done
 else
     if "$NM" -a "$OUT/libBootstrap.a" 2>/dev/null | grep -Eq '__GLOBAL__sub_I|_GLOBAL__I_'; then
         echo "services/Bootstrap: production TU defines a static constructor; it must not" >&2

@@ -19,14 +19,14 @@
  * constructible so .bss instances emit zero __mod_init_func entries).
  */
 #pragma once
-#ifndef PIANO_POLICY_BOOT_MAILBOX_H
-#define PIANO_POLICY_BOOT_MAILBOX_H
+#ifndef SERVICES_POLICY_BOOT_MAILBOX_H
+#define SERVICES_POLICY_BOOT_MAILBOX_H
 
 #include "types.h"
 #include "PolicyService.h"
 #include "spmi/QcomSpmiV7.h"
 
-namespace pianopolicy {
+namespace policy_svc {
 
 constexpr UINT16 kSdam2Ppid               = 0x071u;
 constexpr UINT8  kSdamMinOffset           = 0x40u;
@@ -63,20 +63,20 @@ constexpr BOOL isSdam2OffsetValid(UINT8 offset)
 }
 
 /* Android + macOS dual-boot targets only. Value 3 (and >= 6) are explicitly rejected. */
-constexpr BOOL isTargetValidForPiano(UINT32 raw)
+constexpr BOOL isTargetValidForDualBoot(UINT32 raw)
 {
-    return (raw == (UINT32)PIANO_BOOT_TARGET_ANDROID ||
-            raw == (UINT32)PIANO_BOOT_TARGET_MACOS ||
-            raw == (UINT32)PIANO_BOOT_TARGET_MENU ||
-            raw == (UINT32)PIANO_BOOT_TARGET_FASTBOOT)
+    return (raw == (UINT32)BOOT_TARGET_ANDROID ||
+            raw == (UINT32)BOOT_TARGET_MACOS ||
+            raw == (UINT32)BOOT_TARGET_MENU ||
+            raw == (UINT32)BOOT_TARGET_FASTBOOT)
                ? TRUE
                : FALSE;
 }
 
 constexpr BOOL isOsTarget(UINT32 raw)
 {
-    return (raw == (UINT32)PIANO_BOOT_TARGET_ANDROID ||
-            raw == (UINT32)PIANO_BOOT_TARGET_MACOS)
+    return (raw == (UINT32)BOOT_TARGET_ANDROID ||
+            raw == (UINT32)BOOT_TARGET_MACOS)
                ? TRUE
                : FALSE;
 }
@@ -95,13 +95,13 @@ inline BOOL decodeInstalledOsMask(const UINT8 *bytes, UINT32 len, UINT32 *outMas
                        ((UINT32)bytes[2] << 16) |
                        ((UINT32)bytes[3] << 24);
     /* Mask strictly to Android + macOS bits (strip any foreign OS bits). */
-    *outMask = raw & PIANO_BOOT_OS_DUAL_MASK;
+    *outMask = raw & BOOT_OS_DUAL_MASK;
     return TRUE;
 }
 
 constexpr BOOL isRequestAllowed(UINT32 installedOsMask, UINT32 target)
 {
-    if (isTargetValidForPiano(target) == FALSE) {
+    if (isTargetValidForDualBoot(target) == FALSE) {
         return FALSE;
     }
     if (isOsTarget(target) == FALSE) {
@@ -130,48 +130,48 @@ inline BOOL asciiEqNoCase(const CHAR8 *a, const CHAR8 *b)
     return (a[i] == '\0' && b[i] == '\0') ? TRUE : FALSE;
 }
 
-inline BOOL parseTargetName(const CHAR8 *name, PianoBootTarget *outTarget)
+inline BOOL parseTargetName(const CHAR8 *name, BootTarget *outTarget)
 {
     if (outTarget != 0) {
-        *outTarget = PIANO_BOOT_TARGET_NONE;
+        *outTarget = BOOT_TARGET_NONE;
     }
     if (name == 0 || outTarget == 0) {
         return FALSE;
     }
     if (asciiEqNoCase(name, "none") != FALSE) {
-        *outTarget = PIANO_BOOT_TARGET_NONE;
+        *outTarget = BOOT_TARGET_NONE;
         return TRUE;
     }
     if (asciiEqNoCase(name, "android") != FALSE) {
-        *outTarget = PIANO_BOOT_TARGET_ANDROID;
+        *outTarget = BOOT_TARGET_ANDROID;
         return TRUE;
     }
     if (asciiEqNoCase(name, "macos") != FALSE) {
-        *outTarget = PIANO_BOOT_TARGET_MACOS;
+        *outTarget = BOOT_TARGET_MACOS;
         return TRUE;
     }
     if (asciiEqNoCase(name, "menu") != FALSE) {
-        *outTarget = PIANO_BOOT_TARGET_MENU;
+        *outTarget = BOOT_TARGET_MENU;
         return TRUE;
     }
     if (asciiEqNoCase(name, "fastboot") != FALSE) {
-        *outTarget = PIANO_BOOT_TARGET_FASTBOOT;
+        *outTarget = BOOT_TARGET_FASTBOOT;
         return TRUE;
     }
     /* All other OS names (including unsupported third-OS names) are explicitly rejected. */
     return FALSE;
 }
 
-inline const CHAR8 *targetName(PianoBootTarget target)
+inline const CHAR8 *targetName(BootTarget target)
 {
     switch (target) {
-    case PIANO_BOOT_TARGET_ANDROID:
+    case BOOT_TARGET_ANDROID:
         return "android";
-    case PIANO_BOOT_TARGET_MACOS:
+    case BOOT_TARGET_MACOS:
         return "macos";
-    case PIANO_BOOT_TARGET_MENU:
+    case BOOT_TARGET_MENU:
         return "menu";
-    case PIANO_BOOT_TARGET_FASTBOOT:
+    case BOOT_TARGET_FASTBOOT:
         return "fastboot";
     default:
         return 0;
@@ -179,17 +179,17 @@ inline const CHAR8 *targetName(PianoBootTarget target)
 }
 
 /* Encodes [target, ~target] for active targets or [0x00, 0x00] for NONE/clear. */
-inline BOOL encodePair(PianoBootTarget target, UINT8 outPair[2])
+inline BOOL encodePair(BootTarget target, UINT8 outPair[2])
 {
     if (outPair == 0) {
         return FALSE;
     }
-    if (target == PIANO_BOOT_TARGET_NONE) {
+    if (target == BOOT_TARGET_NONE) {
         outPair[0] = 0x00u;
         outPair[1] = 0x00u;
         return TRUE;
     }
-    if (isTargetValidForPiano((UINT32)target) == FALSE) {
+    if (isTargetValidForDualBoot((UINT32)target) == FALSE) {
         return FALSE;
     }
     const UINT8 val = (UINT8)target;
@@ -202,10 +202,10 @@ inline BOOL encodePair(PianoBootTarget target, UINT8 outPair[2])
  *   - [0x00, 0x00]                   -> NONE, corrupted=FALSE, returns TRUE;
  *   - [t, ~t] with valid piano t     -> t,    corrupted=FALSE, returns TRUE;
  *   - unpaired or unsupported target -> NONE, corrupted=TRUE,  returns FALSE. */
-inline BOOL decodePair(UINT8 b0, UINT8 b1, PianoBootTarget *outTarget, BOOL *outCorrupted)
+inline BOOL decodePair(UINT8 b0, UINT8 b1, BootTarget *outTarget, BOOL *outCorrupted)
 {
     if (outTarget != 0) {
-        *outTarget = PIANO_BOOT_TARGET_NONE;
+        *outTarget = BOOT_TARGET_NONE;
     }
     if (outCorrupted != 0) {
         *outCorrupted = FALSE;
@@ -213,9 +213,9 @@ inline BOOL decodePair(UINT8 b0, UINT8 b1, PianoBootTarget *outTarget, BOOL *out
     if (b0 == 0x00u && b1 == 0x00u) {
         return TRUE;
     }
-    if ((UINT8)(b0 ^ b1) == 0xFFu && isTargetValidForPiano((UINT32)b0) != FALSE) {
+    if ((UINT8)(b0 ^ b1) == 0xFFu && isTargetValidForDualBoot((UINT32)b0) != FALSE) {
         if (outTarget != 0) {
-            *outTarget = (PianoBootTarget)b0;
+            *outTarget = (BootTarget)b0;
         }
         return TRUE;
     }
@@ -236,22 +236,22 @@ public:
         }
         sdamPpid_ = kSdam2Ppid;
         sdamOffset_ = kSdamDefaultOffset;
-        installedOsMask_ = PIANO_BOOT_OS_DUAL_MASK;
-        pendingTarget_ = PIANO_BOOT_TARGET_NONE;
+        installedOsMask_ = BOOT_OS_DUAL_MASK;
+        pendingTarget_ = BOOT_TARGET_NONE;
     }
 
     INT32 configure(UINT8 offset, UINT32 installedOsMask, const PolicyPlatformOps *ops)
     {
         if (isSdam2OffsetValid(offset) == FALSE) {
-            return PIANO_MAILBOX_ERR_INVALID_TARGET;
+            return MAILBOX_ERR_INVALID_TARGET;
         }
         sdamOffset_ = offset;
-        installedOsMask_ = installedOsMask & PIANO_BOOT_OS_DUAL_MASK;
+        installedOsMask_ = installedOsMask & BOOT_OS_DUAL_MASK;
         if (ops != 0 && ops->setAllowedOffset != 0) {
             ops->setAllowedOffset(ops->ctx, sdamOffset_);
         }
         updateWritable(ops);
-        return PIANO_MAILBOX_OK;
+        return MAILBOX_OK;
     }
 
     VOID init(DriverStage policyStage, DriverStage mailboxStage,
@@ -265,7 +265,7 @@ public:
         writable_ = FALSE;
         apid_ = 0u;
         owner_ = 0u;
-        pendingTarget_ = PIANO_BOOT_TARGET_NONE;
+        pendingTarget_ = BOOT_TARGET_NONE;
         corrupted_ = FALSE;
         rawBytes_[0] = 0u;
         rawBytes_[1] = 0u;
@@ -300,7 +300,7 @@ public:
         }
 
         if (ppidFound_ != FALSE && ops != 0 && ops->readSdam8 != 0) {
-            PianoBootTarget target = PIANO_BOOT_TARGET_NONE;
+            BootTarget target = BOOT_TARGET_NONE;
             BOOL corrupted = FALSE;
             (VOID)readPending(ops, &target, &corrupted);
         }
@@ -322,34 +322,34 @@ public:
                    : FALSE;
     }
 
-    INT32 readPending(const PolicyPlatformOps *ops, PianoBootTarget *outTarget,
+    INT32 readPending(const PolicyPlatformOps *ops, BootTarget *outTarget,
                       BOOL *outCorrupted)
     {
         if (outTarget != 0) {
-            *outTarget = PIANO_BOOT_TARGET_NONE;
+            *outTarget = BOOT_TARGET_NONE;
         }
         if (outCorrupted != 0) {
             *outCorrupted = FALSE;
         }
         if (policyStage_ == DRV_STAGE_INERT) {
-            return PIANO_MAILBOX_ERR_NOT_READY;
+            return MAILBOX_ERR_NOT_READY;
         }
         if (ops == 0 || ops->readSdam8 == 0 || ppidFound_ == FALSE ||
             isSdam2OffsetValid(sdamOffset_) == FALSE) {
-            return PIANO_MAILBOX_ERR_NOT_READY;
+            return MAILBOX_ERR_NOT_READY;
         }
 
         UINT8 b0 = 0u;
         UINT8 b1 = 0u;
         if (ops->readSdam8(ops->ctx, sdamOffset_, &b0) == FALSE ||
             ops->readSdam8(ops->ctx, (UINT8)(sdamOffset_ + 1u), &b1) == FALSE) {
-            return PIANO_MAILBOX_ERR_IO;
+            return MAILBOX_ERR_IO;
         }
         readCount_ += 2u;
         rawBytes_[0] = b0;
         rawBytes_[1] = b1;
 
-        PianoBootTarget target = PIANO_BOOT_TARGET_NONE;
+        BootTarget target = BOOT_TARGET_NONE;
         BOOL corrupted = FALSE;
         (VOID)decodePair(b0, b1, &target, &corrupted);
         pendingTarget_ = target;
@@ -361,43 +361,43 @@ public:
         if (outCorrupted != 0) {
             *outCorrupted = corrupted;
         }
-        return PIANO_MAILBOX_OK;
+        return MAILBOX_OK;
     }
 
     INT32 requestNext(const PolicyPlatformOps *ops, const CallerCreds *creds,
-                      PianoBootTarget target)
+                      BootTarget target)
     {
         if (callerPrivAllowed(creds, CALLER_PRIV_CONSOLE) == FALSE) {
             deniedWriteCount_++;
-            return PIANO_MAILBOX_ERR_PERM;
+            return MAILBOX_ERR_PERM;
         }
-        if (target == PIANO_BOOT_TARGET_NONE) {
+        if (target == BOOT_TARGET_NONE) {
             return clearPending(ops, creds);
         }
-        if (isTargetValidForPiano((UINT32)target) == FALSE) {
-            return PIANO_MAILBOX_ERR_INVALID_TARGET;
+        if (isTargetValidForDualBoot((UINT32)target) == FALSE) {
+            return MAILBOX_ERR_INVALID_TARGET;
         }
         if (isRequestAllowed(installedOsMask_, (UINT32)target) == FALSE) {
-            return PIANO_MAILBOX_ERR_NOT_INSTALLED;
+            return MAILBOX_ERR_NOT_INSTALLED;
         }
         if (policyStage_ == DRV_STAGE_INERT) {
-            return PIANO_MAILBOX_ERR_NOT_READY;
+            return MAILBOX_ERR_NOT_READY;
         }
         if (isWritable(ops) == FALSE) {
             deniedWriteCount_++;
-            return PIANO_MAILBOX_ERR_READ_ONLY;
+            return MAILBOX_ERR_READ_ONLY;
         }
 
         UINT8 pair[2] = { 0u, 0u };
         if (encodePair(target, pair) == FALSE) {
-            return PIANO_MAILBOX_ERR_INVALID_TARGET;
+            return MAILBOX_ERR_INVALID_TARGET;
         }
         /* Write complement byte first so a torn write never decodes as a valid pair. */
         const UINT8 reg0 = sdamOffset_;
         const UINT8 reg1 = (UINT8)(sdamOffset_ + 1u);
         if (ops->writeSdam8(ops->ctx, reg1, pair[1]) == FALSE ||
             ops->writeSdam8(ops->ctx, reg0, pair[0]) == FALSE) {
-            return PIANO_MAILBOX_ERR_IO;
+            return MAILBOX_ERR_IO;
         }
         writeCount_ += 2u;
 
@@ -406,18 +406,18 @@ public:
             UINT8 rb1 = (UINT8)(~pair[1]);
             if (ops->readSdam8(ops->ctx, reg0, &rb0) == FALSE ||
                 ops->readSdam8(ops->ctx, reg1, &rb1) == FALSE) {
-                return PIANO_MAILBOX_ERR_IO;
+                return MAILBOX_ERR_IO;
             }
             readCount_ += 2u;
             rawBytes_[0] = rb0;
             rawBytes_[1] = rb1;
             if (rb0 != pair[0] || rb1 != pair[1]) {
-                PianoBootTarget decoded = PIANO_BOOT_TARGET_NONE;
+                BootTarget decoded = BOOT_TARGET_NONE;
                 BOOL corrupted = FALSE;
                 (VOID)decodePair(rb0, rb1, &decoded, &corrupted);
                 pendingTarget_ = decoded;
                 corrupted_ = corrupted;
-                return PIANO_MAILBOX_ERR_IO;
+                return MAILBOX_ERR_IO;
             }
         } else {
             rawBytes_[0] = pair[0];
@@ -426,17 +426,17 @@ public:
 
         pendingTarget_ = target;
         corrupted_ = FALSE;
-        return PIANO_MAILBOX_OK;
+        return MAILBOX_OK;
     }
 
     INT32 clearPending(const PolicyPlatformOps *ops, const CallerCreds *creds)
     {
         if (callerPrivAllowed(creds, CALLER_PRIV_CONSOLE) == FALSE) {
             deniedWriteCount_++;
-            return PIANO_MAILBOX_ERR_PERM;
+            return MAILBOX_ERR_PERM;
         }
         if (policyStage_ == DRV_STAGE_INERT) {
-            return PIANO_MAILBOX_ERR_NOT_READY;
+            return MAILBOX_ERR_NOT_READY;
         }
         return clearPendingInternal(ops);
     }
@@ -449,18 +449,18 @@ public:
             return TRUE;
         }
         if (ppidFound_ != FALSE && ops != 0 && ops->readSdam8 != 0) {
-            PianoBootTarget target = PIANO_BOOT_TARGET_NONE;
+            BootTarget target = BOOT_TARGET_NONE;
             BOOL corrupted = FALSE;
             (VOID)readPending(ops, &target, &corrupted);
         }
-        if (pendingTarget_ != PIANO_BOOT_TARGET_FASTBOOT) {
+        if (pendingTarget_ != BOOT_TARGET_FASTBOOT) {
             return TRUE;
         }
         if (isWritable(ops) == FALSE) {
             deniedWriteCount_++;
             return FALSE;
         }
-        return (clearPendingInternal(ops) == PIANO_MAILBOX_OK) ? TRUE : FALSE;
+        return (clearPendingInternal(ops) == MAILBOX_OK) ? TRUE : FALSE;
     }
 
     VOID snapshot(BootMailboxState *out) const
@@ -497,14 +497,14 @@ private:
     {
         if (isWritable(ops) == FALSE) {
             deniedWriteCount_++;
-            return PIANO_MAILBOX_ERR_READ_ONLY;
+            return MAILBOX_ERR_READ_ONLY;
         }
         const UINT8 reg0 = sdamOffset_;
         const UINT8 reg1 = (UINT8)(sdamOffset_ + 1u);
         /* Zero value byte first so a torn clear never decodes as a valid pair. */
         if (ops->writeSdam8(ops->ctx, reg0, 0x00u) == FALSE ||
             ops->writeSdam8(ops->ctx, reg1, 0x00u) == FALSE) {
-            return PIANO_MAILBOX_ERR_IO;
+            return MAILBOX_ERR_IO;
         }
         writeCount_ += 2u;
 
@@ -513,27 +513,27 @@ private:
             UINT8 rb1 = 0xFFu;
             if (ops->readSdam8(ops->ctx, reg0, &rb0) == FALSE ||
                 ops->readSdam8(ops->ctx, reg1, &rb1) == FALSE) {
-                return PIANO_MAILBOX_ERR_IO;
+                return MAILBOX_ERR_IO;
             }
             readCount_ += 2u;
             rawBytes_[0] = rb0;
             rawBytes_[1] = rb1;
             if (rb0 != 0x00u || rb1 != 0x00u) {
-                PianoBootTarget decoded = PIANO_BOOT_TARGET_NONE;
+                BootTarget decoded = BOOT_TARGET_NONE;
                 BOOL corrupted = FALSE;
                 (VOID)decodePair(rb0, rb1, &decoded, &corrupted);
                 pendingTarget_ = decoded;
                 corrupted_ = corrupted;
-                return PIANO_MAILBOX_ERR_IO;
+                return MAILBOX_ERR_IO;
             }
         } else {
             rawBytes_[0] = 0x00u;
             rawBytes_[1] = 0x00u;
         }
 
-        pendingTarget_ = PIANO_BOOT_TARGET_NONE;
+        pendingTarget_ = BOOT_TARGET_NONE;
         corrupted_ = FALSE;
-        return PIANO_MAILBOX_OK;
+        return MAILBOX_OK;
     }
 
     DriverStage     policyStage_;
@@ -547,7 +547,7 @@ private:
     BOOL            writable_;
     UINT32          apid_;
     UINT32          owner_;
-    PianoBootTarget pendingTarget_;
+    BootTarget pendingTarget_;
     BOOL            corrupted_;
     UINT8           rawBytes_[2];
     UINT32          readCount_;
@@ -555,6 +555,6 @@ private:
     UINT32          deniedWriteCount_;
 };
 
-} /* namespace pianopolicy */
+} /* namespace policy_svc */
 
-#endif /* PIANO_POLICY_BOOT_MAILBOX_H */
+#endif /* SERVICES_POLICY_BOOT_MAILBOX_H */

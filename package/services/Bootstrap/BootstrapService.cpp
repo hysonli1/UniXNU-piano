@@ -25,33 +25,33 @@ BOOL gBootstrapLateDone = FALSE;
 
 /* Static const tables expanded from BootstrapDevices.def (string literals + verified
  * SoC/Board constants only; no L3 driver symbol or include). */
-constexpr PianoDtPersonality kPersonalities[] = {
-#define PIANO_DT_PERSONALITY(ioClass, providerClass, ionameMatch, bundleId, probeScore) \
+constexpr BootstrapDtPersonality kPersonalities[] = {
+#define BOOTSTRAP_DT_PERSONALITY(ioClass, providerClass, ionameMatch, bundleId, probeScore) \
     { (ioClass), (providerClass), (ionameMatch), (bundleId), (probeScore) },
 #include "BootstrapDevices.def"
-#undef PIANO_DT_PERSONALITY
+#undef BOOTSTRAP_DT_PERSONALITY
 };
 
 static_assert(ARRAY_SIZE(kPersonalities) > 0u,
-              "PianoDtPersonality table must not be empty");
+              "BootstrapDtPersonality table must not be empty");
 
-#define PIANO_NUB_WINDOWS(...) { __VA_ARGS__ }
-#define PIANO_NUB_PROPS(...)   { __VA_ARGS__ }
+#define BOOTSTRAP_NUB_WINDOWS(...) { __VA_ARGS__ }
+#define BOOTSTRAP_NUB_PROPS(...)   { __VA_ARGS__ }
 
-constexpr PianoBoardNubDesc kBoardNubs[] = {
-#define PIANO_BOARD_NUB(var_tag, nub_name, compatible_str, gic_intid, \
+constexpr BoardNubDesc kBoardNubs[] = {
+#define BOOTSTRAP_BOARD_NUB(var_tag, nub_name, compatible_str, gic_intid, \
                         win_count, win_init_list, prop_count, prop_init_list) \
     { (nub_name), (compatible_str), (gic_intid), (win_count), win_init_list, \
       (prop_count), prop_init_list },
 #include "BootstrapDevices.def"
-#undef PIANO_BOARD_NUB
+#undef BOOTSTRAP_BOARD_NUB
 };
 
-#undef PIANO_NUB_WINDOWS
-#undef PIANO_NUB_PROPS
+#undef BOOTSTRAP_NUB_WINDOWS
+#undef BOOTSTRAP_NUB_PROPS
 
 static_assert(ARRAY_SIZE(kBoardNubs) > 0u,
-              "PianoBoardNubDesc table must not be empty");
+              "BoardNubDesc table must not be empty");
 
 /* DebugUtil::BootArgLookupFn wrapper over the Contracts merged 4 KiB store. */
 BOOL BootstrapBootArgLookup(const CHAR8 *key, UINT64 *outValue)
@@ -61,7 +61,7 @@ BOOL BootstrapBootArgLookup(const CHAR8 *key, UINT64 *outValue)
 
 } /* namespace */
 
-extern "C" const PianoDtPersonality *piano_bootstrap_personalities(UINT32 *outCount)
+extern "C" const BootstrapDtPersonality *bootstrap_personalities(UINT32 *outCount)
 {
     if (outCount != nullptr) {
         *outCount = (UINT32)ARRAY_SIZE(kPersonalities);
@@ -69,7 +69,7 @@ extern "C" const PianoDtPersonality *piano_bootstrap_personalities(UINT32 *outCo
     return kPersonalities;
 }
 
-extern "C" const PianoBoardNubDesc *piano_bootstrap_board_nubs(UINT32 *outCount)
+extern "C" const BoardNubDesc *bootstrap_board_nubs(UINT32 *outCount)
 {
     if (outCount != nullptr) {
         *outCount = (UINT32)ARRAY_SIZE(kBoardNubs);
@@ -77,8 +77,8 @@ extern "C" const PianoBoardNubDesc *piano_bootstrap_board_nubs(UINT32 *outCount)
     return kBoardNubs;
 }
 
-extern "C" BOOL piano_bootstrap_run(const CHAR8 *legacyBootArgs, const CHAR8 *adtPianoBootArgs,
-                                    VOID *bootLogBuf, UINT32 bootLogBytes)
+extern "C" BOOL bootstrap_run(const CHAR8 *legacyBootArgs, const CHAR8 *adtBootArgs,
+                              VOID *bootLogBuf, UINT32 bootLogBytes)
 {
     BOOL bootArgsOk;
 
@@ -88,7 +88,7 @@ extern "C" BOOL piano_bootstrap_run(const CHAR8 *legacyBootArgs, const CHAR8 *ad
 
     /* On overflow pianoBootArgsStoreInit() clears the store; every switch then falls back
      * to its default (INERT), so this is safe to continue from. */
-    bootArgsOk = bootArgsStoreInit(legacyBootArgs, adtPianoBootArgs);
+    bootArgsOk = bootArgsStoreInit(legacyBootArgs, adtBootArgs);
 
     DebugUtil::SetBootArgLookup(&BootstrapBootArgLookup);
     DebugUtil::SetMasks(TAG_CORE, MASK_I | MASK_W | MASK_E, MASK_SUB_ALL);
@@ -97,8 +97,8 @@ extern "C" BOOL piano_bootstrap_run(const CHAR8 *legacyBootArgs, const CHAR8 *ad
     if ((bootLogBuf != nullptr) && (bootLogBytes >= (UINT32)sizeof(BootLog))) {
         BootLog *log = static_cast<BootLog *>(bootLogBuf);
         boot_log_init(log, 0u);
-        (VOID)boot_log_checkpoint(log, PIANO_BOOTLOG_TAG_EARLY_BOOTSTRAP,
-                                  PIANO_BOOTLOG_VALUE_EARLY_BOOTSTRAP);
+        (VOID)boot_log_checkpoint(log, BOOTSTRAP_BOOTLOG_TAG_EARLY,
+                                  BOOTSTRAP_BOOTLOG_VALUE_EARLY);
     }
 
     if (bootArgsOk == FALSE) {
@@ -113,7 +113,7 @@ extern "C" BOOL piano_bootstrap_run(const CHAR8 *legacyBootArgs, const CHAR8 *ad
     return TRUE;
 }
 
-extern "C" VOID piano_bootstrap_run_late(VOID)
+extern "C" VOID bootstrap_run_late(VOID)
 {
     if (gBootstrapLateDone != FALSE) {
         return;
@@ -122,19 +122,19 @@ extern "C" VOID piano_bootstrap_run_late(VOID)
     gBootstrapLateDone = TRUE;
 }
 
-extern "C" VOID piano_bootstrap_reset(VOID)
+extern "C" VOID bootstrap_reset(VOID)
 {
     gBootstrapDone = FALSE;
     gBootstrapLateDone = FALSE;
     bootArgsStoreReset();
 }
 
-extern "C" BOOL piano_bootstrap_is_done(VOID)
+extern "C" BOOL bootstrap_is_done(VOID)
 {
     return gBootstrapDone;
 }
 
-extern "C" BOOL piano_bootstrap_is_late_done(VOID)
+extern "C" BOOL bootstrap_is_late_done(VOID)
 {
     return gBootstrapLateDone;
 }

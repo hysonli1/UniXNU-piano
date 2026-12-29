@@ -11,11 +11,11 @@ PROBE_TYPES := cxx,c
 SRCS        := AppleSmcService.cpp
 KERNEL_SRCS := xnu/AppleSmcXnu.cpp
 
-EXPORTS     := piano_smc_init piano_smc_reset piano_smc_stage piano_smc_collision_refused \
-               piano_smc_set_allow_type0 piano_smc_allow_type0 \
-               piano_smc_set_hpm_enabled piano_smc_hpm_enabled \
-               piano_smc_client_allowed piano_smc_set_charge_limit_sink \
-               piano_smc_get_state piano_smc_set_battery_state \
-               piano_smc_charge_limit piano_smc_call
+EXPORTS     := apple_smc_init apple_smc_reset apple_smc_stage apple_smc_collision_refused \
+               apple_smc_set_allow_type0 apple_smc_allow_type0 \
+               apple_smc_set_hpm_enabled apple_smc_hpm_enabled \
+               apple_smc_client_allowed apple_smc_set_charge_limit_sink \
+               apple_smc_get_state apple_smc_set_battery_state \
+               apple_smc_charge_limit apple_smc_call
 
 include $(BUILD_MODULE)

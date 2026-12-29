@@ -11,12 +11,12 @@ PROBE_TYPES := cxx,c
 SRCS        := NullEthernetService.cpp
 KERNEL_SRCS := xnu/NullEthernetXnu.cpp
 
-EXPORTS     := piano_nulleth_init piano_nulleth_reset piano_nulleth_stop \
-               piano_nulleth_stand_down piano_nulleth_stage \
-               piano_nulleth_is_active piano_nulleth_is_link_up \
-               piano_nulleth_is_stood_down piano_nulleth_drop_tx \
-               piano_nulleth_tx_drops piano_nulleth_link_status \
-               piano_nulleth_link_speed piano_nulleth_features \
-               piano_nulleth_mac piano_nulleth_get_mac
+EXPORTS     := nulleth_init nulleth_reset nulleth_stop \
+               nulleth_stand_down nulleth_stage \
+               nulleth_is_active nulleth_is_link_up \
+               nulleth_is_stood_down nulleth_drop_tx \
+               nulleth_tx_drops nulleth_link_status \
+               nulleth_link_speed nulleth_features \
+               nulleth_mac nulleth_get_mac
 
 include $(BUILD_MODULE)

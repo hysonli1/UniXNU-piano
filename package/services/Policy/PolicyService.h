@@ -5,14 +5,14 @@
  * Zero L3 driver or sibling service includes, zero static sysctl macros, zero weak imports.
  *
  * Dual feature switches (FeatureSwitches.def):
- *   - FEATURE_SW_POLICY  ("piano-policy")  gates PolicyEngine + PianoPolicyService;
+ *   - FEATURE_SW_POLICY  ("piano-policy")  gates PolicyEngine + PolicyService;
  *   - FEATURE_SW_MAILBOX ("piano-mailbox") independently gates BootMailbox SPMI writes.
  *     Zero SPMI CHNLS writes occur unless BOTH switches are DRV_STAGE_ACTIVE AND
  *     qcomSpmiFindPpid() confirms EE0 owns PMK8550 SDAM2 PPID 0x071.
  */
 #pragma once
-#ifndef PIANO_POLICY_SERVICE_H
-#define PIANO_POLICY_SERVICE_H
+#ifndef SERVICES_POLICY_SERVICE_H
+#define SERVICES_POLICY_SERVICE_H
 
 #include "types.h"
 #include "BootArgsContract.h"
@@ -30,54 +30,54 @@
 
 /* IOService::callPlatformFunction names (in addition to CROSS_PFN_SLEEP_CANCEL and
  * CROSS_PFN_PERF_INPUT from CrossDriverContract.h). */
-#define PIANO_PFN_POLICY_POWER_KEY      "piano-policy-power-key"
-#define PIANO_PFN_POLICY_OBSERVE        "piano-policy-observe"
+#define POLICY_PFN_POWER_KEY      "piano-policy-power-key"
+#define POLICY_PFN_OBSERVE        "piano-policy-observe"
 
-/* IORegistry property keys published by PianoPolicyService. */
-#define PIANO_PROP_POLICY_STAGE         "piano-policy-stage"
-#define PIANO_PROP_MAILBOX_STAGE        "piano-mailbox-stage"
-#define PIANO_PROP_MAILBOX_PENDING      "pending-next"
-#define PIANO_PROP_MAILBOX_HAVE_ANDROID "have-android"
-#define PIANO_PROP_MAILBOX_HAVE_MACOS   "have-macos"
-#define PIANO_PROP_MAILBOX_WRITABLE     "piano-mailbox-writable"
-#define PIANO_PROP_MAILBOX_EE0_OWNED    "piano-mailbox-ee0-owned"
-#define PIANO_PROP_POLICY_PROFILE       "piano-policy-profile"
-#define PIANO_PROP_POLICY_GPU_CEILING   "piano-policy-gpu-ceiling-khz"
-#define PIANO_PROP_POLICY_DARK_IDLE     "piano-policy-dark-idle-mask"
-#define PIANO_PROP_POLICY_CLAMSHELL_ALLOW "piano-policy-clamshell-allowed"
-#define PIANO_PROP_POLICY_OBSERVE_READY "piano-policy-observe-ready"
+/* IORegistry property keys published by PolicyService. */
+#define POLICY_PROP_STAGE         "piano-policy-stage"
+#define MAILBOX_PROP_STAGE        "piano-mailbox-stage"
+#define MAILBOX_PROP_PENDING      "pending-next"
+#define MAILBOX_PROP_HAVE_ANDROID "have-android"
+#define MAILBOX_PROP_HAVE_MACOS   "have-macos"
+#define MAILBOX_PROP_WRITABLE     "piano-mailbox-writable"
+#define MAILBOX_PROP_EE0_OWNED    "piano-mailbox-ee0-owned"
+#define POLICY_PROP_PROFILE       "piano-policy-profile"
+#define POLICY_PROP_GPU_CEILING   "piano-policy-gpu-ceiling-khz"
+#define POLICY_PROP_DARK_IDLE     "piano-policy-dark-idle-mask"
+#define POLICY_PROP_CLAMSHELL_ALLOW "piano-policy-clamshell-allowed"
+#define POLICY_PROP_OBSERVE_READY "piano-policy-observe-ready"
 
 /* Dual-boot OS inventory bits (Android + macOS ONLY; no Linux bit, no Windows bit). */
-#define PIANO_BOOT_OS_ANDROID           BIT(1)
-#define PIANO_BOOT_OS_MACOS             BIT(2)
-#define PIANO_BOOT_OS_DUAL_MASK         (PIANO_BOOT_OS_ANDROID | PIANO_BOOT_OS_MACOS)
+#define BOOT_OS_ANDROID           BIT(1)
+#define BOOT_OS_MACOS             BIT(2)
+#define BOOT_OS_DUAL_MASK         (BOOT_OS_ANDROID | BOOT_OS_MACOS)
 
 /* System wake source mask bits for clamshell policy. */
-#define PIANO_WAKE_POWER_KEY            BIT(0)
-#define PIANO_WAKE_LID                  BIT(1)
-#define PIANO_WAKE_USB                  BIT(2)
-#define PIANO_WAKE_VOLDOWN              BIT(3)
-#define PIANO_WAKE_KEYBOARD             BIT(4)
+#define POLICY_WAKE_POWER_KEY            BIT(0)
+#define POLICY_WAKE_LID                  BIT(1)
+#define POLICY_WAKE_USB                  BIT(2)
+#define POLICY_WAKE_VOLDOWN              BIT(3)
+#define POLICY_WAKE_KEYBOARD             BIT(4)
 
 /* Mailbox return codes (0 = success, negative = error). */
-#define PIANO_MAILBOX_OK                0
-#define PIANO_MAILBOX_ERR_PERM          (-1)
-#define PIANO_MAILBOX_ERR_NOT_READY     (-2)
-#define PIANO_MAILBOX_ERR_IO            (-5)
-#define PIANO_MAILBOX_ERR_READ_ONLY     (-13)
-#define PIANO_MAILBOX_ERR_NOT_INSTALLED (-19)
-#define PIANO_MAILBOX_ERR_INVALID_TARGET (-22)
+#define MAILBOX_OK                0
+#define MAILBOX_ERR_PERM          (-1)
+#define MAILBOX_ERR_NOT_READY     (-2)
+#define MAILBOX_ERR_IO            (-5)
+#define MAILBOX_ERR_READ_ONLY     (-13)
+#define MAILBOX_ERR_NOT_INSTALLED (-19)
+#define MAILBOX_ERR_INVALID_TARGET (-22)
 
 /* Observe sysctl formatter return codes (0 = success, negative = error). */
-#define PIANO_OBSERVE_OK                0
-#define PIANO_OBSERVE_ERR_PERM          (-1)
-#define PIANO_OBSERVE_ERR_NOT_READY     (-2)
-#define PIANO_OBSERVE_ERR_RO            (-13)
-#define PIANO_OBSERVE_ERR_ARG           (-22)
-#define PIANO_OBSERVE_ERR_OVERFLOW      (-34)
+#define OBSERVE_OK                0
+#define OBSERVE_ERR_PERM          (-1)
+#define OBSERVE_ERR_NOT_READY     (-2)
+#define OBSERVE_ERR_RO            (-13)
+#define OBSERVE_ERR_ARG           (-22)
+#define OBSERVE_ERR_OVERFLOW      (-34)
 
 /* Runtime sysctl path name (no static SYSCTL macro registration in this module). */
-#define PIANO_OBSERVE_SYSCTL_NAME       "machdep.piano.observe"
+#define OBSERVE_SYSCTL_NAME       "machdep.piano.observe"
 
 #ifdef __cplusplus
 extern "C" {
@@ -85,19 +85,19 @@ extern "C" {
 
 /* Valid dual-boot targets for Xiaomi Pad 8 Pro (piano). Value 3 is intentionally absent
  * and rejected at runtime (Android + macOS dual-boot only). */
-typedef enum PianoBootTarget {
-    PIANO_BOOT_TARGET_NONE     = 0,
-    PIANO_BOOT_TARGET_ANDROID  = 1,
-    PIANO_BOOT_TARGET_MACOS    = 2,
-    PIANO_BOOT_TARGET_MENU     = 4,
-    PIANO_BOOT_TARGET_FASTBOOT = 5,
-} PianoBootTarget;
+typedef enum BootTarget {
+    BOOT_TARGET_NONE     = 0,
+    BOOT_TARGET_ANDROID  = 1,
+    BOOT_TARGET_MACOS    = 2,
+    BOOT_TARGET_MENU     = 4,
+    BOOT_TARGET_FASTBOOT = 5,
+} BootTarget;
 
-typedef enum PianoPolicyProfile {
-    PIANO_POLICY_PROFILE_BALANCED    = 0,
-    PIANO_POLICY_PROFILE_POWER_SAVER = 1,
-    PIANO_POLICY_PROFILE_PERFORMANCE = 2,
-} PianoPolicyProfile;
+typedef enum PolicyProfile {
+    POLICY_PROFILE_BALANCED    = 0,
+    POLICY_PROFILE_POWER_SAVER = 1,
+    POLICY_PROFILE_PERFORMANCE = 2,
+} PolicyProfile;
 
 typedef struct PolicyInputs {
     BOOL   lidKnown;
@@ -124,7 +124,7 @@ typedef struct PolicyOutputs {
     BOOL               clamshellSleepAllowed;
     BOOL               requestSleepNow;
     BOOL               requestDisplayWake;
-    PianoPolicyProfile thermalProfile;
+    PolicyProfile thermalProfile;
     UINT32             gpuCeilingKhz;
     UINT32             gpuLpmSlotKhz;
     UINT32             darkIdleMask;
@@ -143,7 +143,7 @@ typedef struct BootMailboxState {
     BOOL            writable;
     UINT32          apid;
     UINT32          owner;
-    PianoBootTarget pendingTarget;
+    BootTarget pendingTarget;
     BOOL            corrupted;
     UINT8           rawBytes[2];
     UINT32          readCount;
@@ -187,32 +187,32 @@ typedef struct PolicyPlatformOps {
 } PolicyPlatformOps;
 
 /* Policy lifecycle & state machine C ABI. */
-BOOL        piano_policy_init(VOID);
-VOID        piano_policy_reset(VOID);
-VOID        piano_policy_bind_ops(const PolicyPlatformOps *ops);
-DriverStage piano_policy_stage(VOID);
-BOOL        piano_policy_evaluate(const PolicyInputs *inputs, UINT64 nowMs,
+BOOL        policy_init(VOID);
+VOID        policy_reset(VOID);
+VOID        policy_bind_ops(const PolicyPlatformOps *ops);
+DriverStage policy_stage(VOID);
+BOOL        policy_evaluate(const PolicyInputs *inputs, UINT64 nowMs,
                                   PolicyOutputs *out);
-BOOL        piano_policy_handle_power_key(UINT32 heldMs, UINT64 nowMs,
+BOOL        policy_handle_power_key(UINT32 heldMs, UINT64 nowMs,
                                           PolicyOutputs *out);
-VOID        piano_policy_sleep_cancel(VOID);
-BOOL        piano_policy_perf_input(UINT32 durationMs, UINT64 nowMs);
-BOOL        piano_policy_get_snapshot(PolicySnapshot *out);
+VOID        policy_sleep_cancel(VOID);
+BOOL        policy_perf_input(UINT32 durationMs, UINT64 nowMs);
+BOOL        policy_get_snapshot(PolicySnapshot *out);
 
 /* Dual-boot PMK8550 SDAM2 BootMailbox C ABI. */
-DriverStage piano_mailbox_stage(VOID);
-INT32       piano_mailbox_configure(UINT8 offset, UINT32 installedOsMask);
-INT32       piano_mailbox_read_pending(PianoBootTarget *outTarget, BOOL *outCorrupted);
-INT32       piano_mailbox_request_next(const CallerCreds *creds, PianoBootTarget target);
-INT32       piano_mailbox_clear_pending(const CallerCreds *creds);
-BOOL        piano_mailbox_handle_power_off(VOID);
-BOOL        piano_mailbox_get_state(BootMailboxState *out);
+DriverStage mailbox_stage(VOID);
+INT32       mailbox_configure(UINT8 offset, UINT32 installedOsMask);
+INT32       mailbox_read_pending(BootTarget *outTarget, BOOL *outCorrupted);
+INT32       mailbox_request_next(const CallerCreds *creds, BootTarget target);
+INT32       mailbox_clear_pending(const CallerCreds *creds);
+BOOL        mailbox_handle_power_off(VOID);
+BOOL        mailbox_get_state(BootMailboxState *out);
 
 /* Root-only, read-only machdep.piano.observe formatter C ABI. */
-INT32       piano_observe_read(BOOL isRoot, BOOL isWrite, CHAR8 *outBuf, UINT32 outCap,
+INT32       observe_read(BOOL isRoot, BOOL isWrite, CHAR8 *outBuf, UINT32 outCap,
                                UINT32 *outLen);
 
 #ifdef __cplusplus
 }
 #endif
-#endif /* PIANO_POLICY_SERVICE_H */
+#endif /* SERVICES_POLICY_SERVICE_H */

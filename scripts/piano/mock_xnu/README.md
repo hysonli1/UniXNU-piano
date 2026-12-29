@@ -25,7 +25,7 @@ The host test suite lives in `tests/` (`mock_xnu_test.cpp`, `mock_xnu_second_tu.
 
 | Header | Contents |
 | --- | --- |
-| `pexpert/pexpert.h` | `boot_args`, `PE_boot_args()`, `PE_parse_boot_argn()`, `kprintf()`, `mock_pe_set_boot_args(const char *)`. C11 and C++20 compatible. |
+| `pexpert/pexpert.h` | `boot_args`, `char *PE_boot_args()`, `PE_parse_boot_argn()`, `kprintf()`, `mock_pe_set_boot_args(const char *)`. C11 and C++20 compatible. |
 | `IOKit/IOLib.h` | `IOReturn` + `kIOReturn*`, `IOPhysicalAddress`, `IOVirtualAddress`, `IOByteCount`, `IOPhysicalLength` (alias of `IOByteCount`), `IOOptionBits`, `UInt*/SInt*`, `IOLog` (with `mock_iolog_set_handler`), `IODelay`, `IOSleep`. C11 and C++20 compatible. |
 | `IOKit/IOLocks.h` | `IOLock`, `IORecursiveLock`, `IOSimpleLock`, `IOInterruptState`, `IOLockAssertState`; `IOLockAlloc/Free/Lock/TryLock/Unlock`, `IOTakeLock`/`IOTryLock`/`IOUnlock`, `IOLockAssert`; `IORecursiveLockAlloc/Free/Lock/TryLock/Unlock/HaveLock`; `IOSimpleLockAlloc/Free/Init/Lock/TryLock/Unlock`, `IOSimpleLockLockDisableInterrupt`, `IOSimpleLockUnlockEnableInterrupt`; host helpers `mockIOLockIsLocked`, `mockIOLockLockCount`. C11 and C++20 compatible. |
 | `libkern/c++/OSObject.h` | `OSMetaClassBase`, `OSObject`, `OSMetaClass`, `OSDeclareDefaultStructors`, `OSDefineMetaClassAndStructors`, `OSDynamicCast` (RTTI-free). |
@@ -36,7 +36,8 @@ The host test suite lives in `tests/` (`mock_xnu_test.cpp`, `mock_xnu_second_tu.
 | `IOKit/IOWorkLoop.h` | `IOWorkLoop` owning registry of up to `kMockMaxEventSources` (32) event sources; `workLoop()`, `workLoopWithOptions()`, `addEventSource()`, `removeEventSource()`, `runAction()`, `inGate()`, `onThread()`, `free()`. |
 | `IOKit/IOTimerEventSource.h` | `IOTimerEventSource` (`setTimeoutMS/US/Ticks`, `cancelTimeout`, `timerEventSource()` factories) plus `mockIsArmed()`, `mockTimeoutUs()`, `mockFireCount()`, `mockFire()`. |
 | `IOKit/IOInterruptEventSource.h` | `IOInterruptEventSource` (`interruptEventSource()` factory, `getProvider()`, `getIntIndex()`, `interruptOccurred()`) plus `mockTrigger(int count = 1)`, `mockTriggerCount()`. |
-| `IOKit/IOService.h` | `IORegistryPlane`, `gIODTPlane`, `gIOServicePlane`, `IORegistryEntry` (incl. `fromPath`, `compareName`), `IOService` (incl. `setDeviceMemory`/`getDeviceMemory`, `getWorkLoop`, attach ownership) + host-test helpers. |
+| `IOKit/IOService.h` | `IORegistryPlane`, `const IORegistryPlane *gIODTPlane`, `gIOServicePlane`, `IORegistryEntry` (incl. `fromPath`, `compareName`, `removeProperty`), `IOService` (incl. `setDeviceMemory`/`getDeviceMemory`, `getWorkLoop`, attach ownership) + host-test helpers. |
+| `IOKit/IODeviceTreeSupport.h` | Forwarder to `IOService.h` so real-XNU `#include <IOKit/IODeviceTreeSupport.h>` (for `gIODTPlane`) works. |
 | `IOKit/IOCatalogue.h` | `IOCatalogue`, `gMockIOCatalogueInstance`, `gIOCatalogue`. |
 
 ## Behaviour notes

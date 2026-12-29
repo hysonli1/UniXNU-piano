@@ -68,9 +68,9 @@ PIANO_PE_MOCK_INLINE boot_args *mock_pe_set_boot_args(const char *commandLine)
     return args;
 }
 
-PIANO_PE_MOCK_INLINE boot_args *PE_boot_args(void)
+PIANO_PE_MOCK_INLINE char *PE_boot_args(void)
 {
-    return piano_mock_boot_args();
+    return piano_mock_boot_args()->CommandLine;
 }
 
 /* Match a command-line key.  A leading '-' is optional on either side so both "-flag" and

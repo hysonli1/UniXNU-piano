@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: BSD-2-Clause-Patent */
 /* BootstrapXnu.cpp — XNU IOKit adapter for the L4 piano bootstrap service.
  *
- * Owns the PianoBootstrapService IOService, reads the legacy boot-args and the /chosen
- * piano-boot-args property, publishes declarative PianoBoardNub software nubs for
+ * Owns the BootstrapService IOService, reads the legacy boot-args and the /chosen
+ * piano-boot-args property, publishes declarative BoardNub software nubs for
  * < 16 MiB QUPv3 engines and Stage 2 Batch 2 devices, and registers the string-only
  * L3 driver personalities from BootstrapDevices.def in gIOCatalogue from start()
  * (never from a static constructor).
@@ -21,6 +21,7 @@
 #include <IOKit/IOLib.h>
 #include <IOKit/IOService.h>
 #include <IOKit/IODeviceMemory.h>
+#include <IOKit/IODeviceTreeSupport.h>
 #include <IOKit/IOCatalogue.h>
 #include <libkern/c++/OSContainers.h>
 
@@ -104,17 +105,17 @@ bool SetStringProperty(OSDictionary *dictionary, const char *key, const char *va
     return ok;
 }
 
-VOID piano_xnu_register_catalogue_personalities(VOID)
+VOID RegisterCataloguePersonalities(VOID)
 {
     UINT32 count = 0u;
-    const PianoDtPersonality *personalities;
+    const BootstrapDtPersonality *personalities;
     OSArray *array;
     UINT32 next = 0u;
 
     if (gCataloguePersonalitiesRegistered || (gIOCatalogue == nullptr)) {
         return;
     }
-    personalities = piano_bootstrap_personalities(&count);
+    personalities = bootstrap_personalities(&count);
     if ((personalities == nullptr) || (count == 0u)) {
         return;
     }
@@ -123,7 +124,7 @@ VOID piano_xnu_register_catalogue_personalities(VOID)
         return;
     }
     for (UINT32 i = 0u; i < count; ++i) {
-        const PianoDtPersonality *personality = &personalities[i];
+        const BootstrapDtPersonality *personality = &personalities[i];
         OSDictionary *dictionary = OSDictionary::withCapacity(5u);
         OSNumber *score;
         bool ok;
@@ -159,18 +160,18 @@ VOID piano_xnu_register_catalogue_personalities(VOID)
 VOID PublishBoardNubs(IOService *parent)
 {
     UINT32 nubCount = 0u;
-    const PianoBoardNubDesc *nubs;
+    const BoardNubDesc *nubs;
 
     if (parent == nullptr) {
         return;
     }
-    nubs = piano_bootstrap_board_nubs(&nubCount);
+    nubs = bootstrap_board_nubs(&nubCount);
     if ((nubs == nullptr) || (nubCount == 0u)) {
         return;
     }
     for (UINT32 i = 0u; i < nubCount; ++i) {
-        const PianoBoardNubDesc *desc = &nubs[i];
-        PianoBoardNub *nub = new PianoBoardNub();
+        const BoardNubDesc *desc = &nubs[i];
+        BoardNub *nub = new BoardNub();
         UINT32 propLimit;
         UINT32 winLimit;
 
@@ -193,24 +194,24 @@ VOID PublishBoardNubs(IOService *parent)
             }
         }
 
-        propLimit = (desc->propCount <= PIANO_BOARD_NUB_MAX_PROPS)
+        propLimit = (desc->propCount <= BOARD_NUB_MAX_PROPS)
                         ? desc->propCount
-                        : PIANO_BOARD_NUB_MAX_PROPS;
+                        : BOARD_NUB_MAX_PROPS;
         for (UINT32 p = 0u; p < propLimit; ++p) {
             if ((desc->props[p].key != nullptr) && (desc->props[p].value != nullptr)) {
                 (VOID)nub->setProperty(desc->props[p].key, desc->props[p].value);
             }
         }
 
-        winLimit = (desc->windowCount <= PIANO_BOARD_NUB_MAX_WINDOWS)
+        winLimit = (desc->windowCount <= BOARD_NUB_MAX_WINDOWS)
                        ? desc->windowCount
-                       : PIANO_BOARD_NUB_MAX_WINDOWS;
+                       : BOARD_NUB_MAX_WINDOWS;
         if (winLimit > 0u) {
             OSArray *memArray = OSArray::withCapacity(winLimit);
             if (memArray != nullptr) {
                 UINT32 added = 0u;
                 for (UINT32 w = 0u; w < winLimit; ++w) {
-                    const PianoBoardMmioWindow *win = &desc->windows[w];
+                    const BoardNubMmioWindow *win = &desc->windows[w];
                     IODeviceMemory *mem = IODeviceMemory::withRange(
                         (IOPhysicalAddress)win->base, (IOByteCount)win->size);
                     if (mem != nullptr) {
@@ -238,9 +239,9 @@ VOID PublishBoardNubs(IOService *parent)
 
 } /* namespace */
 
-OSDefineMetaClassAndStructors(PianoBoardNub, IOService)
+OSDefineMetaClassAndStructors(BoardNub, IOService)
 
-bool PianoBoardNub::compareName(OSString *name, OSString **matched) const
+bool BoardNub::compareName(OSString *name, OSString **matched) const
 {
     if (IOService::compareName(name, matched)) {
         return true;
@@ -259,13 +260,13 @@ bool PianoBoardNub::compareName(OSString *name, OSString **matched) const
     return false;
 }
 
-OSDefineMetaClassAndStructors(PianoBootstrapService, IOService)
+OSDefineMetaClassAndStructors(BootstrapService, IOService)
 
-bool PianoBootstrapService::start(IOService *provider)
+bool BootstrapService::start(IOService *provider)
 {
     const char *legacyArgs = "";
-    const BOOL wasBootstrapDone = piano_bootstrap_is_done();
-    boot_args *bootArgs;
+    const BOOL wasBootstrapDone = bootstrap_is_done();
+    const char *peArgs;
     IORegistryEntry *chosen;
 
     if (!IOService::start(provider)) {
@@ -276,9 +277,9 @@ bool PianoBootstrapService::start(IOService *provider)
         gCataloguePersonalitiesRegistered = false;
     }
 
-    bootArgs = PE_boot_args();
-    if (bootArgs != nullptr) {
-        legacyArgs = bootArgs->CommandLine;
+    peArgs = PE_boot_args();
+    if (peArgs != nullptr) {
+        legacyArgs = peArgs;
     }
 
     gAdtBootArgsScratch[0] = '\0';
@@ -289,16 +290,16 @@ bool PianoBootstrapService::start(IOService *provider)
     }
 
     /* Merge boot-args before publishing nubs/personalities so stage switches are live. */
-    (VOID)piano_bootstrap_run(legacyArgs, gAdtBootArgsScratch, &gBootLog,
-                              (UINT32)sizeof(gBootLog));
+    (VOID)bootstrap_run(legacyArgs, gAdtBootArgsScratch, &gBootLog,
+                        (UINT32)sizeof(gBootLog));
 
     if (!nubsPublished_) {
         PublishBoardNubs(this);
         nubsPublished_ = true;
     }
 
-    piano_xnu_register_catalogue_personalities();
-    piano_bootstrap_run_late();
+    RegisterCataloguePersonalities();
+    bootstrap_run_late();
     (VOID)registerService();
     return true;
 }

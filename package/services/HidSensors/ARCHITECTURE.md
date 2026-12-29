@@ -37,27 +37,27 @@ feature switch：`FEATURE_SW_HIDSENSOR`（boot-arg `piano-hidsensor`，模块名
   不计算、不伪造 0。
 
 静态描述符真值表是导出的只读常量数组
-`extern const HidSensorDescriptor piano_hidsensors_descriptor[6]`（名称/usage page/usage），
-另提供 `piano_hidsensors_descriptors()` 访问器（stage ≥ INIT 才返回该表）。
+`extern const HidSensorDescriptor hidsensors_descriptor[6]`（名称/usage page/usage），
+另提供 `hidsensors_descriptors()` 访问器（stage ≥ INIT 才返回该表）。
 
 ## 3. Stage ladder 与真值规则
 
-| Stage | `piano_hidsensors_init()` | activeMask | 描述符访问器 | `refresh()` / `read()` |
+| Stage | `hidsensors_init()` | activeMask | 描述符访问器 | `refresh()` / `read()` |
 | --- | --- | --- | --- | --- |
 | 0 `INERT` | 立即返回 TRUE；**零** `telemetryReadSnapshot()` | 0 | NULL | 返回 FALSE，不读遥测 |
 | 1 `SURVEY` | 只读一次快照填 survey 元数据 | 0 | NULL | 返回 FALSE，不读遥测 |
 | 2 `INIT` | 同 stage 1（一次 survey 快照） | 0 | 返回表 | 返回 FALSE，不读遥测（gated） |
 | 3 `ACTIVE` | 同 stage 1；live 状态初始为空 | 0 | 返回表 | 实时：读快照、重算 6 路、更新 mask |
 
-- **Survey 元数据**（`HidSensorSurvey`，`piano_hidsensors_survey()` 返回内部只读指针）：
+- **Survey 元数据**（`HidSensorSurvey`，`hidsensors_survey()` 返回内部只读指针）：
   `snapshotReadable`、`identityValid`、`board[16]`、`soc[16]`、`cpuCount`、`channelMask`、
   `sampleContinuousUs`。`channelMask` 只表示快照中**存在**的通道（`has* == TRUE`，或至少一个
   pack 有效），**不表示新鲜**；新鲜由 `activeMask` 表示。stage 1 的 survey 只读一次；stage 1/2
   的 gated `refresh()`/`read()` 不重读快照。进入 ACTIVE 后每次成功 refresh 用最新快照更新
   survey 元数据；快照读取不稳定时 `snapshotReadable` 置 FALSE（其余字段保留上次成功值）。
-- **新鲜度窗口**：默认 `PIANO_HIDSENSORS_DEFAULT_MAX_AGE_US = 10,000,000`（连续时钟，10 s）。
-  `piano_hidsensors_set_max_age_us(us)` 可改（0 表示只接受 `nowUs == sampleContinuousUs`）；
-  配置在 `init()` 中保留，`reset()` 恢复默认 10 s。`piano_hidsensors_max_age_us()` 查询当前值。
+- **新鲜度窗口**：默认 `HIDSENSORS_DEFAULT_MAX_AGE_US = 10,000,000`（连续时钟，10 s）。
+  `hidsensors_set_max_age_us(us)` 可改（0 表示只接受 `nowUs == sampleContinuousUs`）；
+  配置在 `init()` 中保留，`reset()` 恢复默认 10 s。`hidsensors_max_age_us()` 查询当前值。
 - **真值撤回**：`hidSensorReadFresh()` 对以下情况一律返回 `{ valid = FALSE, fixed16_16 = 0 }`，
   并让本次刷新**从零重算** `activeMask`（因此对应位被清除，绝不沿用旧值、绝不伪造 0）：
   - 快照不稳定（`telemetryReadSnapshot() == FALSE`）；
@@ -76,9 +76,9 @@ feature switch：`FEATURE_SW_HIDSENSOR`（boot-arg `piano-hidsensor`，模块名
 
 | 文件 | 内容 |
 | --- | --- |
-| `HidSensorsService.h` | C11/C++20 兼容 C ABI：`HidSensorDescriptor`、`HidSensorSurvey`、`piano_hidsensors_descriptor[6]`、全部 `piano_hidsensors_*` 原型、属性键常量；零 IOKit/驱动头 |
+| `HidSensorsService.h` | C11/C++20 兼容 C ABI：`HidSensorDescriptor`、`HidSensorSurvey`、`hidsensors_descriptor[6]`、全部 `hidsensors_*` 原型、属性键常量；零 IOKit/驱动头 |
 | `HidSensorsService.cpp` | freestanding C++20 核心 + C ABI；单一零初始化 `.bss` 状态（`CoreState`），零堆、零浮点、零静态构造器；导出的描述符表是常量初始化只读数据 |
-| `xnu/HidSensorsXnu.h` | `PianoHidSensorsService : IOService` 共享声明（内核与 mock 主机测试 ODR 一致） |
+| `xnu/HidSensorsXnu.h` | `HidSensorsService : IOService` 共享声明（内核与 mock 主机测试 ODR 一致） |
 | `xnu/HidSensorsXnu.cpp` | XNU/IOKit 适配：`probe`/`start`/`stop`/`free`、`refreshAt`、`readSensor`、属性发布（`OSNumber`/`OSString`），编译时对 `scripts/piano/mock_xnu` 零 `#ifdef` 死代码 |
 | `build.mk` | `DEPS := Common Contracts Board`、`PROBE_TYPES := cxx,c`、`INCS := . core/Common core/Contracts core/Board`、`IQUOTES := .`、`SRCS := HidSensorsService.cpp`、`KERNEL_SRCS := xnu/HidSensorsXnu.cpp`、12 个显式 `EXPORTS`；无 `HOST_ONLY_SRCS`/`DEBUG_SHELL_SRCS`/`BRINGUP_SRCS`，无 `weak_import` |
 | `tests/hidsensors_test.cpp` | 核心 C ABI 端到端：描述符/usage、stage 0..3、survey、部分电池包、缺失通道、饱和/负数舍入、10 s 默认窗口、可配窗口、倒退时间、过期清 bit、`last_reading`、边界参数 |
@@ -89,29 +89,29 @@ feature switch：`FEATURE_SW_HIDSENSOR`（boot-arg `piano-hidsensor`，模块名
 
 ## 5. 导出的 C ABI（`EXPORTS`，共 12 个）
 
-`piano_hidsensors_descriptor`（只读数组符号）、`piano_hidsensors_init`、`piano_hidsensors_reset`、
-`piano_hidsensors_stage`、`piano_hidsensors_descriptors`、`piano_hidsensors_survey`、
-`piano_hidsensors_refresh`、`piano_hidsensors_read`、`piano_hidsensors_last_reading`、
-`piano_hidsensors_active_mask`、`piano_hidsensors_set_max_age_us`、`piano_hidsensors_max_age_us`。
+`hidsensors_descriptor`（只读数组符号）、`hidsensors_init`、`hidsensors_reset`、
+`hidsensors_stage`、`hidsensors_descriptors`、`hidsensors_survey`、
+`hidsensors_refresh`、`hidsensors_read`、`hidsensors_last_reading`、
+`hidsensors_active_mask`、`hidsensors_set_max_age_us`、`hidsensors_max_age_us`。
 
-## 6. `PianoHidSensorsService`（`xnu/HidSensorsXnu.{h,cpp}`）
+## 6. `HidSensorsService`（`xnu/HidSensorsXnu.{h,cpp}`）
 
-匹配 L4 Bootstrap 注册的软件 `PianoBoardNub`：`IONameMatch = "xiaomi,piano-hidsensors"`、
-`IOClass = PianoHidSensorsService`、`IOProviderClass = PianoBoardNub`、bundle id
+匹配 L4 Bootstrap 注册的软件 `BoardNub`：`IONameMatch = "xiaomi,piano-hidsensors"`、
+`IOClass = HidSensorsService`、`IOProviderClass = BoardNub`、bundle id
 `org.unixnu.piano.HidSensors`（见 `package/services/Bootstrap/BootstrapDevices.def`，本模块不修改它）。
 该 nub **0 个设备内存窗口**；本类在任何 stage 都**从不调用** `mapDeviceMemoryWithIndex()`。
 
 - `probe(provider, score)`：`provider == NULL` 或 stage 0 → `nullptr`（score 不变、零 map）；
   stage 1..3 → 设置 `score = 1000` 并返回 `this`。
 - `start(provider)`：stage 0 直接返回 `false`（零 map、不注册）；已 started 返回 `true`；
-  否则 `IOService::start()` → `piano_hidsensors_init()` → `started_ = true` →
+  否则 `IOService::start()` → `hidsensors_init()` → `started_ = true` →
   `publishMetadata()` → 若 ACTIVE，再用 `archTimerNowUs()` 执行一次 live refresh 并
   `publishState()` → `registerService()`。
-- `stop(provider)` / `free()`：`piano_hidsensors_reset()`、`started_ = false`、调用父类。
-- `refreshAt(nowUs)`：未 started → `false`；否则 `piano_hidsensors_refresh(nowUs)` 并
+- `stop(provider)` / `free()`：`hidsensors_reset()`、`started_ = false`、调用父类。
+- `refreshAt(nowUs)`：未 started → `false`；否则 `hidsensors_refresh(nowUs)` 并
   `publishState()`（非 ACTIVE / 快照失败 / 过期时属性同步撤回）；返回核心 refresh 的结果。
 - `readSensor(index, nowUs, out)`：先清零 `*out`；未 started → `false`；调用
-  `piano_hidsensors_read()`；ACTIVE 下随后 `publishState()` 保持属性与最新读数一致。
+  `hidsensors_read()`；ACTIVE 下随后 `publishState()` 保持属性与最新读数一致。
 - **零 `#ifdef` 主机/内核分叉**：仅用 `#if __has_include(<libkern/c++/OSNumber.h>)` /
   `OSString.h` 做真实 XNU 头文件兼容探测（与现有模块一致），全部逻辑单一路径。
 

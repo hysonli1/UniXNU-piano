@@ -11,7 +11,7 @@ role owner, so every "write" path is staged, gated and fail-closed.
 
 ## 1. Hardware truth table
 
-Window indices are identical to the Bootstrap `piano-usb` PianoBoardNub (12 windows):
+Window indices are identical to the Bootstrap `piano-usb` BoardNub (12 windows):
 
 | # | Window | Base / size | Notes |
 |---|--------|-------------|-------|
