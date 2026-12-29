@@ -10,9 +10,11 @@
 #include "HidSensorContract.h"
 #include "SmcBridgeContract.h"
 #include "PowerTelemetryContract.h"
+#include "debug/DebugUtil.h"
 
 #include <cstdio>
 #include <cstring>
+#include <string>
 
 extern "C" UINT32 piano_contracts_abi_version(VOID);
 
@@ -69,6 +71,269 @@ static void TestBootArgs(void)
     CHECK(pianoBootArgsParseU32("xpiano-ufs=5 piano-ufs=3", "piano-ufs", 0u) == 3u);
     CHECK(pianoBootArgsParseU32("piano-ufs=abc", "piano-ufs", 7u) == 7u);
     CHECK(pianoDriverDefaultStage("Touch") == PIANO_DRV_STAGE_INERT);
+}
+
+/* ==========================================================================================
+ * Plan A switch foundation: merged 4 KiB store, pure-decimal U32 switches, decimal/hex U64
+ * log masks, and the end-to-end DebugUtil ApplyAllBootArgs path.
+ * ========================================================================================== */
+struct ExpectedStageSwitch {
+    PianoFeatureSwitchId id;
+    const CHAR8         *key;
+    const CHAR8         *moduleName;
+    UINT32               defaultStage;
+};
+
+static const ExpectedStageSwitch kExpectedStageSwitches[] = {
+#define PIANO_STAGE_SWITCH(enum_id, bootarg_key, module_name, default_stage) \
+    { enum_id, bootarg_key, module_name, default_stage },
+#include "PianoFeatureSwitches.def"
+#undef PIANO_STAGE_SWITCH
+};
+
+struct ExpectedParamSwitch {
+    PianoFeatureParamId id;
+    const CHAR8        *key;
+    UINT32              defaultVal;
+    UINT32              minVal;
+    UINT32              maxVal;
+};
+
+static const ExpectedParamSwitch kExpectedParamSwitches[] = {
+#define PIANO_PARAM_SWITCH(enum_id, bootarg_key, default_u32, min_u32, max_u32) \
+    { enum_id, bootarg_key, default_u32, min_u32, max_u32 },
+#include "PianoFeatureSwitches.def"
+#undef PIANO_PARAM_SWITCH
+};
+
+static void TestPlanASwitchFoundation(void)
+{
+    UINT32 u32 = 0u;
+    UINT64 u64 = 0u;
+    UINTN i;
+
+    CHECK(PIANO_SW_COUNT == 14);
+    CHECK(PIANO_PARAM_COUNT == 7);
+    CHECK(ARRAY_SIZE(kExpectedStageSwitches) == (UINTN)PIANO_SW_COUNT);
+    CHECK(ARRAY_SIZE(kExpectedParamSwitches) == (UINTN)PIANO_PARAM_COUNT);
+
+    /* Reset store: every stage switch defaults to INERT and every param to its default. */
+    pianoBootArgsStoreReset();
+    CHECK(pianoBootArgsStoreLine() != nullptr);
+    CHECK(pianoBootArgsStoreLine()[0] == '\0');
+    for (i = 0u; i < ARRAY_SIZE(kExpectedStageSwitches); ++i) {
+        CHECK((UINT32)kExpectedStageSwitches[i].id == (UINT32)i);
+        CHECK(kExpectedStageSwitches[i].key != nullptr && kExpectedStageSwitches[i].key[0] != '\0');
+        CHECK(kExpectedStageSwitches[i].moduleName != nullptr &&
+              kExpectedStageSwitches[i].moduleName[0] != '\0');
+        CHECK(std::strcmp(pianoFeatureSwitchKey(kExpectedStageSwitches[i].id),
+                          kExpectedStageSwitches[i].key) == 0);
+        CHECK(pianoFeatureGetStage(kExpectedStageSwitches[i].id) == PIANO_DRV_STAGE_INERT);
+        CHECK(kExpectedStageSwitches[i].defaultStage == 0u);
+    }
+    for (i = 0u; i < ARRAY_SIZE(kExpectedParamSwitches); ++i) {
+        CHECK((UINT32)kExpectedParamSwitches[i].id == (UINT32)i);
+        CHECK(kExpectedParamSwitches[i].key != nullptr && kExpectedParamSwitches[i].key[0] != '\0');
+        CHECK(std::strcmp(pianoFeatureParamKey(kExpectedParamSwitches[i].id),
+                          kExpectedParamSwitches[i].key) == 0);
+        CHECK(pianoFeatureGetParam(kExpectedParamSwitches[i].id) ==
+              kExpectedParamSwitches[i].defaultVal);
+    }
+
+    /* Invalid ids never index the tables and return safe fallbacks / "". */
+    CHECK(pianoFeatureGetStage(static_cast<PianoFeatureSwitchId>(PIANO_SW_COUNT)) ==
+          PIANO_DRV_STAGE_INERT);
+    CHECK(pianoFeatureGetParam(static_cast<PianoFeatureParamId>(PIANO_PARAM_COUNT)) == 0u);
+    CHECK(std::strcmp(pianoFeatureSwitchKey(static_cast<PianoFeatureSwitchId>(PIANO_SW_COUNT)),
+                      "") == 0);
+    CHECK(std::strcmp(pianoFeatureParamKey(static_cast<PianoFeatureParamId>(PIANO_PARAM_COUNT)),
+                      "") == 0);
+
+    /* U32 parsing is pure decimal: hex, bare key=, trailing junk, overflow, and a key
+     * embedded as a suffix of another token are all rejected. */
+    CHECK(pianoBootArgsParseU32Found("piano-ufs=2", "piano-ufs", &u32) != FALSE && u32 == 2u);
+    u32 = 99u;
+    CHECK(pianoBootArgsParseU32Found("piano-ufs=0x2", "piano-ufs", &u32) == FALSE && u32 == 99u);
+    CHECK(pianoBootArgsParseU32("piano-ufs=0x2", "piano-ufs", 77u) == 77u);
+    CHECK(pianoBootArgsParseU32Found("piano-ufs=", "piano-ufs", &u32) == FALSE);
+    CHECK(pianoBootArgsParseU32Found("piano-ufs=2x", "piano-ufs", &u32) == FALSE);
+    CHECK(pianoBootArgsParseU32Found("piano-ufs=4294967296", "piano-ufs", &u32) == FALSE);
+    CHECK(pianoBootArgsParseU32Found("xpiano-ufs=5", "piano-ufs", &u32) == FALSE);
+    CHECK(pianoBootArgsParseU32Found("xpiano-ufs=5 piano-ufs=3", "piano-ufs", &u32) != FALSE &&
+          u32 == 3u);
+    CHECK(pianoBootArgsParseU32Found("piano-ufs=4294967295", "piano-ufs", &u32) != FALSE &&
+          u32 == 0xFFFFFFFFu);
+    CHECK(pianoBootArgsParseU32Found("piano-ufs=1 piano-ufs=2", "piano-ufs", &u32) != FALSE &&
+          u32 == 1u);
+    CHECK(pianoBootArgsParseU32Found("piano-ufs=0x2 piano-ufs=2", "piano-ufs", &u32) != FALSE &&
+          u32 == 2u);
+    CHECK(pianoBootArgsParseU32Found(nullptr, "piano-ufs", &u32) == FALSE);
+    CHECK(pianoBootArgsParseU32Found("piano-ufs=2", nullptr, &u32) == FALSE);
+    CHECK(pianoBootArgsParseU32Found("piano-ufs=2", "piano-ufs", nullptr) == FALSE);
+    CHECK(pianoBootArgsParseU32(nullptr, "piano-ufs", 5u) == 5u);
+
+    /* piano-ufs=0x2 is rejected by the pure-decimal U32 path and stays INERT. */
+    CHECK(pianoBootArgsStoreInit("piano-ufs=0x2", "") != FALSE);
+    CHECK(pianoFeatureGetStage(PIANO_SW_UFS) == PIANO_DRV_STAGE_INERT);
+    CHECK(pianoBootArgsStoreInit("piano-ufs=2", "") != FALSE);
+    CHECK(pianoFeatureGetStage(PIANO_SW_UFS) == PIANO_DRV_STAGE_INIT);
+    CHECK(pianoBootArgsStoreInit("piano-ufs=9", "") != FALSE);
+    CHECK(pianoFeatureGetStage(PIANO_SW_UFS) == PIANO_DRV_STAGE_INERT);
+    /* An invalid legacy token is skipped, so a later valid ADT token still applies. */
+    CHECK(pianoBootArgsStoreInit("piano-ufs=0x2", "piano-ufs=2") != FALSE);
+    CHECK(pianoFeatureGetStage(PIANO_SW_UFS) == PIANO_DRV_STAGE_INIT);
+
+    /* legacyArgs precedes adtTail: the ESP (unixnu.toml) value overrides the ADT default. */
+    CHECK(pianoBootArgsStoreInit("piano-touch=0 piano-log-gpu-d=0x10",
+                                 "piano-touch=3 piano-log-gpu-d=0x220") != FALSE);
+    CHECK(pianoFeatureGetStage(PIANO_SW_TOUCH) == PIANO_DRV_STAGE_INERT);
+    CHECK(pianoBootArgsLookupU64("piano-log-gpu-d", &u64) != FALSE);
+    CHECK(u64 == 0x10ull);
+    CHECK(pianoBootArgsLookupU64("piano-log-gpu-i", &u64) == FALSE);
+
+    /* Plan A U64 parser: decimal or 0x/0X hex, overflow checked, first valid token wins. */
+    u64 = 0xDEADBEEFull;
+    CHECK(pianoBootArgsParseU64Found("piano-log-ufs-d=0x", "piano-log-ufs-d", &u64) == FALSE);
+    CHECK(u64 == 0xDEADBEEFull); /* rejected lookup leaves the output untouched */
+    CHECK(pianoBootArgsParseU64Found("piano-log-ufs-d=0x10000000000000000",
+                                     "piano-log-ufs-d", &u64) == FALSE);
+    CHECK(pianoBootArgsParseU64Found("piano-log-ufs-d=0x12g",
+                                     "piano-log-ufs-d", &u64) == FALSE);
+    CHECK(pianoBootArgsParseU64Found("piano-log-ufs-d=18446744073709551616",
+                                     "piano-log-ufs-d", &u64) == FALSE);
+    CHECK(pianoBootArgsParseU64Found("xpiano-log-ufs-d=7",
+                                     "piano-log-ufs-d", &u64) == FALSE);
+    CHECK(pianoBootArgsParseU64Found("piano-log-ufs-d=", "piano-log-ufs-d", &u64) == FALSE);
+    CHECK(pianoBootArgsParseU64Found("piano-log-ufs-d=0xFFFFFFFFFFFFFFFF",
+                                     "piano-log-ufs-d", &u64) != FALSE);
+    CHECK(u64 == 0xFFFFFFFFFFFFFFFFull);
+    CHECK(pianoBootArgsParseU64Found("piano-log-ufs-d=18446744073709551615",
+                                     "piano-log-ufs-d", &u64) != FALSE);
+    CHECK(u64 == 0xFFFFFFFFFFFFFFFFull);
+    CHECK(pianoBootArgsParseU64Found("piano-log-ufs-d=0X2a",
+                                     "piano-log-ufs-d", &u64) != FALSE);
+    CHECK(u64 == 0x2aull);
+    CHECK(pianoBootArgsParseU64Found("piano-log-ufs-d=544",
+                                     "piano-log-ufs-d", &u64) != FALSE);
+    CHECK(u64 == 544ull);
+    CHECK(pianoBootArgsParseU64Found("piano-log-ufs-d=0x220 piano-log-ufs-d=0x10",
+                                     "piano-log-ufs-d", &u64) != FALSE);
+    CHECK(u64 == 0x220ull);
+    CHECK(pianoBootArgsParseU64Found("piano-log-ufs-d=0x12g piano-log-ufs-d=7",
+                                     "piano-log-ufs-d", &u64) != FALSE);
+    CHECK(u64 == 7ull);
+    CHECK(pianoBootArgsParseU64Found(nullptr, "piano-log-ufs-d", &u64) == FALSE);
+    CHECK(pianoBootArgsParseU64Found("piano-log-ufs-d=7", nullptr, &u64) == FALSE);
+    CHECK(pianoBootArgsParseU64Found("piano-log-ufs-d=7", "piano-log-ufs-d", nullptr) == FALSE);
+
+    /* End-to-end merged >1200-byte line: both masks live strictly past byte 1024. */
+    {
+        std::string legacy;
+        std::string adt;
+        CHAR8 tok[64];
+        UINT32 padIndex = 0u;
+
+        while (legacy.size() < 900u) {
+            if (!legacy.empty()) {
+                legacy += ' ';
+            }
+            std::snprintf(tok, sizeof(tok), "pad-%u=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                          static_cast<unsigned>(padIndex++));
+            legacy += tok;
+        }
+        while (legacy.size() + 1u + adt.size() <= 1024u) {
+            if (!adt.empty()) {
+                adt += ' ';
+            }
+            std::snprintf(tok, sizeof(tok), "tail-%u=yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+                          static_cast<unsigned>(padIndex++));
+            adt += tok;
+        }
+        adt += " piano-log-touch-i=0x7 piano-log-ufs-d=544";
+        while (legacy.size() + 1u + adt.size() < 1201u) {
+            adt += ' ';
+            std::snprintf(tok, sizeof(tok), "end-%u=zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+                          static_cast<unsigned>(padIndex++));
+            adt += tok;
+        }
+        const std::string merged = legacy + " " + adt;
+        const size_t touchPos = merged.find("piano-log-touch-i=");
+        const size_t ufsPos = merged.find("piano-log-ufs-d=");
+
+        CHECK(merged.size() > 1200u);
+        CHECK(touchPos != std::string::npos && touchPos > 1024u);
+        CHECK(ufsPos != std::string::npos && ufsPos > 1024u);
+        CHECK(pianoBootArgsStoreInit(legacy.c_str(), adt.c_str()) != FALSE);
+        CHECK(std::strcmp(pianoBootArgsStoreLine(), merged.c_str()) == 0);
+        CHECK(std::strlen(pianoBootArgsStoreLine()) > 1200u);
+
+        for (UINT32 m = 0u; m < static_cast<UINT32>(MODULE_MAX); ++m) {
+            DebugUtil::SetMasks(static_cast<ModuleTag>(m), MASK_ALL, 0u);
+        }
+        DebugUtil::SetBootArgLookup(&pianoBootArgsLookupU64);
+        DebugUtil::ApplyAllBootArgs();
+        CHECK(DebugUtil::GetMask(TAG_TOUCH, LVL_I) == 0x7ull);
+        CHECK(DebugUtil::GetMask(TAG_UFS, LVL_D) == 544ull);
+        /* Precise masks must not leak into sibling levels. */
+        CHECK(DebugUtil::GetMask(TAG_TOUCH, LVL_D) == 0u);
+        CHECK(DebugUtil::GetMask(TAG_UFS, LVL_I) == 0u);
+        DebugUtil::SetBootArgLookup(nullptr);
+        for (UINT32 m = 0u; m < static_cast<UINT32>(MODULE_MAX); ++m) {
+            DebugUtil::SetMasks(static_cast<ModuleTag>(m), MASK_ALL, 0u);
+        }
+    }
+
+    /* Store length gate: 4096 bytes fits, 4097 bytes is rejected and leaves the store empty. */
+    {
+        const std::string maxLine(static_cast<UINTN>(PIANO_EXTENDED_BOOTARGS_MAX), 'a');
+        const std::string tooLong(static_cast<UINTN>(PIANO_EXTENDED_BOOTARGS_MAX) + 1u, 'a');
+        const std::string halfA(2048u, 'b');
+        const std::string halfB(2048u, 'c');
+
+        CHECK(pianoBootArgsStoreInit(maxLine.c_str(), "") != FALSE);
+        CHECK(std::strlen(pianoBootArgsStoreLine()) == 4096u);
+        CHECK(pianoBootArgsStoreInit(tooLong.c_str(), "") == FALSE);
+        CHECK(pianoBootArgsStoreLine()[0] == '\0');
+        /* 2048 + 1 separator + 2048 = 4097 merged bytes is rejected too. */
+        CHECK(pianoBootArgsStoreInit(halfA.c_str(), halfB.c_str()) == FALSE);
+        CHECK(pianoBootArgsStoreLine()[0] == '\0');
+        /* NULL arguments are treated as empty strings. */
+        CHECK(pianoBootArgsStoreInit(nullptr, nullptr) != FALSE);
+        CHECK(pianoBootArgsStoreLine()[0] == '\0');
+        CHECK(pianoBootArgsStoreInit(nullptr, "piano-ufs=2") != FALSE);
+        CHECK(pianoFeatureGetStage(PIANO_SW_UFS) == PIANO_DRV_STAGE_INIT);
+    }
+
+    /* Reset clears the merged line and makes every switch fall back to its default. */
+    CHECK(pianoBootArgsStoreInit("piano-ufs=2", "") != FALSE);
+    CHECK(pianoFeatureGetStage(PIANO_SW_UFS) == PIANO_DRV_STAGE_INIT);
+    pianoBootArgsStoreReset();
+    CHECK(pianoBootArgsStoreLine()[0] == '\0');
+    CHECK(pianoFeatureGetStage(PIANO_SW_UFS) == PIANO_DRV_STAGE_INERT);
+    CHECK(pianoBootArgsLookupU64("piano-log-touch-i", &u64) == FALSE);
+
+    /* Param switches validate [min,max] and fall back to the default outside the range. */
+    CHECK(pianoBootArgsStoreInit("piano-backlight-min=0", "") != FALSE);
+    CHECK(pianoFeatureGetParam(PIANO_PARAM_BL_MIN_CODE) == 32u);
+    CHECK(pianoBootArgsStoreInit("piano-backlight-min=2048", "") != FALSE);
+    CHECK(pianoFeatureGetParam(PIANO_PARAM_BL_MIN_CODE) == 32u);
+    CHECK(pianoBootArgsStoreInit("piano-backlight-min=128", "") != FALSE);
+    CHECK(pianoFeatureGetParam(PIANO_PARAM_BL_MIN_CODE) == 128u);
+    CHECK(pianoBootArgsStoreInit("piano-backlight-min=1", "") != FALSE);
+    CHECK(pianoFeatureGetParam(PIANO_PARAM_BL_MIN_CODE) == 1u);
+    CHECK(pianoBootArgsStoreInit("piano-backlight-min=2047", "") != FALSE);
+    CHECK(pianoFeatureGetParam(PIANO_PARAM_BL_MIN_CODE) == 2047u);
+    CHECK(pianoBootArgsStoreInit("piano-ufs-mode=2 piano-ufs-mode=3", "") != FALSE);
+    CHECK(pianoFeatureGetParam(PIANO_PARAM_UFS_MODE) == 2u);
+    CHECK(pianoBootArgsStoreInit("piano-ufs-mode=0x1", "") != FALSE);
+    CHECK(pianoFeatureGetParam(PIANO_PARAM_UFS_MODE) == 0u);
+    CHECK(pianoBootArgsStoreInit("piano-backlight-boot=100", "") != FALSE);
+    CHECK(pianoFeatureGetParam(PIANO_PARAM_BL_BOOT_PCT) == 100u);
+    CHECK(pianoBootArgsStoreInit("piano-backlight-boot=101", "") != FALSE);
+    CHECK(pianoFeatureGetParam(PIANO_PARAM_BL_BOOT_PCT) == 0u);
+
+    pianoBootArgsStoreReset();
+    CHECK(pianoBootArgsStoreLine()[0] == '\0');
 }
 
 static void TestPrivilegeAndCrossDriver(void)
@@ -197,6 +462,7 @@ int main(void)
     TestDma();
     TestTimeAndContext();
     TestBootArgs();
+    TestPlanASwitchFoundation();
     TestPrivilegeAndCrossDriver();
     TestObserve();
     TestHidAndSmc();

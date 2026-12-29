@@ -5,5 +5,5 @@ INCS        := . core/Common
 IQUOTES     := .
 
 SRCS    := PianoContracts.c
-EXPORTS := piano_contracts_abi_version
+EXPORTS := piano_contracts_abi_version pianoBootArgsStoreInit pianoBootArgsLookupU64 pianoFeatureGetStage pianoFeatureGetParam
 include $(BUILD_MODULE)

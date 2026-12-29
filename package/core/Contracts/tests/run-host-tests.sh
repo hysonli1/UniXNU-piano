@@ -29,6 +29,11 @@ echo "== Contracts C11/C++20 header probes"
 #include "PowerTelemetryContract.h"
 _Static_assert(PIANO_CPU_PAGE_SIZE == 16384u, "16K CPU page");
 _Static_assert(PIANO_DEV_PAGE_SIZE == 4096u, "4K DEV page");
+_Static_assert(PIANO_SW_COUNT == 14, "14 stage switches from PianoFeatureSwitches.def");
+_Static_assert(PIANO_PARAM_COUNT == 7, "7 param switches from PianoFeatureSwitches.def");
+_Static_assert(PIANO_SW_UFS == 0 && PIANO_SW_MAILBOX == PIANO_SW_COUNT - 1, "stage enum order");
+_Static_assert(PIANO_PARAM_UFS_MODE == 0 && PIANO_PARAM_TOUCH_FLIP == PIANO_PARAM_COUNT - 1,
+               "param enum order");
 int piano_contracts_c11_probe(void) { return (int)PIANO_CONTRACTS_ABI_VERSION; }
 PROBE
 "$CXX" -std=c++20 -Wall -Wextra -Werror -I "$PKG" -I "$COMMON" -I "$CONTRACTS" -x c++ -fsyntax-only - <<'PROBE'
@@ -43,8 +48,10 @@ PROBE
 #include "SmcBridgeContract.h"
 #include "PowerTelemetryContract.h"
 static_assert(PIANO_DEV_PAGES_PER_CPU_PAGE == 4u, "hybrid ratio");
+static_assert(PIANO_SW_COUNT == 14, "14 stage switches from PianoFeatureSwitches.def");
+static_assert(PIANO_PARAM_COUNT == 7, "7 param switches from PianoFeatureSwitches.def");
 PROBE
-echo "   ok 9 contract headers compile as C11 and C++20"
+echo "   ok 9 contract headers + PianoFeatureSwitches.def compile as C11 and C++20"
 
 if [ -n "$SAN_FLAGS" ]; then
     # shellcheck disable=SC2206
@@ -57,10 +64,13 @@ fi
     -I "$PKG" -I "$COMMON" -I "$CONTRACTS" \
     -c "$CONTRACTS/PianoContracts.c" -o "$WORK/PianoContracts.o"
 "$CXX" -std=c++20 -O1 -g -Wall -Wextra -Werror -fno-exceptions -fno-rtti "${SAN_ARRAY[@]}" \
+    -DDEBUGUTIL_HOSTED -I "$COMMON" -I "$COMMON/debug" \
+    -c "$COMMON/debug/DebugUtil.cpp" -o "$WORK/DebugUtil.o"
+"$CXX" -std=c++20 -O1 -g -Wall -Wextra -Werror -fno-exceptions -fno-rtti "${SAN_ARRAY[@]}" \
     -I "$PKG" -I "$COMMON" -I "$CONTRACTS" \
     -c "$HERE/contracts_test.cpp" -o "$WORK/contracts_test.o"
 "$CXX" -std=c++20 -O1 -g "${SAN_ARRAY[@]}" \
-    "$WORK/contracts_test.o" "$WORK/PianoContracts.o" -o "$WORK/contracts_test"
+    "$WORK/contracts_test.o" "$WORK/PianoContracts.o" "$WORK/DebugUtil.o" -o "$WORK/contracts_test"
 "$WORK/contracts_test"
 
 echo "== Contracts production TU compile + archive gate (0 ctors, exported symbols)"
@@ -69,7 +79,13 @@ DEVICE="$(cd "$PKG/.." && pwd -P)"
     -I "$PKG" -I "$COMMON" -I "$CONTRACTS" \
     -c "$CONTRACTS/PianoContracts.c" -o "$WORK/prod_PianoContracts.o"
 "${AR:-ar}" rcs "$WORK/libContracts.a" "$WORK/prod_PianoContracts.o"
+members="$("${AR:-ar}" t "$WORK/libContracts.a" | grep -v '^__\.SYMDEF' || true)"
+if [ "$members" != "prod_PianoContracts.o" ]; then
+    echo "  GATE FAIL: libContracts.a must contain only prod_PianoContracts.o (got: $members)" >&2
+    exit 1
+fi
 if [ -x "$DEVICE/scripts/piano/archive-gate.sh" ]; then
     "$DEVICE/scripts/piano/archive-gate.sh" "$WORK/libContracts.a" "${NM:-nm}" "${OTOOL:-otool}" \
-        piano_contracts_abi_version
+        piano_contracts_abi_version pianoBootArgsStoreInit pianoBootArgsLookupU64 \
+        pianoFeatureGetStage pianoFeatureGetParam
 fi

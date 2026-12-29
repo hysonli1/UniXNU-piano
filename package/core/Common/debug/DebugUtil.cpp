@@ -320,6 +320,13 @@ VOID DebugUtil::ApplyBootArgs(ModuleTag mod, UINT32 levelMask)
     }
 }
 
+VOID DebugUtil::ApplyAllBootArgs(UINT32 levelMask)
+{
+    for (UINT32 m = 0u; m < static_cast<UINT32>(MODULE_MAX); ++m) {
+        ApplyBootArgs(static_cast<ModuleTag>(m), levelMask);
+    }
+}
+
 VOID DebugUtil::SetOutput(OutFn out, VOID *ctx)
 {
     __atomic_store_n(&g_outCtx, ctx, __ATOMIC_RELEASE);

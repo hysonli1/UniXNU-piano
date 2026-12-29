@@ -299,6 +299,133 @@ static void TestDebugUtil(void)
 }
 
 /* ==========================================================================================
+ * Switch foundation: appended L3/L4 module tags and ApplyAllBootArgs
+ * ========================================================================================== */
+struct TestBootArg {
+    const CHAR8 *key;
+    UINT64       value;
+};
+
+static const TestBootArg kAllBootArgTable[] = {
+    { "piano-log-kb-i",      0x3ull  },
+    { "piano-log-thermal-d", 0x5ull  },
+    { "piano-log-policy-w",  0x9ull  },
+    { "piano-log-smc-v",     0x11ull },
+    { "piano-log-core-v",    0x7ull  },
+};
+
+static BOOL TableBootArgLookup(const CHAR8 *key, UINT64 *out)
+{
+    if (key == nullptr || out == nullptr) {
+        return FALSE;
+    }
+    for (UINTN i = 0u; i < ARRAY_SIZE(kAllBootArgTable); ++i) {
+        if (std::strcmp(key, kAllBootArgTable[i].key) == 0) {
+            *out = kAllBootArgTable[i].value;
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+
+static void TestSwitchFoundationTags(void)
+{
+    const DebugUtil::ModuleMeta *meta;
+
+    /* The four new modules are appended after TAG_TOOL; existing order is ABI. */
+    CHECK(static_cast<UINT32>(TAG_TOOL) < static_cast<UINT32>(TAG_KEYBOARD));
+    CHECK(static_cast<UINT32>(TAG_KEYBOARD) < static_cast<UINT32>(TAG_THERMAL));
+    CHECK(static_cast<UINT32>(TAG_THERMAL) < static_cast<UINT32>(TAG_POLICY));
+    CHECK(static_cast<UINT32>(TAG_POLICY) < static_cast<UINT32>(TAG_SMC));
+    CHECK(static_cast<UINT32>(TAG_SMC) + 1u == static_cast<UINT32>(MODULE_MAX));
+
+    meta = DebugUtil::GetModuleMeta(TAG_KEYBOARD);
+    CHECK(meta != nullptr);
+    if (meta != nullptr) {
+        CHECK(std::strcmp(meta->name, "Keyboard") == 0);
+        CHECK(std::strcmp(meta->argName, "kb") == 0);
+        CHECK(meta->subCount == 4u);
+        CHECK(meta->subs[0].bit == 0u && std::strcmp(meta->subs[0].name, "core") == 0);
+        CHECK(meta->subs[1].bit == 1u && std::strcmp(meta->subs[1].name, "mcu") == 0);
+        CHECK(meta->subs[2].bit == 2u && std::strcmp(meta->subs[2].name, "hid") == 0);
+        CHECK(meta->subs[3].bit == 3u && std::strcmp(meta->subs[3].name, "hall") == 0);
+    }
+    CHECK(std::strcmp(DebugUtil::ModuleName(TAG_KEYBOARD), "Keyboard") == 0);
+    CHECK(std::strcmp(DebugUtil::SubName(TAG_KEYBOARD, KB_MCU), "mcu") == 0);
+    CHECK(std::strcmp(DebugUtil::SubName(TAG_KEYBOARD, KB_HALL), "hall") == 0);
+
+    meta = DebugUtil::GetModuleMeta(TAG_THERMAL);
+    CHECK(meta != nullptr);
+    if (meta != nullptr) {
+        CHECK(std::strcmp(meta->name, "Thermal") == 0);
+        CHECK(std::strcmp(meta->argName, "thermal") == 0);
+        CHECK(meta->subCount == 3u);
+        CHECK(meta->subs[0].bit == 0u && std::strcmp(meta->subs[0].name, "core") == 0);
+        CHECK(meta->subs[1].bit == 1u && std::strcmp(meta->subs[1].name, "tsens") == 0);
+        CHECK(meta->subs[2].bit == 2u && std::strcmp(meta->subs[2].name, "adc") == 0);
+    }
+    CHECK(std::strcmp(DebugUtil::ModuleName(TAG_THERMAL), "Thermal") == 0);
+    CHECK(std::strcmp(DebugUtil::SubName(TAG_THERMAL, THERMAL_TSENS), "tsens") == 0);
+
+    meta = DebugUtil::GetModuleMeta(TAG_POLICY);
+    CHECK(meta != nullptr);
+    if (meta != nullptr) {
+        CHECK(std::strcmp(meta->name, "Policy") == 0);
+        CHECK(std::strcmp(meta->argName, "policy") == 0);
+        CHECK(meta->subCount == 3u);
+        CHECK(meta->subs[0].bit == 0u && std::strcmp(meta->subs[0].name, "core") == 0);
+        CHECK(meta->subs[1].bit == 1u && std::strcmp(meta->subs[1].name, "power") == 0);
+        CHECK(meta->subs[2].bit == 2u && std::strcmp(meta->subs[2].name, "therm") == 0);
+    }
+    CHECK(std::strcmp(DebugUtil::ModuleName(TAG_POLICY), "Policy") == 0);
+    CHECK(std::strcmp(DebugUtil::SubName(TAG_POLICY, POLICY_POWER), "power") == 0);
+
+    meta = DebugUtil::GetModuleMeta(TAG_SMC);
+    CHECK(meta != nullptr);
+    if (meta != nullptr) {
+        CHECK(std::strcmp(meta->name, "SMC") == 0);
+        CHECK(std::strcmp(meta->argName, "smc") == 0);
+        CHECK(meta->subCount == 3u);
+        CHECK(meta->subs[0].bit == 0u && std::strcmp(meta->subs[0].name, "core") == 0);
+        CHECK(meta->subs[1].bit == 1u && std::strcmp(meta->subs[1].name, "keys") == 0);
+        CHECK(meta->subs[2].bit == 2u && std::strcmp(meta->subs[2].name, "batt") == 0);
+    }
+    CHECK(std::strcmp(DebugUtil::ModuleName(TAG_SMC), "SMC") == 0);
+    CHECK(std::strcmp(DebugUtil::SubName(TAG_SMC, SMC_BATT), "batt") == 0);
+
+    /* ApplyAllBootArgs walks every module and applies precise per-level masks. */
+    for (UINT32 m = 0u; m < static_cast<UINT32>(MODULE_MAX); ++m) {
+        DebugUtil::SetMasks(static_cast<ModuleTag>(m), MASK_ALL, 0u);
+    }
+    DebugUtil::SetBootArgLookup(&TableBootArgLookup);
+    DebugUtil::ApplyAllBootArgs();
+    CHECK(DebugUtil::GetMask(TAG_CORE, LVL_V) == 0x7ull);
+    CHECK(DebugUtil::GetMask(TAG_KEYBOARD, LVL_I) == 0x3ull);
+    CHECK(DebugUtil::GetMask(TAG_THERMAL, LVL_D) == 0x5ull);
+    CHECK(DebugUtil::GetMask(TAG_POLICY, LVL_W) == 0x9ull);
+    CHECK(DebugUtil::GetMask(TAG_SMC, LVL_V) == 0x11ull);
+    /* Precise masks must not leak into sibling levels or modules. */
+    CHECK(DebugUtil::GetMask(TAG_KEYBOARD, LVL_D) == 0u);
+    CHECK(DebugUtil::GetMask(TAG_THERMAL, LVL_I) == 0u);
+    CHECK(DebugUtil::GetMask(TAG_POLICY, LVL_V) == 0u);
+    CHECK(DebugUtil::GetMask(TAG_SMC, LVL_D) == 0u);
+    CHECK(DebugUtil::GetMask(TAG_CORE, LVL_I) == 0u);
+
+    /* A restricted levelMask only reads the requested levels. */
+    for (UINT32 m = 0u; m < static_cast<UINT32>(MODULE_MAX); ++m) {
+        DebugUtil::SetMasks(static_cast<ModuleTag>(m), MASK_ALL, 0u);
+    }
+    DebugUtil::ApplyAllBootArgs(MASK_D);
+    CHECK(DebugUtil::GetMask(TAG_THERMAL, LVL_D) == 0x5ull);
+    CHECK(DebugUtil::GetMask(TAG_KEYBOARD, LVL_I) == 0u);
+
+    DebugUtil::SetBootArgLookup(nullptr);
+    for (UINT32 m = 0u; m < static_cast<UINT32>(MODULE_MAX); ++m) {
+        DebugUtil::SetMasks(static_cast<ModuleTag>(m), MASK_ALL, 0u);
+    }
+}
+
+/* ==========================================================================================
  * DebugTrace
  * ========================================================================================== */
 static void TestDebugTrace(void)
@@ -1131,6 +1258,7 @@ int main(void)
     TestMmio();
     TestTime();
     TestDebugUtil();
+    TestSwitchFoundationTags();
     TestDebugTrace();
     TestCmdRegistry();
     TestInitTable();

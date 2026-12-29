@@ -197,6 +197,9 @@ public:
     /* Query `piano-log-<argName>-<v|d|i|w|e>` and override the matching level masks. */
     static VOID ApplyBootArgs(ModuleTag mod, UINT32 levelMask = MASK_ALL);
 
+    /* Apply the precise per-module boot-arg masks for every registered module. */
+    static VOID ApplyAllBootArgs(UINT32 levelMask = MASK_ALL);
+
     /* Boot-arg lookup seam (host tests install a table; kernel default uses the weak
      * piano_bootarg_u64 symbol when the platform provides it). */
     static VOID SetBootArgLookup(BootArgLookupFn fn);

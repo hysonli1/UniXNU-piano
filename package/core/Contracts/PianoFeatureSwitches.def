@@ -1,0 +1,33 @@
+/* SPDX-License-Identifier: BSD-2-Clause-Patent */
+/* PianoFeatureSwitches.def — single source of truth for L3/L4 stage and param switches.
+ * All stage switches default to 0 (PIANO_DRV_STAGE_INERT) and parse pure decimal only.
+ */
+
+/* PIANO_STAGE_SWITCH(enum_id, bootarg_key, module_name, default_stage) */
+#ifdef PIANO_STAGE_SWITCH
+PIANO_STAGE_SWITCH(PIANO_SW_UFS,       "piano-ufs",       "UfsStorage",   0u)
+PIANO_STAGE_SWITCH(PIANO_SW_BACKLIGHT, "piano-backlight", "Backlight",    0u)
+PIANO_STAGE_SWITCH(PIANO_SW_TOUCH,     "piano-touch",     "Touch",        0u)
+PIANO_STAGE_SWITCH(PIANO_SW_POWER,     "piano-power",     "PowerBattery", 0u)
+PIANO_STAGE_SWITCH(PIANO_SW_THERMAL,   "piano-thermal",   "Thermal",      0u)
+PIANO_STAGE_SWITCH(PIANO_SW_KEYBOARD,  "piano-kb",        "Keyboard",     0u)
+PIANO_STAGE_SWITCH(PIANO_SW_WIFI,      "piano-wifi",      "WifiBt",       0u)
+PIANO_STAGE_SWITCH(PIANO_SW_BT,        "piano-bt",        "WifiBt",       0u)
+PIANO_STAGE_SWITCH(PIANO_SW_AUDIO,     "piano-audio",     "Audio",        0u)
+PIANO_STAGE_SWITCH(PIANO_SW_GPU,       "piano-gpu",       "Gpu",          0u)
+PIANO_STAGE_SWITCH(PIANO_SW_SMC,       "piano-smc",       "AppleSmc",     0u)
+PIANO_STAGE_SWITCH(PIANO_SW_HIDSENSOR, "piano-hidsensor", "HidSensors",   0u)
+PIANO_STAGE_SWITCH(PIANO_SW_POLICY,    "piano-policy",    "Policy",       0u)
+PIANO_STAGE_SWITCH(PIANO_SW_MAILBOX,   "piano-mailbox",   "BootMailbox",  0u)
+#endif
+
+/* PIANO_PARAM_SWITCH(enum_id, bootarg_key, default_u32, min_u32, max_u32) */
+#ifdef PIANO_PARAM_SWITCH
+PIANO_PARAM_SWITCH(PIANO_PARAM_UFS_MODE,     "piano-ufs-mode",        0u,  0u, 2u)
+PIANO_PARAM_SWITCH(PIANO_PARAM_UFS_WRITE,    "piano-ufs-write",       0u,  0u, 1u)
+PIANO_PARAM_SWITCH(PIANO_PARAM_BL_MIN_CODE,  "piano-backlight-min",   32u, 1u, 2047u)
+PIANO_PARAM_SWITCH(PIANO_PARAM_BL_BOOT_PCT,  "piano-backlight-boot",  0u,  0u, 100u)
+PIANO_PARAM_SWITCH(PIANO_PARAM_BL_FLAGS,     "piano-backlight-flags", 0u,  0u, 1u)
+PIANO_PARAM_SWITCH(PIANO_PARAM_TOUCH_NATIVE, "piano-touch-native",    0u,  0u, 2u)
+PIANO_PARAM_SWITCH(PIANO_PARAM_TOUCH_FLIP,   "piano-touch-flip",      0u,  0u, 3u)
+#endif
