@@ -134,6 +134,58 @@ PIANO_BOARD_NUB(
         { "pmic-volup", "pm8550" }
     )
 )
+
+/* Stage 2 Batch 2 Wave 2B: L4 services (3 pure-software + Policy w/ SPMI0 SDAM2). */
+PIANO_BOARD_NUB(
+    nulleth,
+    "piano-nulleth",
+    "xiaomi,piano-nulleth",
+    0u,
+    0u,
+    PIANO_NUB_WINDOWS(),
+    0u,
+    PIANO_NUB_PROPS()
+)
+
+PIANO_BOARD_NUB(
+    smc,
+    "piano-smc",
+    "xiaomi,piano-smc",
+    0u,
+    0u,
+    PIANO_NUB_WINDOWS(),
+    0u,
+    PIANO_NUB_PROPS()
+)
+
+PIANO_BOARD_NUB(
+    hidsensors,
+    "piano-hidsensors",
+    "xiaomi,piano-hidsensors",
+    0u,
+    0u,
+    PIANO_NUB_WINDOWS(),
+    0u,
+    PIANO_NUB_PROPS()
+)
+
+PIANO_BOARD_NUB(
+    policy,
+    "piano-policy",
+    "xiaomi,piano-policy",
+    0u,
+    4u,
+    PIANO_NUB_WINDOWS(
+        { QCOM_SOC_SPMI_CORE_BASE,   QCOM_SOC_SPMI_CORE_SIZE },
+        { QCOM_SOC_SPMI0_CNFG_BASE,  QCOM_SOC_SPMI_CNFG_SIZE },
+        { QCOM_SOC_SPMI_OBSRVR_BASE, QCOM_SOC_SPMI_OBSRVR_SIZE },
+        { QCOM_SOC_SPMI_CHNLS_BASE,  QCOM_SOC_SPMI_CHNLS_SIZE }
+    ),
+    1u,
+    PIANO_NUB_PROPS(
+        { "sdam-mailbox", "pmk8550-sdam2" }
+    )
+)
 #endif /* PIANO_BOARD_NUB */
 
 #ifdef PIANO_DT_PERSONALITY
@@ -154,7 +206,7 @@ PIANO_DT_PERSONALITY("PianoTouchService", "IOPlatformDevice",
 PIANO_DT_PERSONALITY("PianoTouchService", "IOPlatformDevice",
                      "novatek,nt36532e", "org.unixnu.piano.Touch", 1000u)
 
-/* Software PianoBoardNub entries (indices 7..12). */
+/* Software PianoBoardNub entries (indices 7..16). */
 PIANO_DT_PERSONALITY("PianoBacklightService", "PianoBoardNub",
                      "xiaomi,piano-backlight", "org.unixnu.piano.Backlight", 1000u)
 PIANO_DT_PERSONALITY("PianoTouchService", "PianoBoardNub",
@@ -167,4 +219,12 @@ PIANO_DT_PERSONALITY("PianoKeyboardService", "PianoBoardNub",
                      "xiaomi,piano-keyboard", "org.unixnu.piano.Keyboard", 1000u)
 PIANO_DT_PERSONALITY("PianoButtonsService", "PianoBoardNub",
                      "xiaomi,piano-buttons", "org.unixnu.piano.Buttons", 1000u)
+PIANO_DT_PERSONALITY("PianoNullEthernetService", "PianoBoardNub",
+                     "xiaomi,piano-nulleth", "org.unixnu.piano.NullEthernet", 1000u)
+PIANO_DT_PERSONALITY("PianoAppleSmcService", "PianoBoardNub",
+                     "xiaomi,piano-smc", "org.unixnu.piano.AppleSmc", 1000u)
+PIANO_DT_PERSONALITY("PianoHidSensorsService", "PianoBoardNub",
+                     "xiaomi,piano-hidsensors", "org.unixnu.piano.HidSensors", 1000u)
+PIANO_DT_PERSONALITY("PianoPolicyService", "PianoBoardNub",
+                     "xiaomi,piano-policy", "org.unixnu.piano.Policy", 1000u)
 #endif /* PIANO_DT_PERSONALITY */

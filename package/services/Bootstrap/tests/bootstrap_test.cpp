@@ -7,13 +7,13 @@
  * BoardInit.cpp, InitTable.cpp, BootLog.cpp, ArchTimer.cpp and DebugUtil.cpp.
  *
  * Covers:
- *   1. all 13 string-only L3 DT personalities (7 IOPlatformDevice + 6 PianoBoardNub);
- *   2. the 6 declarative PianoBoardNub descriptors (< 16 MiB QUPv3 / SPMI / TSENS / TLMM / SCMI / RPMh)
+ *   1. all 17 string-only L3/L4 DT personalities (7 IOPlatformDevice + 10 PianoBoardNub);
+ *   2. the 10 declarative PianoBoardNub descriptors (< 16 MiB QUPv3 / SPMI / TSENS / TLMM / SCMI / RPMh + software L4 nubs)
  *      and their published IOService children (compareName, properties, device memory,
  *      zero stage-0 map() calls, idempotency, and ASan/LSan clean teardown);
  *   3. end-to-end PianoBootstrapService::start(): legacy boot-args + /chosen OSData
  *      piano-boot-args, DebugUtil TAG_CORE masks, feature stage switches, telemetry
- *      identity, all 13 personalities in gIOCatalogue, early/storage/late hook order,
+ *      identity, all 17 personalities in gIOCatalogue, early/storage/late hook order,
  *      and idempotency on a second start()/run();
  *   4. direct piano_bootstrap_run()/run_late()/reset() with a caller BootLog: checkpoint
  *      tag/value, no-op repeat, too-small boot-log buffer left untouched, oversized
@@ -152,10 +152,18 @@ const PersonalityExpect kPersonalityExpect[] = {
       "org.unixnu.piano.Keyboard" },
     { "PianoButtonsService", "PianoBoardNub", "xiaomi,piano-buttons",
       "org.unixnu.piano.Buttons" },
+    { "PianoNullEthernetService", "PianoBoardNub", "xiaomi,piano-nulleth",
+      "org.unixnu.piano.NullEthernet" },
+    { "PianoAppleSmcService", "PianoBoardNub", "xiaomi,piano-smc",
+      "org.unixnu.piano.AppleSmc" },
+    { "PianoHidSensorsService", "PianoBoardNub", "xiaomi,piano-hidsensors",
+      "org.unixnu.piano.HidSensors" },
+    { "PianoPolicyService", "PianoBoardNub", "xiaomi,piano-policy",
+      "org.unixnu.piano.Policy" },
 };
 
 constexpr UINT32 kExpectedPersonalityCount = (UINT32)ARRAY_SIZE(kPersonalityExpect);
-constexpr UINT32 kExpectedNubCount = 6u;
+constexpr UINT32 kExpectedNubCount = 10u;
 
 void TestPersonalities(void)
 {
@@ -258,19 +266,24 @@ void VerifyBoardNub(IOService *parent, const PianoBoardNubDesc &desc, IOService 
         CheckNubPropertyString(nub, desc.props[p].key, desc.props[p].value);
     }
 
-    CHECK(nub->getDeviceMemory() != nullptr);
-    if (nub->getDeviceMemory() != nullptr) {
-        CHECK(nub->getDeviceMemory()->getCount() == desc.windowCount);
-    }
-    for (UINT32 w = 0u; w < desc.windowCount; ++w) {
-        IODeviceMemory *mem = nub->getDeviceMemoryWithIndex(w);
-        CHECK(mem != nullptr);
-        if (mem != nullptr) {
-            CHECK(mem->getPhysicalAddress() == (IOPhysicalAddress)desc.windows[w].base);
-            CHECK(mem->getLength() == (IOByteCount)desc.windows[w].size);
+    if (desc.windowCount == 0u) {
+        CHECK(nub->getDeviceMemory() == nullptr);
+        CHECK(nub->getDeviceMemoryWithIndex(0u) == nullptr);
+    } else {
+        CHECK(nub->getDeviceMemory() != nullptr);
+        if (nub->getDeviceMemory() != nullptr) {
+            CHECK(nub->getDeviceMemory()->getCount() == desc.windowCount);
         }
+        for (UINT32 w = 0u; w < desc.windowCount; ++w) {
+            IODeviceMemory *mem = nub->getDeviceMemoryWithIndex(w);
+            CHECK(mem != nullptr);
+            if (mem != nullptr) {
+                CHECK(mem->getPhysicalAddress() == (IOPhysicalAddress)desc.windows[w].base);
+                CHECK(mem->getLength() == (IOByteCount)desc.windows[w].size);
+            }
+        }
+        CHECK(nub->getDeviceMemoryWithIndex(desc.windowCount) == nullptr);
     }
-    CHECK(nub->getDeviceMemoryWithIndex(desc.windowCount) == nullptr);
     CHECK(nub->mockMapCount() == 0u);
 
     nameStr->release();
@@ -299,7 +312,6 @@ void TestBoardNubs(void)
     for (UINT32 i = 0u; i < count; ++i) {
         CHECK(nubs[i].name != nullptr);
         CHECK(nubs[i].compatible != nullptr);
-        CHECK(nubs[i].windowCount > 0u);
         CHECK(nubs[i].windowCount <= PIANO_BOARD_NUB_MAX_WINDOWS);
         CHECK(nubs[i].propCount <= PIANO_BOARD_NUB_MAX_PROPS);
         for (UINT32 w = 0u; w < nubs[i].windowCount; ++w) {
@@ -353,6 +365,22 @@ void TestBoardNubs(void)
     CHECK(nubs[5].windows[3].base == QCOM_SOC_SPMI0_INTR_BASE);
     CHECK(nubs[5].gicIntId == 0u);
     CHECK(nubs[5].propCount == 2u);
+    CHECK(std::strcmp(nubs[6].name, "piano-nulleth") == 0);
+    CHECK(nubs[6].windowCount == 0u);
+    CHECK(nubs[6].propCount == 0u);
+    CHECK(std::strcmp(nubs[7].name, "piano-smc") == 0);
+    CHECK(nubs[7].windowCount == 0u);
+    CHECK(nubs[7].propCount == 0u);
+    CHECK(std::strcmp(nubs[8].name, "piano-hidsensors") == 0);
+    CHECK(nubs[8].windowCount == 0u);
+    CHECK(nubs[8].propCount == 0u);
+    CHECK(std::strcmp(nubs[9].name, "piano-policy") == 0);
+    CHECK(nubs[9].windowCount == 4u);
+    CHECK(nubs[9].windows[0].base == QCOM_SOC_SPMI_CORE_BASE);
+    CHECK(nubs[9].windows[1].base == QCOM_SOC_SPMI0_CNFG_BASE);
+    CHECK(nubs[9].windows[2].base == QCOM_SOC_SPMI_OBSRVR_BASE);
+    CHECK(nubs[9].windows[3].base == QCOM_SOC_SPMI_CHNLS_BASE);
+    CHECK(nubs[9].propCount == 1u);
 
     ResetAll();
     gIOCatalogue->mockReset();
@@ -371,7 +399,7 @@ void TestBoardNubs(void)
     CHECK(service->start(provider) == true);
     CHECK(service->mockChildCount() == kExpectedNubCount);
 
-    /* Ownership: parent release() frees all 6 attached PianoBoardNub children cleanly. */
+    /* Ownership: parent release() frees all 10 attached PianoBoardNub children cleanly. */
     service->release();
     provider->release();
     IORegistryEntry::mockClearPaths();
@@ -483,7 +511,7 @@ void TestServiceStart(void)
     debug_console_log_write(nullptr);
     debug_console_log_write("bootstrap seam test\n");
 
-    /* All 13 L3 personalities submitted to gIOCatalogue. */
+    /* All 17 L3/L4 personalities submitted to gIOCatalogue. */
     CHECK(gIOCatalogue->mockPersonalityCount() == kExpectedPersonalityCount);
     for (UINT32 i = 0u; i < kExpectedPersonalityCount; ++i) {
         CheckCatalogueEntry(gIOCatalogue->mockPersonalityAt(i), kPersonalityExpect[i]);
