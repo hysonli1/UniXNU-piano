@@ -29,16 +29,32 @@ define _resolve_src
 $(if $(filter /%,$(1)),$(1),$(_MOD_DIR)/$(1))
 endef
 
+# Resolve an INCS/IQUOTES token.  Module-local paths win, then package-relative paths
+# (core/..., soc/..., package/...), then bare module names under core/ or soc/.
+# The drivers/ and services/ trees are deliberately NOT searched: an L3/L4 module must
+# never pick up another driver or service through a bare token.
 define _resolve_inc
 $(if $(filter /%,$(1)),$(1),\
-$(if $(wildcard $(1)),$(1),\
 $(if $(wildcard $(_MOD_DIR)/$(1)),$(_MOD_DIR)/$(1),\
+$(if $(wildcard $(DEVICE)/$(1)),$(DEVICE)/$(1),\
 $(if $(wildcard $(DEVICE)/package/$(1)),$(DEVICE)/package/$(1),\
-$(firstword $(wildcard $(DEVICE)/package/core/$(1) $(DEVICE)/package/soc/$(1) $(DEVICE)/package/drivers/$(1)))))))
+$(firstword $(wildcard $(DEVICE)/package/core/$(1) $(DEVICE)/package/soc/$(1)))))))
+endef
+
+# Source path relative to the module directory, and its object path.  Internal source
+# subdirectories are preserved (gmu/Init.cpp vs power/Init.cpp) so basenames never collide;
+# an absolute source outside the module directory falls back to its basename.
+define _rel_src
+$(patsubst $(_MOD_DIR)/%,%,$(call _resolve_src,$(1)))
+endef
+
+define _obj_for_src
+$(if $(filter /%,$(call _rel_src,$(1))),$(_OBJ_DIR)/$(basename $(notdir $(1))).o,$(_OBJ_DIR)/$(basename $(call _rel_src,$(1))).o)
 endef
 
 _INC_DIRS    := $(sort $(DEVICE)/package $(DEVICE)/package/core $(DEVICE)/package/soc \
-                $(DEVICE)/package/drivers $(foreach d,$(INCS),$(call _resolve_inc,$(d))))
+                $(foreach d,$(INCS),$(call _resolve_inc,$(d))))
+
 _IQUOTE_DIRS := $(sort $(DEVICE)/package/core/Common \
                 $(foreach d,$(IQUOTES),$(call _resolve_inc,$(d))))
 
@@ -89,10 +105,10 @@ $(3): $(2) $(4) | $(_OBJ_DIR)
 		-MMD -MF "$(3:.o=.d)" -MT "$(3)" -c "$(2)" -o "$(3)"
 endef
 
-$(foreach s,$(SRCS),$(eval $(call _gen_cc_rule,$(_MOD),$(call _resolve_src,$(s)),$(_OBJ_DIR)/$(basename $(notdir $(s))).o,$(_PRE_COMPILE_DEPS))))
-$(foreach s,$(CTOR_SRCS),$(eval $(call _gen_cc_rule,$(_MOD),$(call _resolve_src,$(s)),$(_OBJ_DIR)/$(basename $(notdir $(s))).o,$(_PRE_COMPILE_DEPS))))
-$(foreach s,$(STRIP_SRCS),$(eval $(call _gen_cc_rule,$(_MOD),$(call _resolve_src,$(s)),$(_OBJ_DIR)/$(basename $(notdir $(s))).o,$(_PRE_COMPILE_DEPS))))
-$(foreach s,$(UNCHECKED_SRCS),$(eval $(call _gen_cc_rule,$(_MOD),$(call _resolve_src,$(s)),$(_OBJ_DIR)/$(basename $(notdir $(s))).o,$(_PRE_COMPILE_DEPS))))
+$(foreach s,$(SRCS),$(eval $(call _gen_cc_rule,$(_MOD),$(call _resolve_src,$(s)),$(call _obj_for_src,$(s)),$(_PRE_COMPILE_DEPS))))
+$(foreach s,$(CTOR_SRCS),$(eval $(call _gen_cc_rule,$(_MOD),$(call _resolve_src,$(s)),$(call _obj_for_src,$(s)),$(_PRE_COMPILE_DEPS))))
+$(foreach s,$(STRIP_SRCS),$(eval $(call _gen_cc_rule,$(_MOD),$(call _resolve_src,$(s)),$(call _obj_for_src,$(s)),$(_PRE_COMPILE_DEPS))))
+$(foreach s,$(UNCHECKED_SRCS),$(eval $(call _gen_cc_rule,$(_MOD),$(call _resolve_src,$(s)),$(call _obj_for_src,$(s)),$(_PRE_COMPILE_DEPS))))
 
 _MOD_OBJS    := $(PRE_OBJS) $(_MOD_OBJS) $(EXTRA_OBJS)
 OBJS_$(_MOD) := $(_MOD_OBJS)
@@ -112,7 +128,7 @@ $(eval $(call _gen_archive_rule,$(_MOD),$(_ARCHIVE),$(_MOD_OBJS)))
 $(_OBJ_DIR):
 	@mkdir -p "$@"
 
--include $(wildcard $(_OBJ_DIR)/*.d)
+-include $(wildcard $(_OBJ_DIR)/*.d) $(wildcard $(_OBJ_DIR)/*/*.d)
 
 .PHONY: $(_MOD) clean-$(_MOD)
 $(_MOD): $(_ARCHIVE)

@@ -106,8 +106,9 @@ else
 $(info piano.mk: package/core/Board/build.mk not present yet; Board not registered)
 endif
 
-# Auto-register optional L2.5 Contracts, L3 drivers/*, and L4 services/* modules.
-$(foreach mk,$(sort $(wildcard $(DEVICE)/package/core/Contracts/build.mk) $(wildcard $(DEVICE)/package/drivers/*/build.mk) $(wildcard $(DEVICE)/package/services/*/build.mk)),$(eval include $(mk)))
+# Auto-register optional L2.5 Contracts, L3 drivers/* and L4 services/* modules.  Drivers and
+# services may be 1-level (<layer>/<Mod>/build.mk) or 2-level (<layer>/<category>/<Mod>/build.mk).
+$(foreach mk,$(sort $(wildcard $(DEVICE)/package/core/Contracts/build.mk) $(wildcard $(DEVICE)/package/drivers/*/build.mk) $(wildcard $(DEVICE)/package/drivers/*/*/build.mk) $(wildcard $(DEVICE)/package/services/*/build.mk) $(wildcard $(DEVICE)/package/services/*/*/build.mk)),$(eval include $(mk)))
 
 # Wire cross-module DEPS after all build.mk files are registered (order-independent).
 define _wire_deps

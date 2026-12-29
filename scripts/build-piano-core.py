@@ -86,13 +86,26 @@ def _eval_simple_wildcard_empty(arg1: str, arg2: str, env: dict[str, str]) -> bo
             return not any(p.parent.glob(p.name))
     return None
 
+def _find_device_root(mk_path: Path) -> Path:
+    """Return the board repository root for a build.mk (nearest ancestor with board.toml).
+
+    2-level modules live at package/drivers/<category>/<Mod>/build.mk, which is four
+    levels below the board root, so parents[3] is not a valid default there.
+    """
+    resolved = Path(mk_path).resolve()
+    for parent in resolved.parents:
+        if (parent / "board.toml").is_file():
+            return parent
+    parents = resolved.parents
+    return parents[3] if len(parents) > 3 else resolved.parent
+
 
 def parse_build_mk(mk_path: Path, variables: dict[str, str] | None = None) -> dict[str, object]:
     """Parse a module build.mk into normalized dependency/source/flag fields."""
     mk_path = Path(mk_path)
     text = mk_path.read_text(encoding="utf-8")
     env: dict[str, str] = dict(variables or {})
-    env.setdefault("DEVICE", str(mk_path.resolve().parents[3]))
+    env.setdefault("DEVICE", str(_find_device_root(mk_path)))
 
     raw_vars: dict[str, list[str]] = {}
     cond_stack: list[bool] = [True]
@@ -174,14 +187,15 @@ def _resolve_include_dir(token: str, mod_dir: Path, device_dir: Path) -> Path:
     p = Path(token)
     if p.is_absolute():
         return p
+    # Module-local paths win (including "." and internal subdirectories).  The
+    # drivers/ and services/ trees are never searched: L3/L4 modules must not pull
+    # in another driver or service through a bare INCS token.
     for candidate in (
-        device_dir / token,
         mod_dir / token,
+        device_dir / token,
         device_dir / "package" / token,
         device_dir / "package/core" / token,
         device_dir / "package/soc" / token,
-        device_dir / "package/drivers" / token,
-        device_dir / "package/services" / token,
     ):
         if candidate.is_dir():
             return candidate.resolve()
@@ -213,6 +227,28 @@ def _topo_sort(modules: dict[str, dict[str, object]]) -> list[dict[str, object]]
     return ordered
 
 
+def _iter_layer_module_dirs(layer: str, layer_dir: Path):
+    """Yield (leaf_name, module_dir, category) for one package layer.
+
+    core and soc are 1-level.  drivers and services may be 1-level
+    (<layer>/<Mod>/build.mk) or 2-level (<layer>/<category>/<Mod>/build.mk); a directory
+    with its own build.mk is a 1-level module, otherwise its non-hidden child
+    directories are module candidates inside that category.
+    """
+    for entry in sorted(layer_dir.iterdir()):
+        if not entry.is_dir() or entry.name.startswith("."):
+            continue
+        if layer not in ("drivers", "services"):
+            yield entry.name, entry, ""
+            continue
+        if (entry / "build.mk").is_file():
+            yield entry.name, entry, ""
+            continue
+        for child in sorted(entry.iterdir()):
+            if child.is_dir() and not child.name.startswith(".") and (child / "build.mk").is_file():
+                yield child.name, child, entry.name
+
+
 def discover_modules(
     device_dir: Path,
     os_profile: str,
@@ -228,15 +264,15 @@ def discover_modules(
         layer_dir = pkg_dir / layer
         if not layer_dir.is_dir():
             continue
-        for mod_dir in sorted(layer_dir.iterdir()):
-            if not mod_dir.is_dir() or mod_dir.name.startswith("."):
-                continue
+        for name, mod_dir, category in _iter_layer_module_dirs(layer, layer_dir):
             mk_path = mod_dir / "build.mk"
             if not mk_path.is_file():
                 continue
-            name = mod_dir.name
             if name in discovered:
-                raise ValueError(f"duplicate module name '{name}' at {mod_dir}")
+                raise ValueError(
+                    f"duplicate module name '{name}' at {mod_dir} "
+                    f"(already registered at {discovered[name]['dir']})"
+                )
             parsed = parse_build_mk(mk_path, {"OS_PROFILE": os_profile, "DEVICE": str(device_dir)})
             stage = str(parsed["STAGE"])
             if stage not in ALLOWED_STAGES:
@@ -250,6 +286,7 @@ def discover_modules(
                 excluded.update(parsed["DEBUG_SHELL_SRCS"])  # type: ignore[arg-type]
             if not with_bringup_soc:
                 excluded.update(parsed["BRINGUP_SRCS"])  # type: ignore[arg-type]
+            kernel_declared = set(parsed["KERNEL_SRCS"])  # type: ignore[arg-type]
             raw_srcs: list[str] = []
             excluded_count = 0
             for s in list(parsed["SRCS"]) + list(parsed["KERNEL_SRCS"]):  # type: ignore[arg-type]
@@ -261,12 +298,15 @@ def discover_modules(
                 raw_srcs.append(s)
 
             resolved_srcs: list[Path] = []
+            kernel_srcs: list[Path] = []
             for s in raw_srcs:
                 sp = Path(s) if Path(s).is_absolute() else (mod_dir / s)
                 sp = sp.resolve()
                 if not sp.is_file():
                     raise ValueError(f"{mk_path}: missing source file '{sp}'")
                 resolved_srcs.append(sp)
+                if s in kernel_declared:
+                    kernel_srcs.append(sp)
 
             base_incs: list[Path] = [pkg_dir]
             for l in LAYERS:
@@ -285,13 +325,17 @@ def discover_modules(
                 if qd not in iquote_dirs:
                     iquote_dirs.append(qd)
 
+            rel = f"{layer}/{category}/{name}" if category else f"{layer}/{name}"
             discovered[name] = {
                 "name": name,
                 "layer": layer,
+                "category": category,
+                "rel": rel,
                 "dir": mod_dir,
                 "build_mk": mk_path,
                 "deps": list(parsed["DEPS"]),  # type: ignore[arg-type]
                 "sources": resolved_srcs,
+                "kernel_srcs": kernel_srcs,
                 "inc_dirs": inc_dirs,
                 "iquote_dirs": iquote_dirs,
                 "defines": list(parsed["DEFINES"]),  # type: ignore[arg-type]
@@ -303,6 +347,25 @@ def discover_modules(
             }
 
     return _topo_sort(discovered)
+
+def _object_path_for_source(mod_obj_dir: Path, mod_dir: Path, src: Path) -> Path:
+    """Object path that preserves a source's relative subdirectory inside the module.
+
+    Internal subdirectories (e.g. gmu/Init.cpp vs power/Init.cpp) must never collide;
+    sources outside the module directory fall back to their basename.
+    """
+    try:
+        rel_src = Path(src).resolve().relative_to(Path(mod_dir).resolve())
+    except ValueError:
+        return mod_obj_dir / (Path(src).stem + ".o")
+    return mod_obj_dir / rel_src.with_suffix(".o")
+
+
+def _display_path(path: Path, base: Path) -> str:
+    try:
+        return str(Path(path).resolve().relative_to(Path(base).resolve()))
+    except ValueError:
+        return str(path)
 
 
 def build_compile_command(
@@ -601,12 +664,21 @@ def run_build(
                 {
                     "name": m["name"],
                     "layer": m["layer"],
+                    "category": m["category"],
+                    "rel": m["rel"],
                     "stage": m["stage"],
                     "deps": m["deps"],
                     "source_count": len(m["sources"]),  # type: ignore[arg-type]
+                    "sources": [_display_path(p, device_dir) for p in m["sources"]],  # type: ignore[union-attr]
+                    "kernel_srcs": [_display_path(p, device_dir) for p in m["kernel_srcs"]],  # type: ignore[union-attr]
                     "late_parent_kext": m["late_parent_kext"],
                 }
                 for m in modules
+            ],
+            "kernel_srcs": [
+                _display_path(p, device_dir)
+                for m in modules
+                for p in m["kernel_srcs"]  # type: ignore[union-attr]
             ],
             "late_modules": late_mods,
             "weak_stub_count": weak_count,
@@ -620,7 +692,7 @@ def run_build(
             excl = report["excluded_optional_count"]
             print(f"build-piano-core: plan ok ({len(modules)} modules, os={os_profile})")
             for m in modules:
-                print(f"  - {m['layer']}/{m['name']} [stage={m['stage']}, srcs={len(m['sources'])}, deps={m['deps']}]")
+                print(f"  - {m['rel']} [stage={m['stage']}, srcs={len(m['sources'])}, deps={m['deps']}]")
             print(f"  weak_stubs={weak_count}, excluded_optional={excl}, late_modules={late_mods}, llvm_objcopy={objcopy or 'none'}")
         return 0
 
@@ -649,10 +721,12 @@ def run_build(
     for mod in modules:
         mod_obj_dir = obj_root / str(mod["name"])
         mod_obj_dir.mkdir(parents=True, exist_ok=True)
+        mod_dir = Path(mod["dir"]).resolve()
         for src in mod["sources"]:  # type: ignore[attr-defined]
             is_cxx = src.suffix in (".cpp", ".cc", ".cxx")
             rec = cxx_record if is_cxx else c_record
-            obj = mod_obj_dir / (src.stem + ".o")
+            obj = _object_path_for_source(mod_obj_dir, mod_dir, src)
+            obj.parent.mkdir(parents=True, exist_ok=True)
             cmd = build_compile_command(
                 rec,
                 src,

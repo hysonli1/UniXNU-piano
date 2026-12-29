@@ -140,5 +140,92 @@ class CheckModulesTests(unittest.TestCase):
             self.assertIn("gen80000_zap.mbn", proc.stdout)
 
 
+def _add_module(
+    root: Path,
+    rel: str,
+    *,
+    deps: str = "Common",
+    srcs: str = "mod.c",
+    files: dict[str, str] | None = None,
+) -> Path:
+    mod = root / "package" / rel
+    mod.mkdir(parents=True, exist_ok=True)
+    (mod / "ARCHITECTURE.md").write_text(f"# {rel}\n", encoding="utf-8")
+    (mod / "build.mk").write_text(f"DEPS := {deps}\nSRCS := {srcs}\n", encoding="utf-8")
+    for name, content in (files or {}).items():
+        path = mod / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+    return mod
+
+
+class TwoLevelModuleTests(unittest.TestCase):
+    def test_two_level_driver_modules_with_internal_include_pass(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            _make_minimal_repo(root)
+            _add_module(root, "drivers/input/MockTouch", srcs="touch.c xnu/glue.cpp", files={
+                "Touch.h": "#pragma once\n#include <stdint.h>\nuint32_t mock_touch_id(void);\n",
+                "touch.c": '#include <stdint.h>\n#include "Touch.h"\nuint32_t mock_touch_id(void) { return 1u; }\n',
+                # ../Touch.h stays inside the module directory and must be allowed.
+                "xnu/glue.cpp": '#include "../Touch.h"\nint mock_glue(void) { return (int)mock_touch_id(); }\n',
+            })
+            _add_module(root, "drivers/storage/MockUfs", files={
+                "Ufs.h": "#pragma once\n#include <stdint.h>\nuint32_t mock_ufs_id(void);\n",
+                "mod.c": '#include <stdint.h>\n#include "Ufs.h"\nuint32_t mock_ufs_id(void) { return 2u; }\n',
+            })
+            proc = _run_gate(root)
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            # Both 2-level modules are discovered under their category path.
+            self.assertIn("package/drivers/input/MockTouch/ARCHITECTURE.md", proc.stdout)
+            self.assertIn("package/drivers/storage/MockUfs/ARCHITECTURE.md", proc.stdout)
+            self.assertIn("package/drivers/input/MockTouch/build.mk", proc.stdout)
+            self.assertIn("package/drivers/storage/MockUfs/build.mk", proc.stdout)
+
+    def test_two_level_cross_category_include_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            _make_minimal_repo(root)
+            _add_module(root, "drivers/input/MockTouch", files={
+                "touch.c": '#include <stdint.h>\n#include "drivers/storage/MockUfs/Ufs.h"\n',
+            })
+            _add_module(root, "drivers/storage/MockUfs", files={
+                "Ufs.h": "#pragma once\n#include <stdint.h>\n",
+                "mod.c": '#include <stdint.h>\n#include "Ufs.h"\n',
+            })
+            proc = _run_gate(root)
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn("cross-module include", proc.stdout)
+            self.assertIn("drivers/storage/MockUfs/Ufs.h", proc.stdout)
+
+    def test_include_path_traversal_outside_module_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            _make_minimal_repo(root)
+            _add_module(root, "drivers/input/MockTouch", files={
+                "touch.c": '#include <stdint.h>\n#include "../../storage/MockUfs/Ufs.h"\n',
+            })
+            _add_module(root, "drivers/storage/MockUfs", files={
+                "Ufs.h": "#pragma once\n#include <stdint.h>\n",
+                "mod.c": '#include <stdint.h>\n#include "Ufs.h"\n',
+            })
+            proc = _run_gate(root)
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn("path traversal", proc.stdout)
+            self.assertIn("../../storage/MockUfs/Ufs.h", proc.stdout)
+
+    def test_duplicate_module_leaf_name_across_categories_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            _make_minimal_repo(root)
+            for category in ("input", "storage"):
+                _add_module(root, f"drivers/{category}/MockSame", files={
+                    "mod.c": "#include <stdint.h>\n",
+                })
+            proc = _run_gate(root)
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn("duplicate module leaf name 'MockSame'", proc.stdout)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

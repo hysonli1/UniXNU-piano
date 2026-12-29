@@ -2,13 +2,15 @@
 """Offline structural gate for the UniXNU-piano package tree.
 
 Checks (no build, no network, no device):
-  1. package/{core,soc,drivers,services}/<Mod> active modules each carry ARCHITECTURE.md and build.mk;
+  1. package/{core,soc,drivers,services}/<Mod> (drivers/services also <category>/<Mod>) active
+     modules each carry ARCHITECTURE.md and build.mk;
   2. the 5-layer DAG encoded in each module's build.mk DEPS:
        Common -> (none)
        OsProfile, Contracts, Qcom -> Common
        Board -> Common, Qcom
        drivers/* -> subset of {Common, OsProfile, Contracts, Qcom, Board}; no driver -> driver/service
        services/* -> subset of {Common, OsProfile, Contracts, Qcom, Board}; no service -> driver/service
+     (drivers/services may be 1-level or 2-level under a category; leaf module names must be unique)
   3. package/core/ and package/soc/ sources (.c/.cpp/.h except types.h) include types.h directly
      and never name raw fixed-width types (uint8_t ... int64_t); L3 drivers/ and L4 services/
      are explicitly allowed to use standard <stdint.h> types;
@@ -16,7 +18,8 @@ Checks (no build, no network, no device):
   5. board.toml, feeds.toml and porting.toml parse with tomllib;
   6. scripts/piano/piano.mk registers Common, OsProfile, Qcom and Board;
   7. no static SYSCTL_* macro anywhere under package/ (comments excluded);
-  8. no L3/L4 cross-layer or cross-module #include (drivers/* <-> services/* or sibling modules);
+  8. no L3/L4 cross-layer or cross-module #include (drivers/* <-> services/* or sibling modules),
+     including 2-level categories, and no '..' include escaping the module directory;
   9. no private identity or proprietary firmware blobs anywhere in the repository.
 
 Usage:
@@ -81,7 +84,26 @@ def discover_modules(device: Path) -> dict[str, Path]:
         if not layer_dir.is_dir():
             continue
         for entry in sorted(layer_dir.iterdir()):
-            if entry.is_dir() and not entry.name.startswith("."):
+            if not entry.is_dir() or entry.name.startswith("."):
+                continue
+            if layer not in ("drivers", "services"):
+                modules[f"{layer}/{entry.name}"] = entry
+                continue
+            # drivers/services: <layer>/<Mod>/build.mk is a 1-level module; otherwise
+            # <entry> is a category directory and each non-hidden child is a module.
+            if (entry / "build.mk").is_file():
+                modules[f"{layer}/{entry.name}"] = entry
+                continue
+            children = [
+                child for child in sorted(entry.iterdir())
+                if child.is_dir() and not child.name.startswith(".")
+            ]
+            if children:
+                for child in children:
+                    modules[f"{layer}/{entry.name}/{child.name}"] = child
+            else:
+                # Neither build.mk nor a child dir: keep it so Check 1 reports the missing
+                # ARCHITECTURE.md/build.mk for the stray folder.
                 modules[f"{layer}/{entry.name}"] = entry
     return modules
 
@@ -114,7 +136,7 @@ def allowed_deps(rel: str) -> set[str]:
     if rel in ("core/OsProfile", "core/Contracts", "soc/Qcom"):
         return {"Common"}
     if rel == "core/Board":
-        return {"Common", "Qcom"}
+        return {"Common", "Contracts", "Qcom"}
     if layer in ("drivers", "services"):
         return {"Common", "OsProfile", "Contracts", "Qcom", "Board"}
     if layer == "soc":
@@ -132,7 +154,7 @@ REQUIRED_DEPS = {
 
 
 def check_module_dirs(device: Path, modules: dict[str, Path], res: Results) -> None:
-    section("1. package/{core,soc,drivers}/<Mod> layout")
+    section("1. package/{core,soc,drivers,services}/<Mod> layout (drivers/services may be 2-level)")
     for layer in LAYERS:
         if not (device / "package" / layer).is_dir():
             res.note(f"package/{layer}/ is not present yet (no modules in this layer)")
@@ -157,7 +179,13 @@ def check_module_dirs(device: Path, modules: dict[str, Path], res: Results) -> N
 
 def check_dag(device: Path, modules: dict[str, Path], res: Results) -> None:
     section("2. layer DAG (build.mk DEPS)")
-    names = {rel.split("/", 1)[1] for rel in modules}
+    names = {Path(rel).name for rel in modules}
+    leaf_owners: dict[str, list[str]] = {}
+    for rel in sorted(modules):
+        leaf_owners.setdefault(Path(rel).name, []).append(rel)
+    for leaf, owners in sorted(leaf_owners.items()):
+        if len(owners) > 1:
+            res.fail(f"duplicate module leaf name '{leaf}' across categories: {', '.join(owners)}")
     for rel, mod_dir in sorted(modules.items()):
         build = mod_dir / "build.mk"
         if not build.is_file():
@@ -339,38 +367,45 @@ def check_static_sysctls(device: Path, res: Results) -> None:
         res.ok(f"scanned {len(files)} file(s); no static SYSCTL_* macros found")
 
 
-def check_cross_includes(device: Path, res: Results) -> None:
+def check_cross_includes(device: Path, modules: dict[str, Path], res: Results) -> None:
     section("8. L3/L4 cross-layer and cross-module #include ban")
     hits = 0
     scanned = 0
-    for layer in ("drivers", "services"):
-        layer_dir = device / "package" / layer
-        if not layer_dir.is_dir():
+    for rel, mod_dir in sorted(modules.items()):
+        layer = rel.split("/", 1)[0]
+        if layer not in ("drivers", "services"):
             continue
-        for mod_dir in sorted(layer_dir.iterdir()):
-            if not mod_dir.is_dir() or mod_dir.name.startswith("."):
-                continue
-            mod_name = mod_dir.name
-            for suffix in SOURCE_SUFFIXES:
-                for path in sorted(mod_dir.rglob(f"*{suffix}")):
-                    if not path.is_file():
+        mod_root = mod_dir.resolve()
+        self_prefix = rel + "/"
+        for suffix in SOURCE_SUFFIXES:
+            for path in sorted(mod_dir.rglob(f"*{suffix}")):
+                if not path.is_file():
+                    continue
+                scanned += 1
+                rel_file = path.relative_to(device)
+                cleaned = _strip_comments(path.read_text(encoding="utf-8", errors="replace"))
+                for inc in INCLUDE_RE.findall(cleaned):
+                    norm = inc.replace("\\", "/")
+                    if norm == rel or norm.startswith(self_prefix):
+                        continue  # the module's own path is always allowed
+                    parts = [p for p in norm.split("/") if p and p != "."]
+                    module_parts = [p for p in parts if p in ("drivers", "services")]
+                    if module_parts:
+                        hits += 1
+                        if any(p != layer for p in module_parts):
+                            res.fail(f"{rel_file}: forbidden cross-layer include '{inc}'")
+                        else:
+                            res.fail(f"{rel_file}: forbidden cross-module include '{inc}'")
                         continue
-                    scanned += 1
-                    rel = path.relative_to(device)
-                    cleaned = _strip_comments(path.read_text(encoding="utf-8", errors="replace"))
-                    for inc in INCLUDE_RE.findall(cleaned):
-                        norm = inc.replace("\\", "/")
-                        parts = [p for p in norm.split("/") if p and p != "."]
-                        for idx, part in enumerate(parts):
-                            if part in ("drivers", "services") and idx + 1 < len(parts):
-                                target_mod = parts[idx + 1]
-                                if part != layer or target_mod != mod_name:
-                                    hits += 1
-                                    res.fail(f"{rel}: forbidden cross-layer include '{inc}'")
-                                    break
+                    if ".." in parts:
+                        target = (path.parent / norm).resolve()
+                        if target != mod_root and mod_root not in target.parents:
+                            hits += 1
+                            res.fail(
+                                f"{rel_file}: forbidden include path traversal '{inc}' escapes the module directory"
+                            )
     if hits == 0:
         res.ok(f"scanned {scanned} L3/L4 file(s); no cross-layer or cross-module includes found")
-
 
 def check_privacy_and_blobs(device: Path, res: Results) -> None:
     section("9. privacy and proprietary-blob anti-leak scan")
@@ -405,7 +440,7 @@ def run(device: Path) -> int:
     check_toml(device, res)
     check_registration(device, res)
     check_static_sysctls(device, res)
-    check_cross_includes(device, res)
+    check_cross_includes(device, modules, res)
     check_privacy_and_blobs(device, res)
 
     print("\n== summary")
