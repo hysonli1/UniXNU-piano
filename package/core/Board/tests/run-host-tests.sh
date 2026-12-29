@@ -112,7 +112,7 @@ int main(void)
     if (BOARD_PRAM_BASE != 0xAFFE00000ULL) return 25;
     if (BOARD_INIT_HOOK_COUNT != 4u) return 26;
     if (sizeof(BoardInitHooks) != 4u * sizeof(InitFn)) return 27;
-    if (BOARD_PIN_COUNT != 30u) return 28;
+    if (BOARD_PIN_COUNT != 40u) return 28;
     if (BOARD_QUP_SE_COUNT != 14u) return 29;
     if (BOARD_I2C_DEVICE_COUNT != 15u) return 30;
     if (BOARD_APPS_SMMU_STREAM_COUNT != 22u) return 31;

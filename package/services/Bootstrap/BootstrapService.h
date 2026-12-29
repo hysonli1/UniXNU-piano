@@ -17,7 +17,7 @@
 extern "C" {
 #endif
 
-#define PIANO_BOARD_NUB_MAX_WINDOWS ((UINT32)8u)
+#define PIANO_BOARD_NUB_MAX_WINDOWS ((UINT32)16u)
 #define PIANO_BOARD_NUB_MAX_PROPS   ((UINT32)4u)
 
 /* BootLog checkpoint recorded by piano_bootstrap_run(): tag "EBRL" (early-bootstrap),

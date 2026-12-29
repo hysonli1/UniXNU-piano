@@ -11,6 +11,7 @@
 #include "spmi/QcomSpmiV7.h"
 #include "clk/QcomClk.h"
 #include "pinctrl/QcomTlmm.h"
+#include "pinctrl/QcomBitI2c.h"
 #include "geni/QcomGeniSe.h"
 #include "geni/QcomGeniI2c.h"
 #include "geni/QcomGeniSpi.h"
@@ -2455,6 +2456,312 @@ static VOID test_irq_demux(void)
     CHECK(pianoIrqTlmmUnregister(&mux, 40u) == QCOM_ERR_NODEV);
 }
 
+/* ============================================================================================
+ * Open-drain bit-bang I2C (QcomBitI2c)
+ * ============================================================================================ */
+typedef struct FakeI2cBus {
+    BOOL sdaRelease, sclRelease;
+    BOOL slaveSdaLow, slaveSclLow;
+    UINT32 usElapsed;
+    UINT32 stretchRemaining;
+    UINT32 recoverSdaLowPulses;
+    UINT32 stopCount;
+    UINT32 startCount;
+    BOOL prevScl, prevSda;
+    BOOL inFrame;
+    BOOL isRead;
+    BOOL expectAckBit;
+    UINT8 targetAddr;
+    UINT8 shiftByte;
+    UINT32 bitCount;
+    INT32 nackOnByte; /* -1 = none, 0 = addr, 1+ = data byte index (1-based) */
+    UINT32 rxDataIdx;
+    std::vector<UINT8> rxReply;
+    std::vector<UINT8> txSeen;
+    BOOL gotAddr;
+} FakeI2cBus;
+
+static VOID FakeI2cUpdateLines(FakeI2cBus *f)
+{
+    const BOOL sdaNow = (f->sdaRelease && !f->slaveSdaLow) ? (BOOL)1 : (BOOL)0;
+    const BOOL sclNow = (f->sclRelease && !f->slaveSclLow) ? (BOOL)1 : (BOOL)0;
+
+    if (f->recoverSdaLowPulses > 0u) {
+        f->inFrame = (BOOL)0;
+        f->prevSda = sdaNow;
+        f->prevScl = sclNow;
+        return;
+    }
+
+    if (f->prevScl && sclNow) {
+        if (f->prevSda && !sdaNow) {
+            /* START or repeated START. */
+            f->startCount++;
+            f->inFrame = (BOOL)1;
+            f->gotAddr = (BOOL)0;
+            f->expectAckBit = (BOOL)0;
+            f->bitCount = 0u;
+            f->shiftByte = 0u;
+            if (f->recoverSdaLowPulses == 0u) {
+                f->slaveSdaLow = (BOOL)0;
+            }
+        } else if (!f->prevSda && sdaNow) {
+            /* STOP. */
+            f->stopCount++;
+            f->inFrame = (BOOL)0;
+            if (f->recoverSdaLowPulses == 0u) {
+                f->slaveSdaLow = (BOOL)0;
+            }
+        }
+    } else if (f->inFrame && !f->prevScl && sclNow) {
+        /* Rising SCL: sample bit (for writes) or let master sample slave bit. */
+        if (!f->expectAckBit) {
+            if (!f->gotAddr || !f->isRead) {
+                f->shiftByte = (UINT8)((f->shiftByte << 1) | (sdaNow ? 1u : 0u));
+                f->bitCount++;
+            } else {
+                f->bitCount++;
+            }
+        } else {
+            f->bitCount = 0u;
+        }
+    } else if (f->inFrame && f->prevScl && !sclNow) {
+        /* Falling SCL: prepare ACK/data bit for next cycle. */
+        if (f->expectAckBit) {
+            f->expectAckBit = (BOOL)0;
+            f->slaveSdaLow = (BOOL)0;
+            if (f->gotAddr && f->isRead && f->rxDataIdx < f->rxReply.size()) {
+                f->shiftByte = f->rxReply[f->rxDataIdx++];
+                f->bitCount = 0u;
+                f->slaveSdaLow = ((f->shiftByte & 0x80u) == 0u) ? (BOOL)1 : (BOOL)0;
+            }
+        } else if (f->bitCount == 8u) {
+            if (!f->gotAddr) {
+                const UINT8 addr = (UINT8)(f->shiftByte >> 1);
+                const BOOL rd = ((f->shiftByte & 1u) != 0u) ? (BOOL)1 : (BOOL)0;
+                f->expectAckBit = (BOOL)1;
+                if (addr == f->targetAddr && f->nackOnByte != 0) {
+                    f->slaveSdaLow = (BOOL)1; /* ACK */
+                    f->gotAddr = (BOOL)1;
+                    f->isRead = rd;
+                } else {
+                    f->slaveSdaLow = (BOOL)0; /* NACK */
+                }
+            } else if (!f->isRead) {
+                f->txSeen.push_back(f->shiftByte);
+                const INT32 idx = (INT32)f->txSeen.size();
+                f->expectAckBit = (BOOL)1;
+                f->slaveSdaLow = (f->nackOnByte == idx) ? (BOOL)0 : (BOOL)1;
+            } else {
+                /* Master ACK/NACK bit slot follows read byte. */
+                f->expectAckBit = (BOOL)1;
+                f->slaveSdaLow = (BOOL)0;
+            }
+        } else if (f->gotAddr && f->isRead) {
+            const UINT32 nextBit = 7u - f->bitCount;
+            f->slaveSdaLow = (((f->shiftByte >> nextBit) & 1u) == 0u) ? (BOOL)1 : (BOOL)0;
+        }
+    }
+    f->prevSda = sdaNow;
+    f->prevScl = sclNow;
+}
+
+static VOID FakeI2cSdaSet(VOID *ctx, BOOL rel)
+{
+    FakeI2cBus *f = static_cast<FakeI2cBus *>(ctx);
+    f->sdaRelease = rel;
+    FakeI2cUpdateLines(f);
+}
+static VOID FakeI2cSclSet(VOID *ctx, BOOL rel)
+{
+    FakeI2cBus *f = static_cast<FakeI2cBus *>(ctx);
+    if (rel && !f->sclRelease && f->recoverSdaLowPulses > 0u) {
+        f->recoverSdaLowPulses--;
+        if (f->recoverSdaLowPulses == 0u) {
+            f->slaveSdaLow = (BOOL)0;
+        }
+    }
+    f->sclRelease = rel;
+    if (rel && f->stretchRemaining > 0u) {
+        f->slaveSclLow = (BOOL)1;
+    }
+    FakeI2cUpdateLines(f);
+}
+static BOOL FakeI2cSdaRead(VOID *ctx)
+{
+    FakeI2cBus *f = static_cast<FakeI2cBus *>(ctx);
+    return (f->sdaRelease && !f->slaveSdaLow) ? (BOOL)1 : (BOOL)0;
+}
+static BOOL FakeI2cSclRead(VOID *ctx)
+{
+    FakeI2cBus *f = static_cast<FakeI2cBus *>(ctx);
+    return (f->sclRelease && !f->slaveSclLow) ? (BOOL)1 : (BOOL)0;
+}
+static VOID FakeI2cDelay(VOID *ctx, UINT32 us)
+{
+    FakeI2cBus *f = static_cast<FakeI2cBus *>(ctx);
+    f->usElapsed += us;
+    if (f->slaveSclLow && f->stretchRemaining > 0u) {
+        if (us >= f->stretchRemaining) {
+            f->stretchRemaining = 0u;
+            f->slaveSclLow = (BOOL)0;
+            FakeI2cUpdateLines(f);
+        } else {
+            f->stretchRemaining -= us;
+        }
+    }
+}
+
+static UINT32 gBitI2cHookCalls = 0u;
+static VOID BitI2cReenterHook(VOID *ctx, QcomBitI2c *bus)
+{
+    UINT8 dummy = 0xAAu;
+    (VOID)ctx;
+    gBitI2cHookCalls++;
+    /* Re-entering write from inside preHook must NOT recurse into preHook. */
+    (VOID)qcomBitI2cWrite(bus, 0x6Au, &dummy, 1u);
+}
+
+static std::vector<UINT32> gBiTlmmRegs;
+static BOOL gBiTlmmDriveHighSeen = (BOOL)0;
+static UINT32 BiTlmmRd(VOID *, UINT32 off) { return gBiTlmmRegs[off / 4u]; }
+static VOID BiTlmmWr(VOID *, UINT32 off, UINT32 v)
+{
+    const UINT32 reg = off & 0xFFFu;
+    if (reg == QCOM_TLMM_REG_IO && (v & QCOM_TLMM_IO_OUT) != 0u) {
+        gBiTlmmDriveHighSeen = (BOOL)1;
+    }
+    if (reg == QCOM_TLMM_REG_CFG && (v & QCOM_TLMM_OE_BIT) != 0u) {
+        const UINT32 io = gBiTlmmRegs[(off - reg + QCOM_TLMM_REG_IO) / 4u];
+        if ((io & QCOM_TLMM_IO_OUT) != 0u) {
+            gBiTlmmDriveHighSeen = (BOOL)1;
+        }
+    }
+    if (reg == QCOM_TLMM_REG_IO) {
+        gBiTlmmRegs[off / 4u] = (v & ~QCOM_TLMM_IO_IN) | QCOM_TLMM_IO_IN;
+    } else {
+        gBiTlmmRegs[off / 4u] = v;
+    }
+}
+
+static VOID test_bit_i2c(void)
+{
+    FakeI2cBus fake;
+    fake.sdaRelease = (BOOL)1; fake.sclRelease = (BOOL)1;
+    fake.slaveSdaLow = (BOOL)0; fake.slaveSclLow = (BOOL)0;
+    fake.usElapsed = 0u; fake.stretchRemaining = 0u; fake.recoverSdaLowPulses = 0u;
+    fake.stopCount = 0u; fake.startCount = 0u;
+    fake.prevScl = (BOOL)1; fake.prevSda = (BOOL)1;
+    fake.inFrame = (BOOL)0; fake.isRead = (BOOL)0; fake.expectAckBit = (BOOL)0;
+    fake.targetAddr = 0x55u; fake.shiftByte = 0u; fake.bitCount = 0u;
+    fake.nackOnByte = -1; fake.rxDataIdx = 0u; fake.gotAddr = (BOOL)0;
+
+    QcomBitI2cIo io = { &fake, FakeI2cSdaSet, FakeI2cSclSet, FakeI2cSdaRead, FakeI2cSclRead, FakeI2cDelay };
+    QcomBitI2c bus;
+    CHECK(qcomBitI2cInit(0, &io, 5u, 100u, 20u) == QCOM_ERR_ARG);
+    CHECK(qcomBitI2cInit(&bus, 0, 5u, 100u, 20u) == QCOM_ERR_ARG);
+    CHECK(qcomBitI2cInit(&bus, &io, 0u, 0u, 20u) == QCOM_OK);
+    CHECK(bus.halfUs == QCOM_BIT_I2C_DEFAULT_HALF_US);
+    CHECK(bus.stretchUs == QCOM_BIT_I2C_DEFAULT_STRETCH_US);
+    CHECK(qcomBitI2cInit(&bus, &io, 5u, 100u, 20u) == QCOM_OK);
+
+    /* Invalid args: >0x7F addr, 0 length, >1024 length. */
+    UINT8 one = 0x08u;
+    UINT8 big[QCOM_BIT_I2C_MAX_TRANSFER + 1u];
+    std::memset(big, 0x5Au, sizeof(big));
+    CHECK(qcomBitI2cWrite(&bus, 0x80u, &one, 1u) == QCOM_ERR_ARG);
+    CHECK(qcomBitI2cWrite(&bus, 0x55u, &one, 0u) == QCOM_ERR_ARG);
+    CHECK(qcomBitI2cWrite(&bus, 0x55u, big, (UINT32)sizeof(big)) == QCOM_ERR_ARG);
+    CHECK(qcomBitI2cRead(&bus, 0x55u, &one, 0u) == QCOM_ERR_ARG);
+    CHECK(qcomBitI2cWriteRead(&bus, 0x55u, &one, 1u, &one, 0u) == QCOM_ERR_ARG);
+
+    /* WriteRead with repeated START (2 STARTs, 1 STOP). */
+    UINT8 cmd = 0x08u;
+    UINT8 rx[2] = { 0u, 0u };
+    fake.rxReply = { 0x34u, 0x12u };
+    fake.rxDataIdx = 0u;
+    CHECK(qcomBitI2cWriteRead(&bus, 0x55u, &cmd, 1u, rx, 2u) == QCOM_OK);
+    CHECK(fake.startCount == 2u && fake.stopCount == 1u);
+    CHECK(fake.txSeen.size() == 1u && fake.txSeen[0] == 0x08u);
+    CHECK(rx[0] == 0x34u && rx[1] == 0x12u);
+    CHECK(bus.transactions == 1u && bus.errors == 0u);
+
+    /* Address NACK. */
+    fake.nackOnByte = -1;
+    CHECK(qcomBitI2cWrite(&bus, 0x4Cu, &cmd, 1u) == QCOM_ERR_NODEV);
+
+    /* Data NACK records failedByte. */
+    UINT8 tx3[3] = { 0x11u, 0x22u, 0x33u };
+    fake.txSeen.clear();
+    fake.nackOnByte = 2; /* NACK 2nd data byte (index 1) */
+    CHECK(qcomBitI2cWrite(&bus, 0x55u, tx3, 3u) == QCOM_ERR_IO);
+    CHECK(bus.failedByte == 1u);
+    fake.nackOnByte = -1;
+
+    /* Clock stretch within budget succeeds; stretch exceeding budget times out. */
+    fake.stretchRemaining = 30u;
+    fake.txSeen.clear();
+    CHECK(qcomBitI2cWrite(&bus, 0x55u, &cmd, 1u) == QCOM_OK);
+    fake.stretchRemaining = 500u;
+    CHECK(qcomBitI2cWrite(&bus, 0x55u, &cmd, 1u) == QCOM_ERR_TIMEOUT);
+    fake.stretchRemaining = 0u;
+    fake.slaveSclLow = (BOOL)0;
+
+    /* 9-clock bus recovery frees stuck SDA. */
+    fake.slaveSdaLow = (BOOL)1;
+    fake.recoverSdaLowPulses = 4u;
+    CHECK(qcomBitI2cRecover(&bus) == QCOM_OK);
+    CHECK(!fake.slaveSdaLow && bus.recoveries == 1u);
+
+    /* Stuck SDA that never releases returns QCOM_ERR_BUSY. */
+    fake.slaveSdaLow = (BOOL)1;
+    fake.recoverSdaLowPulses = 20u;
+    CHECK(qcomBitI2cRecover(&bus) == QCOM_ERR_BUSY);
+    fake.slaveSdaLow = (BOOL)0;
+    fake.recoverSdaLowPulses = 0u;
+
+    /* 66-byte and 513-byte writes (WN8030 frame sizes). */
+    fake.txSeen.clear();
+    std::vector<UINT8> pkt66(66u);
+    for (UINT32 i = 0u; i < 66u; ++i) { pkt66[i] = (UINT8)(i ^ 0xA5u); }
+    CHECK(qcomBitI2cWrite(&bus, 0x55u, pkt66.data(), 66u) == QCOM_OK);
+    CHECK(fake.txSeen == pkt66);
+
+    fake.txSeen.clear();
+    std::vector<UINT8> pkt513(513u);
+    for (UINT32 i = 0u; i < 513u; ++i) { pkt513[i] = (UINT8)(i & 0xFFu); }
+    CHECK(qcomBitI2cWrite(&bus, 0x55u, pkt513.data(), 513u) == QCOM_OK);
+    CHECK(fake.txSeen == pkt513);
+
+    /* preHook is non-reentrant. */
+    gBitI2cHookCalls = 0u;
+    qcomBitI2cSetPreHook(&bus, BitI2cReenterHook, 0);
+    CHECK(qcomBitI2cWrite(&bus, 0x55u, &cmd, 1u) == QCOM_OK);
+    CHECK(gBitI2cHookCalls == 1u);
+    qcomBitI2cSetPreHook(&bus, 0, 0);
+
+    /* QcomTlmm binding: reserved pin guard, same-pin reject, never drives high. */
+    gBiTlmmRegs.assign((64u * 0x1000u) / 4u, 0u);
+    for (UINT32 p = 0u; p < 64u; ++p) {
+        gBiTlmmRegs[(p * 0x1000u + QCOM_TLMM_REG_IO) / 4u] = QCOM_TLMM_IO_IN;
+    }
+    /* Pre-seed IO_OUT=1 on GPIO 52 to confirm BitI2c clears IO_OUT before enabling OE. */
+    gBiTlmmRegs[(52u * 0x1000u + QCOM_TLMM_REG_IO) / 4u] = QCOM_TLMM_IO_IN | QCOM_TLMM_IO_OUT;
+    gBiTlmmDriveHighSeen = (BOOL)0;
+    QcomRegIo tio = { 0, BiTlmmRd, BiTlmmWr, 0 };
+    QcomTlmm tlmm;
+    CHECK(qcomTlmmInit(&tlmm, &tio, 0u, 64u * 0x1000u, 64u) == QCOM_OK);
+    CHECK(qcomTlmmReserve(&tlmm, 36u) == QCOM_OK);
+    QcomBitI2cTlmmCtx tc;
+    QcomBitI2c tbus;
+    CHECK(qcomBitI2cBindTlmm(&tbus, &tc, &tlmm, 36u, 37u, 0, 0, 5u, 100u, 20u) == QCOM_ERR_BUSY);
+    CHECK(qcomBitI2cBindTlmm(&tbus, &tc, &tlmm, 52u, 52u, 0, 0, 5u, 100u, 20u) == QCOM_ERR_ARG);
+    CHECK(qcomBitI2cBindTlmm(&tbus, &tc, &tlmm, 52u, 53u, 0, 0, 5u, 100u, 20u) == QCOM_OK);
+    /* Exercise a write over TLMM (will NACK since SDA reads high) and check never-drive-high. */
+    CHECK(qcomBitI2cWrite(&tbus, 0x55u, &cmd, 1u) == QCOM_ERR_NODEV);
+    CHECK(gBiTlmmDriveHighSeen == (BOOL)0);
+}
+
 int main(void)
 {
     test_soc_config();
@@ -2480,6 +2787,7 @@ int main(void)
     test_gpr_lpass();
     test_bus_arbiter();
     test_irq_demux();
+    test_bit_i2c();
     std::printf("Qcom host tests: %d PASS, %d FAIL\n", g_pass, g_fail);
     return (g_fail == 0) ? 0 : 1;
 }

@@ -84,6 +84,20 @@ extern "C" {
 #define BOARD_PIN_NANOSIC_STATUS_GPIO   ((UINT32)95u)
 #define BOARD_PIN_NANOSIC_IRQ_GPIO      ((UINT32)97u)
 #define BOARD_PIN_NANOSIC_RST_GPIO      ((UINT32)188u)
+#define BOARD_PIN_NANOSIC_SLEEP_GPIO    ((UINT32)3u)
+
+/* Power / Charger: dual BQ27Z561 battery control + SC8541 charge-pump interrupt. */
+#define BOARD_PIN_SC8541_INT_GPIO       ((UINT32)68u)
+#define BOARD_PIN_BQ27_MASTER_CTL_GPIO  ((UINT32)112u)
+#define BOARD_PIN_BQ27_SLAVE_CTL_GPIO   ((UINT32)113u)
+
+/* QUPv3 I2C bit-bang lines (verified against sun-pinctrl.dtsi). */
+#define BOARD_PIN_SE11_I2C_SDA_GPIO     ((UINT32)12u)
+#define BOARD_PIN_SE11_I2C_SCL_GPIO     ((UINT32)13u)
+#define BOARD_PIN_SE5_I2C_SDA_GPIO      ((UINT32)52u)
+#define BOARD_PIN_SE5_I2C_SCL_GPIO      ((UINT32)53u)
+#define BOARD_PIN_SE6_I2C_SDA_GPIO      ((UINT32)56u)
+#define BOARD_PIN_SE6_I2C_SCL_GPIO      ((UINT32)57u)
 
 /* Pogo keyboard dock. kb_back/front share the folio hall pads (gpio11/gpio80). */
 #define BOARD_PIN_POGO_KB_BACK_GPIO     ((UINT32)11u)
@@ -120,7 +134,7 @@ typedef struct BoardPin {
     BOOL         shared; /* TRUE iff the same pad is intentionally listed for another function */
 } BoardPin;
 
-#define BOARD_PIN_COUNT 30u
+#define BOARD_PIN_COUNT 40u
 
 BOARD_PIN_CONSTEXPR BoardPin kBoardPins[BOARD_PIN_COUNT] = {
     /* Display (2 pins) */
@@ -172,6 +186,22 @@ BOARD_PIN_CONSTEXPR BoardPin kBoardPins[BOARD_PIN_COUNT] = {
     { "host_sol", "usb", 202u, "control", FALSE },
     { "dev_sol", "usb", 203u, "control", FALSE },
     { "pcie0_clkreq", "wifi", 103u, "clkreq", FALSE },
+
+    /* Keyboard MCU sleep (1 pin) */
+    { "nanosic_sleep", "keyboard", 3u, "control", FALSE },
+
+    /* Power / Charger control & interrupt (3 pins) */
+    { "sc8541_int", "charging", 68u, "irq", FALSE },
+    { "bq27_master_ctl", "power", 112u, "control", FALSE },
+    { "bq27_slave_ctl", "power", 113u, "control", FALSE },
+
+    /* QUPv3 SE5 / SE6 / SE11 I2C pads (6 pins) */
+    { "se11_i2c_sda", "power", 12u, "control", FALSE },
+    { "se11_i2c_scl", "power", 13u, "control", FALSE },
+    { "se5_i2c_sda", "charging", 52u, "control", FALSE },
+    { "se5_i2c_scl", "charging", 53u, "control", FALSE },
+    { "se6_i2c_sda", "keyboard", 56u, "control", FALSE },
+    { "se6_i2c_scl", "keyboard", 57u, "control", FALSE },
 };
 
 /* ============================================================================================

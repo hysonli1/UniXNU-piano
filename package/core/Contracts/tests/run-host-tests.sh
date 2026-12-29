@@ -29,10 +29,10 @@ echo "== Contracts C11/C++20 header probes"
 #include "PowerTelemetryContract.h"
 _Static_assert(DMA_CPU_PAGE_SIZE == 16384u, "16K CPU page");
 _Static_assert(DMA_DEV_PAGE_SIZE == 4096u, "4K DEV page");
-_Static_assert(FEATURE_SW_COUNT == 14, "14 stage switches from FeatureSwitches.def");
-_Static_assert(FEATURE_PARAM_COUNT == 7, "7 param switches from FeatureSwitches.def");
-_Static_assert(FEATURE_SW_UFS == 0 && FEATURE_SW_MAILBOX == FEATURE_SW_COUNT - 1, "stage enum order");
-_Static_assert(FEATURE_PARAM_UFS_MODE == 0 && FEATURE_PARAM_TOUCH_FLIP == FEATURE_PARAM_COUNT - 1,
+_Static_assert(FEATURE_SW_COUNT == 21, "21 stage switches from FeatureSwitches.def");
+_Static_assert(FEATURE_PARAM_COUNT == 11, "11 param switches from FeatureSwitches.def");
+_Static_assert(FEATURE_SW_UFS == 0 && FEATURE_SW_VIDEO == FEATURE_SW_COUNT - 1, "stage enum order");
+_Static_assert(FEATURE_PARAM_UFS_MODE == 0 && FEATURE_PARAM_KB_BL_TIMEOUT_S == FEATURE_PARAM_COUNT - 1,
                "param enum order");
 _Static_assert(TELEMETRY_ID_MAX == 16u, "telemetry identity bound");
 _Static_assert(sizeof(TelemetrySnapshot) <= 192u, "telemetry slot budget");
@@ -50,8 +50,8 @@ PROBE
 #include "SmcBridgeContract.h"
 #include "PowerTelemetryContract.h"
 static_assert(DMA_DEV_PAGES_PER_CPU_PAGE == 4u, "hybrid ratio");
-static_assert(FEATURE_SW_COUNT == 14, "14 stage switches from FeatureSwitches.def");
-static_assert(FEATURE_PARAM_COUNT == 7, "7 param switches from FeatureSwitches.def");
+static_assert(FEATURE_SW_COUNT == 21, "21 stage switches from FeatureSwitches.def");
+static_assert(FEATURE_PARAM_COUNT == 11, "11 param switches from FeatureSwitches.def");
 static_assert(TELEMETRY_ID_MAX == 16u, "telemetry identity bound");
 static_assert(sizeof(TelemetrySnapshot) <= 192u, "telemetry slot budget");
 PROBE

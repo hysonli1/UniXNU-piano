@@ -14,7 +14,7 @@ QCOM_CORE_SRCS := \
 	rpmh/QcomRpmh.cpp \
 	spmi/QcomSpmiV7.cpp \
 	clk/QcomClk.cpp \
-	pinctrl/QcomTlmm.cpp \
+	pinctrl/QcomTlmm.cpp pinctrl/QcomBitI2c.c \
 	geni/QcomGeniSe.c geni/QcomGeniI2c.c geni/QcomGeniSpi.c geni/QcomGeniUart.c \
 	ipc/QcomSmem.c ipc/QcomSmp2p.c ipc/QcomGlink.c ipc/QcomQmp.c ipc/QcomIpcc.c \
 	scm/QcomScm.cpp scm/QcomPas.cpp scm/QcomMdt.c \
@@ -51,6 +51,8 @@ EXPORTS := \
 	qcomTlmmInit qcomTlmmReserve qcomTlmmIsReserved qcomTlmmSetCfg qcomTlmmGetCfg \
 	qcomTlmmSetOutput qcomTlmmGetInput qcomTlmmIrqConfig qcomTlmmIrqStatus qcomTlmmIrqClear \
 	qcomTlmmClaimGpio \
+	qcomBitI2cInit qcomBitI2cBindTlmm qcomBitI2cSetPreHook qcomBitI2cRecover \
+	qcomBitI2cWrite qcomBitI2cRead qcomBitI2cWriteRead \
 	qcom_geni_se_get_proto qcom_geni_se_io_init qcom_geni_se_select_fifo \
 	qcom_geni_se_config_packing qcom_geni_i2c_init qcom_geni_i2c_write_reg \
 	qcom_geni_i2c_read_reg qcom_geni_i2c_write_bytes qcom_geni_i2c_read_bytes \

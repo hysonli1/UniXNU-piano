@@ -114,8 +114,8 @@ static void TestPlanASwitchFoundation(void)
     UINT64 u64 = 0u;
     UINTN i;
 
-    CHECK(FEATURE_SW_COUNT == 14);
-    CHECK(FEATURE_PARAM_COUNT == 7);
+    CHECK(FEATURE_SW_COUNT == 21);
+    CHECK(FEATURE_PARAM_COUNT == 11);
     CHECK(ARRAY_SIZE(kExpectedStageSwitches) == (UINTN)FEATURE_SW_COUNT);
     CHECK(ARRAY_SIZE(kExpectedParamSwitches) == (UINTN)FEATURE_PARAM_COUNT);
 
@@ -333,6 +333,28 @@ static void TestPlanASwitchFoundation(void)
     CHECK(featureGetParam(FEATURE_PARAM_BL_BOOT_PCT) == 100u);
     CHECK(bootArgsStoreInit("piano-backlight-boot=101", "") != FALSE);
     CHECK(featureGetParam(FEATURE_PARAM_BL_BOOT_PCT) == 0u);
+    CHECK(bootArgsStoreInit("piano-buttons-idle=10", "") != FALSE);
+    CHECK(featureGetParam(FEATURE_PARAM_BUTTONS_IDLE_MS) == 10u);
+    CHECK(bootArgsStoreInit("piano-buttons-idle=9", "") != FALSE);
+    CHECK(featureGetParam(FEATURE_PARAM_BUTTONS_IDLE_MS) == 40u);
+    CHECK(bootArgsStoreInit("piano-buttons-idle=200", "") != FALSE);
+    CHECK(featureGetParam(FEATURE_PARAM_BUTTONS_IDLE_MS) == 200u);
+    CHECK(bootArgsStoreInit("piano-buttons-idle=201", "") != FALSE);
+    CHECK(featureGetParam(FEATURE_PARAM_BUTTONS_IDLE_MS) == 40u);
+    CHECK(bootArgsStoreInit("piano-charge-limit=80", "") != FALSE);
+    CHECK(featureGetParam(FEATURE_PARAM_POWER_CHARGE_LIMIT) == 80u);
+    CHECK(bootArgsStoreInit("piano-charge-limit=49", "") != FALSE);
+    CHECK(featureGetParam(FEATURE_PARAM_POWER_CHARGE_LIMIT) == 100u);
+    CHECK(bootArgsStoreInit("piano-thermal-poll=250", "") != FALSE);
+    CHECK(featureGetParam(FEATURE_PARAM_THERMAL_POLL_MS) == 250u);
+    CHECK(bootArgsStoreInit("piano-thermal-poll=5001", "") != FALSE);
+    CHECK(featureGetParam(FEATURE_PARAM_THERMAL_POLL_MS) == 1000u);
+    CHECK(bootArgsStoreInit("piano-kb-bl-timeout=0", "") != FALSE);
+    CHECK(featureGetParam(FEATURE_PARAM_KB_BL_TIMEOUT_S) == 0u);
+    CHECK(bootArgsStoreInit("piano-kb-bl-timeout=600", "") != FALSE);
+    CHECK(featureGetParam(FEATURE_PARAM_KB_BL_TIMEOUT_S) == 600u);
+    CHECK(bootArgsStoreInit("piano-kb-bl-timeout=601", "") != FALSE);
+    CHECK(featureGetParam(FEATURE_PARAM_KB_BL_TIMEOUT_S) == 30u);
 
     bootArgsStoreReset();
     CHECK(bootArgsStoreLine()[0] == '\0');

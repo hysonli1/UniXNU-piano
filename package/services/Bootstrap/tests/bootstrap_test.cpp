@@ -7,13 +7,13 @@
  * BoardInit.cpp, InitTable.cpp, BootLog.cpp, ArchTimer.cpp and DebugUtil.cpp.
  *
  * Covers:
- *   1. all 12 string-only L3 DT personalities (7 IOPlatformDevice + 5 PianoBoardNub);
- *   2. the 5 declarative PianoBoardNub descriptors (< 16 MiB QUPv3 / SPMI / TSENS / TLMM)
+ *   1. all 13 string-only L3 DT personalities (7 IOPlatformDevice + 6 PianoBoardNub);
+ *   2. the 6 declarative PianoBoardNub descriptors (< 16 MiB QUPv3 / SPMI / TSENS / TLMM / SCMI / RPMh)
  *      and their published IOService children (compareName, properties, device memory,
  *      zero stage-0 map() calls, idempotency, and ASan/LSan clean teardown);
  *   3. end-to-end PianoBootstrapService::start(): legacy boot-args + /chosen OSData
  *      piano-boot-args, DebugUtil TAG_CORE masks, feature stage switches, telemetry
- *      identity, all 12 personalities in gIOCatalogue, early/storage/late hook order,
+ *      identity, all 13 personalities in gIOCatalogue, early/storage/late hook order,
  *      and idempotency on a second start()/run();
  *   4. direct piano_bootstrap_run()/run_late()/reset() with a caller BootLog: checkpoint
  *      tag/value, no-op repeat, too-small boot-log buffer left untouched, oversized
@@ -150,10 +150,12 @@ const PersonalityExpect kPersonalityExpect[] = {
       "org.unixnu.piano.Thermal" },
     { "PianoKeyboardService", "PianoBoardNub", "xiaomi,piano-keyboard",
       "org.unixnu.piano.Keyboard" },
+    { "PianoButtonsService", "PianoBoardNub", "xiaomi,piano-buttons",
+      "org.unixnu.piano.Buttons" },
 };
 
 constexpr UINT32 kExpectedPersonalityCount = (UINT32)ARRAY_SIZE(kPersonalityExpect);
-constexpr UINT32 kExpectedNubCount = 5u;
+constexpr UINT32 kExpectedNubCount = 6u;
 
 void TestPersonalities(void)
 {
@@ -318,23 +320,39 @@ void TestBoardNubs(void)
     CHECK(nubs[1].windows[1].base == QCOM_SOC_TLMM_BASE);
     CHECK(nubs[1].gicIntId == QCOM_SOC_SPI_TO_INTID(BOARD_BUS_SE2_SPI_GIC_SPI));
     CHECK(std::strcmp(nubs[2].name, "piano-power") == 0);
-    CHECK(nubs[2].windowCount == 6u);
+    CHECK(nubs[2].windowCount == 7u);
     CHECK(nubs[2].windows[0].base == QCOM_SOC_SPMI_CORE_BASE);
     CHECK(nubs[2].windows[4].base == BOARD_BUS_SE5_I2C_BASE);
     CHECK(nubs[2].windows[5].base == BOARD_BUS_SE11_I2C_BASE);
+    CHECK(nubs[2].windows[6].base == QCOM_SOC_TLMM_BASE);
     CHECK(std::strcmp(nubs[3].name, "piano-thermal") == 0);
-    CHECK(nubs[3].windowCount == 8u);
+    CHECK(nubs[3].windowCount == 14u);
     CHECK(nubs[3].windows[0].base == QCOM_SOC_TSENS0_TM_BASE);
     CHECK(nubs[3].windows[4].base == QCOM_SOC_TSENS0_SROT_BASE);
     CHECK(nubs[3].windows[7].base == QCOM_SOC_TSENS3_SROT_BASE);
     CHECK(nubs[3].windows[0].size == 0x1000ULL);
+    CHECK(nubs[3].windows[8].base == QCOM_SOC_SPMI_CORE_BASE);
+    CHECK(nubs[3].windows[11].base == QCOM_SOC_SPMI_CHNLS_BASE);
+    CHECK(nubs[3].windows[12].base == QCOM_SOC_SCMI_SHMEM_TX_BASE);
+    CHECK(nubs[3].windows[13].base == QCOM_SOC_CPUCP_TX_BASE);
     CHECK(nubs[3].gicIntId == QCOM_SOC_SPI_TO_INTID(QCOM_SOC_TSENS_TM_SPI_BASE));
     CHECK(nubs[3].propCount == 0u);
     CHECK(std::strcmp(nubs[4].name, "piano-keyboard") == 0);
-    CHECK(nubs[4].windowCount == 3u);
+    CHECK(nubs[4].windowCount == 5u);
     CHECK(nubs[4].windows[0].base == BOARD_BUS_SE6_I2C_BASE);
     CHECK(nubs[4].windows[1].base == BOARD_BUS_SE13_I2C_BASE);
+    CHECK(nubs[4].windows[2].base == QCOM_SOC_TLMM_BASE);
+    CHECK(nubs[4].windows[3].base == QCOM_SOC_CMD_DB_BASE);
+    CHECK(nubs[4].windows[4].base == QCOM_SOC_APPS_RSC_DRV2_BASE);
     CHECK(nubs[4].gicIntId == QCOM_SOC_SPI_TO_INTID(BOARD_BUS_SE6_I2C_GIC_SPI));
+    CHECK(std::strcmp(nubs[5].name, "piano-buttons") == 0);
+    CHECK(nubs[5].windowCount == 4u);
+    CHECK(nubs[5].windows[0].base == QCOM_SOC_SPMI_CORE_BASE);
+    CHECK(nubs[5].windows[1].base == QCOM_SOC_SPMI0_CNFG_BASE);
+    CHECK(nubs[5].windows[2].base == QCOM_SOC_SPMI_OBSRVR_BASE);
+    CHECK(nubs[5].windows[3].base == QCOM_SOC_SPMI0_INTR_BASE);
+    CHECK(nubs[5].gicIntId == 0u);
+    CHECK(nubs[5].propCount == 2u);
 
     ResetAll();
     gIOCatalogue->mockReset();
@@ -353,7 +371,7 @@ void TestBoardNubs(void)
     CHECK(service->start(provider) == true);
     CHECK(service->mockChildCount() == kExpectedNubCount);
 
-    /* Ownership: parent release() frees all 5 attached PianoBoardNub children cleanly. */
+    /* Ownership: parent release() frees all 6 attached PianoBoardNub children cleanly. */
     service->release();
     provider->release();
     IORegistryEntry::mockClearPaths();
@@ -465,7 +483,7 @@ void TestServiceStart(void)
     debug_console_log_write(nullptr);
     debug_console_log_write("bootstrap seam test\n");
 
-    /* All 12 L3 personalities submitted to gIOCatalogue. */
+    /* All 13 L3 personalities submitted to gIOCatalogue. */
     CHECK(gIOCatalogue->mockPersonalityCount() == kExpectedPersonalityCount);
     for (UINT32 i = 0u; i < kExpectedPersonalityCount; ++i) {
         CheckCatalogueEntry(gIOCatalogue->mockPersonalityAt(i), kPersonalityExpect[i]);

@@ -46,20 +46,21 @@ PIANO_BOARD_NUB(
     )
 )
 
-/* Stage 2 Batch 2: PowerBattery (SPMI0 arbiter + QUP1 SE5 + QUP2 SE11). */
+/* Stage 2 Batch 2: PowerBattery (SPMI0 arbiter + QUP1 SE5 + QUP2 SE11 + TLMM). */
 PIANO_BOARD_NUB(
     power,
     "piano-power",
     "xiaomi,piano-power",
     0u,
-    6u,
+    7u,
     PIANO_NUB_WINDOWS(
         { QCOM_SOC_SPMI_CORE_BASE,   QCOM_SOC_SPMI_CORE_SIZE },
         { QCOM_SOC_SPMI0_CNFG_BASE,  QCOM_SOC_SPMI_CNFG_SIZE },
         { QCOM_SOC_SPMI_OBSRVR_BASE, QCOM_SOC_SPMI_OBSRVR_SIZE },
         { QCOM_SOC_SPMI_CHNLS_BASE,  QCOM_SOC_SPMI_CHNLS_SIZE },
         { BOARD_BUS_SE5_I2C_BASE,    BOARD_BUS_QUP_SE_SIZE },
-        { BOARD_BUS_SE11_I2C_BASE,   BOARD_BUS_QUP_SE_SIZE }
+        { BOARD_BUS_SE11_I2C_BASE,   BOARD_BUS_QUP_SE_SIZE },
+        { QCOM_SOC_TLMM_BASE,        QCOM_SOC_TLMM_SIZE }
     ),
     1u,
     PIANO_NUB_PROPS(
@@ -67,13 +68,13 @@ PIANO_BOARD_NUB(
     )
 )
 
-/* Stage 2 Batch 2: Thermal (4x TSENS v2 TM + 4x TSENS v2 SROT 4 KiB windows). */
+/* Stage 2 Batch 2: Thermal (4x TSENS v2 TM + 4x SROT + SPMI0 + SCMI/CPUCP). */
 PIANO_BOARD_NUB(
     thermal,
     "piano-thermal",
     "xiaomi,piano-thermal",
     QCOM_SOC_SPI_TO_INTID(QCOM_SOC_TSENS_TM_SPI_BASE),
-    8u,
+    14u,
     PIANO_NUB_WINDOWS(
         { QCOM_SOC_TSENS0_TM_BASE,   0x1000ULL },
         { QCOM_SOC_TSENS1_TM_BASE,   0x1000ULL },
@@ -82,27 +83,55 @@ PIANO_BOARD_NUB(
         { QCOM_SOC_TSENS0_SROT_BASE, 0x1000ULL },
         { QCOM_SOC_TSENS1_SROT_BASE, 0x1000ULL },
         { QCOM_SOC_TSENS2_SROT_BASE, 0x1000ULL },
-        { QCOM_SOC_TSENS3_SROT_BASE, 0x1000ULL }
+        { QCOM_SOC_TSENS3_SROT_BASE, 0x1000ULL },
+        { QCOM_SOC_SPMI_CORE_BASE,   QCOM_SOC_SPMI_CORE_SIZE },
+        { QCOM_SOC_SPMI0_CNFG_BASE,  QCOM_SOC_SPMI_CNFG_SIZE },
+        { QCOM_SOC_SPMI_OBSRVR_BASE, QCOM_SOC_SPMI_OBSRVR_SIZE },
+        { QCOM_SOC_SPMI_CHNLS_BASE,  QCOM_SOC_SPMI_CHNLS_SIZE },
+        { QCOM_SOC_SCMI_SHMEM_TX_BASE, QCOM_SOC_SCMI_SHMEM_TX_SIZE },
+        { QCOM_SOC_CPUCP_TX_BASE,    QCOM_SOC_CPUCP_TX_SIZE }
     ),
     0u,
     PIANO_NUB_PROPS()
 )
 
-/* Stage 2 Batch 2: Keyboard (QUP1 SE6 Nanosic WN8030 + QUP2 SE13 pogo + TLMM). */
+/* Stage 2 Batch 2: Keyboard (SE6 WN8030 + SE13 pogo + TLMM + cmd-db + APPS RSC DRV2). */
 PIANO_BOARD_NUB(
     keyboard,
     "piano-keyboard",
     "xiaomi,piano-keyboard",
     QCOM_SOC_SPI_TO_INTID(BOARD_BUS_SE6_I2C_GIC_SPI),
-    3u,
+    5u,
     PIANO_NUB_WINDOWS(
-        { BOARD_BUS_SE6_I2C_BASE,  BOARD_BUS_QUP_SE_SIZE },
-        { BOARD_BUS_SE13_I2C_BASE, BOARD_BUS_QUP_SE_SIZE },
-        { QCOM_SOC_TLMM_BASE,      QCOM_SOC_TLMM_SIZE }
+        { BOARD_BUS_SE6_I2C_BASE,    BOARD_BUS_QUP_SE_SIZE },
+        { BOARD_BUS_SE13_I2C_BASE,   BOARD_BUS_QUP_SE_SIZE },
+        { QCOM_SOC_TLMM_BASE,        QCOM_SOC_TLMM_SIZE },
+        { QCOM_SOC_CMD_DB_BASE,      QCOM_SOC_CMD_DB_SIZE },
+        { QCOM_SOC_APPS_RSC_DRV2_BASE, QCOM_SOC_APPS_RSC_DRV_SIZE }
     ),
     1u,
     PIANO_NUB_PROPS(
         { "controller", "nanosic,wn8030" }
+    )
+)
+
+/* Stage 2 Batch 2: Buttons (SPMI0 read-only observer for PMK8550 PON + PM8550 GPIO6). */
+PIANO_BOARD_NUB(
+    buttons,
+    "piano-buttons",
+    "xiaomi,piano-buttons",
+    0u,
+    4u,
+    PIANO_NUB_WINDOWS(
+        { QCOM_SOC_SPMI_CORE_BASE,   QCOM_SOC_SPMI_CORE_SIZE },
+        { QCOM_SOC_SPMI0_CNFG_BASE,  QCOM_SOC_SPMI_CNFG_SIZE },
+        { QCOM_SOC_SPMI_OBSRVR_BASE, QCOM_SOC_SPMI_OBSRVR_SIZE },
+        { QCOM_SOC_SPMI0_INTR_BASE,  QCOM_SOC_SPMI_INTR_SIZE }
+    ),
+    2u,
+    PIANO_NUB_PROPS(
+        { "pmic-pon",   "pmk8550" },
+        { "pmic-volup", "pm8550" }
     )
 )
 #endif /* PIANO_BOARD_NUB */
@@ -125,7 +154,7 @@ PIANO_DT_PERSONALITY("PianoTouchService", "IOPlatformDevice",
 PIANO_DT_PERSONALITY("PianoTouchService", "IOPlatformDevice",
                      "novatek,nt36532e", "org.unixnu.piano.Touch", 1000u)
 
-/* Software PianoBoardNub entries (indices 7..11). */
+/* Software PianoBoardNub entries (indices 7..12). */
 PIANO_DT_PERSONALITY("PianoBacklightService", "PianoBoardNub",
                      "xiaomi,piano-backlight", "org.unixnu.piano.Backlight", 1000u)
 PIANO_DT_PERSONALITY("PianoTouchService", "PianoBoardNub",
@@ -136,4 +165,6 @@ PIANO_DT_PERSONALITY("PianoThermalService", "PianoBoardNub",
                      "xiaomi,piano-thermal", "org.unixnu.piano.Thermal", 1000u)
 PIANO_DT_PERSONALITY("PianoKeyboardService", "PianoBoardNub",
                      "xiaomi,piano-keyboard", "org.unixnu.piano.Keyboard", 1000u)
+PIANO_DT_PERSONALITY("PianoButtonsService", "PianoBoardNub",
+                     "xiaomi,piano-buttons", "org.unixnu.piano.Buttons", 1000u)
 #endif /* PIANO_DT_PERSONALITY */

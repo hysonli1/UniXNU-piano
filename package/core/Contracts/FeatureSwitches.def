@@ -11,14 +11,21 @@ FEATURE_STAGE_SWITCH(FEATURE_SW_TOUCH,     "piano-touch",     "Touch",        0u
 FEATURE_STAGE_SWITCH(FEATURE_SW_POWER,     "piano-power",     "PowerBattery", 0u)
 FEATURE_STAGE_SWITCH(FEATURE_SW_THERMAL,   "piano-thermal",   "Thermal",      0u)
 FEATURE_STAGE_SWITCH(FEATURE_SW_KEYBOARD,  "piano-kb",        "Keyboard",     0u)
-FEATURE_STAGE_SWITCH(FEATURE_SW_WIFI,      "piano-wifi",      "WifiBt",       0u)
-FEATURE_STAGE_SWITCH(FEATURE_SW_BT,        "piano-bt",        "WifiBt",       0u)
+FEATURE_STAGE_SWITCH(FEATURE_SW_WIFI,      "piano-wifi",      "Wifi",         0u)
+FEATURE_STAGE_SWITCH(FEATURE_SW_BT,        "piano-bt",        "Bluetooth",    0u)
 FEATURE_STAGE_SWITCH(FEATURE_SW_AUDIO,     "piano-audio",     "Audio",        0u)
 FEATURE_STAGE_SWITCH(FEATURE_SW_GPU,       "piano-gpu",       "Gpu",          0u)
 FEATURE_STAGE_SWITCH(FEATURE_SW_SMC,       "piano-smc",       "AppleSmc",     0u)
 FEATURE_STAGE_SWITCH(FEATURE_SW_HIDSENSOR, "piano-hidsensor", "HidSensors",   0u)
 FEATURE_STAGE_SWITCH(FEATURE_SW_POLICY,    "piano-policy",    "Policy",       0u)
-FEATURE_STAGE_SWITCH(FEATURE_SW_MAILBOX,   "piano-mailbox",   "BootMailbox",  0u)
+FEATURE_STAGE_SWITCH(FEATURE_SW_MAILBOX,   "piano-mailbox",   "Policy",       0u)
+FEATURE_STAGE_SWITCH(FEATURE_SW_BUTTONS,   "piano-buttons",   "Buttons",      0u)
+FEATURE_STAGE_SWITCH(FEATURE_SW_NULL_ETH,  "piano-nulleth",   "NullEthernet", 0u)
+FEATURE_STAGE_SWITCH(FEATURE_SW_USB,       "piano-usb",       "Usb",          0u)
+FEATURE_STAGE_SWITCH(FEATURE_SW_ADSP,      "piano-adsp",      "Adsp",         0u)
+FEATURE_STAGE_SWITCH(FEATURE_SW_SENSORS,   "piano-sensors",   "Sensors",      0u)
+FEATURE_STAGE_SWITCH(FEATURE_SW_DISPLAY,   "piano-display",   "Display",      0u)
+FEATURE_STAGE_SWITCH(FEATURE_SW_VIDEO,     "piano-video",     "Video",        0u)
 #endif
 
 /* PIANO_PARAM_SWITCH(enum_id, bootarg_key, default_u32, min_u32, max_u32) */
@@ -30,4 +37,8 @@ FEATURE_PARAM_SWITCH(FEATURE_PARAM_BL_BOOT_PCT,  "piano-backlight-boot",  0u,  0
 FEATURE_PARAM_SWITCH(FEATURE_PARAM_BL_FLAGS,     "piano-backlight-flags", 0u,  0u, 1u)
 FEATURE_PARAM_SWITCH(FEATURE_PARAM_TOUCH_NATIVE, "piano-touch-native",    0u,  0u, 2u)
 FEATURE_PARAM_SWITCH(FEATURE_PARAM_TOUCH_FLIP,   "piano-touch-flip",      0u,  0u, 3u)
+FEATURE_PARAM_SWITCH(FEATURE_PARAM_BUTTONS_IDLE_MS,    "piano-buttons-idle",  40u,   10u,  200u)
+FEATURE_PARAM_SWITCH(FEATURE_PARAM_POWER_CHARGE_LIMIT, "piano-charge-limit", 100u,   50u,  100u)
+FEATURE_PARAM_SWITCH(FEATURE_PARAM_THERMAL_POLL_MS,    "piano-thermal-poll", 1000u, 250u, 5000u)
+FEATURE_PARAM_SWITCH(FEATURE_PARAM_KB_BL_TIMEOUT_S,    "piano-kb-bl-timeout",  30u,   0u,  600u)
 #endif

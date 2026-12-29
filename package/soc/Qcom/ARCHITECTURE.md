@@ -13,7 +13,7 @@
 寄存器事实（见各 IP 头注释）。未核验的值显式标记 `TBD-LIGHTUP` 或 `verified = FALSE`，
 绝不当作已核验常量使用。
 
-构建：`build.mk`（`DEPS := Common`，`PROBE_TYPES := cxx,c`）区分 `QCOM_CORE_SRCS`（24 个核心与仲裁文件，默认进入精简内核）与 `BRINGUP_SRCS`（5 个 `TBD-LIGHTUP` 骨架，`--with-bringup-soc` 才进入内核），宿主单测编译全部 29 个源文件并运行 `tests/qcom_soc_test.cpp`。
+构建：`build.mk`（`DEPS := Common`，`PROBE_TYPES := cxx,c`）区分 `QCOM_CORE_SRCS`（25 个核心与仲裁文件，默认进入精简内核）与 `BRINGUP_SRCS`（5 个 `TBD-LIGHTUP` 骨架，`--with-bringup-soc` 才进入内核），宿主单测编译全部 30 个源文件并运行 `tests/qcom_soc_test.cpp`。
 
 与 `UniXNU-sm8750-common/kits/Sm8750Platform` 的边界：GPU 专属的 GMU/GPUCC/GPU-SMMU/ZAP/SocInfo 原语由 `Sm8750Platform` 提供；`package/soc/Qcom` 只保留全平台共享的 `arbiter/` 总线锁（SPMI/SCM/RPMh DRV-2/GCC/SMMU/MM/WCN）与 `IrqDemux` 中断复接，以及非 GPU 的片上 IP 原语（时钟、pinctrl、GENI、IPC、SCM/PAS、SMMU、TSENS、ADC、SCMI、UFS/USB/PCIe/DPU/GPR 等）。禁止各 L3 驱动各自维护私有锁池或从 GPU 驱动借锁字；GPU 侧原语不在本层重复实现。
 
@@ -25,7 +25,7 @@
 | `rpmh/` | `QcomRpmh.{h,cpp}` | AOP `cmd-db` (0x81C60000) 解析；APPS RSC DRV-2 (0x16520000) TCS 布局 v2/v3、`0xD00/0x2A0` 租借位图（含超时永久 poison，绝不复用）。 |
 | `spmi/` | `QcomSpmiV7.{h,cpp}` | 双总线 SPMI v7（CORE/CHNLS/OBSRVR 共享，CNFG0/1 与 INTR0/1 各自）；0x2000 APID 映射，PPID→APID（EE0 优先），observer 读/owner-channel 写、PPID→APID、ReadStable（两次一致），写通道 EE0 门禁。 |
 | `clk/` | `QcomClk.{h,cpp}`, `SunClkTable.h` | GCC/DISPCC/GPUCC/TCSRCC 只置位投票（OR-only + 回读）、branch 使能与 halt/NOC-FSM/HWCG 轮询、GDSC SW_COLLAPSE/PWR_ON 序列；`SunClkTable.h` 全部表项 `verified=TRUE`（含 `dispcc_mdss_core_gdsc` @0x9000 与 4 个 `tcsr_*_clkref_en` @0x0000/0x1000/0x2000/0x3000）。 |
-| `pinctrl/` | `QcomTlmm.{h,cpp}` | TLMM (0x0F000000, 0x202000, SPI 208) 与 LPI TLMM (0x07760000)：4 KiB/脚 CFG/IO/INTR_CFG/INTR_STATUS；CFG 只改 0x23FF 字段（保留 EGPIO/reserved 位），reserved 位图守卫，IRQ raw 接口，EGPIO claim。 |
+| `pinctrl/` | `QcomTlmm.{h,cpp}`, `QcomBitI2c.{h,c}` | TLMM (0x0F000000, 0x202000, SPI 208) 与 LPI TLMM (0x07760000)：4 KiB/脚 CFG/IO/INTR_CFG/INTR_STATUS；CFG 只改 0x23FF 字段（保留 EGPIO/reserved 位），reserved 位图守卫，IRQ raw 接口，EGPIO claim；开漏位模拟 I2C 主控（时钟拉伸、9 时钟恢复、≤1024B 传输、非重入 preHook、复用 `QcomTlmm` 保留脚守卫且绝不推高）。 |
 | `geni/` | `QcomGeni{Se,I2c,Spi,Uart}.{h,c}` | QUPv3 GENI 公共引擎（FIFO 几何、QUP 默认、packing、cancel/abort）；I2C 同步 FIFO 读写（≤8B 命令）、SPI 单次 FIFO 传输（8-bit×4）、UART 8N1 配置与轮询 putc/getc。 |
 | `ipc/` | `QcomSmem.c`, `QcomSmp2p.c`, `QcomGlink.c`, `QcomQmp.c`, `QcomIpcc.c` + 头 | SMEM `$TOC/$PRT` 分区与 item 分配（TCSR mutex #3 锁定助手）；SMP2P 条目/RAISE/RESTART；GLINK FIFO 协议引擎；AOSS QMP 邮箱握手；IPCC doorbell（CFG/SEND/RECV_*，SPI 229）。 |
 | `scm/` | `QcomScm.{h,cpp}`, `QcomPas.{h,cpp}`, `QcomMdt.{h,c}` | SMC SiP 序列化调用（INTERRUPTED 续调、V2_EBUSY 30 ms 退避、锁），PAS INIT_IMAGE/MEM_SETUP/AUTH_RESET/SHUTDOWN 包装；ELF32/64 MDT 解析（hash/reloc/carveout/metadata）；PAS 生命周期（map→metadata→PAS_INIT→load→zero→clean→MEM_SETUP→**unmap**→AUTH_RESET）。 |

@@ -51,7 +51,7 @@ echo "== bootstrap: C11/C++20 header probes"
 cat > "$OUT/header_probe.c" <<'PROBE'
 #include "types.h"
 #include "services/Bootstrap/BootstrapService.h"
-_Static_assert(PIANO_BOARD_NUB_MAX_WINDOWS == 8u, "nub max windows");
+_Static_assert(PIANO_BOARD_NUB_MAX_WINDOWS == 16u, "nub max windows");
 _Static_assert(PIANO_BOARD_NUB_MAX_PROPS == 4u, "nub max props");
 _Static_assert(offsetof(PianoDtPersonality, probeScore) == sizeof(const CHAR8 *) * 4u,
                "PianoDtPersonality layout");
@@ -60,14 +60,14 @@ int main(void)
 {
     PianoDtPersonality p = { "IOClass", "IOProviderClass", "ioname", "bundle", 1000u };
     PianoBoardNubDesc d = { "piano-touch", "xiaomi,piano-touch", 0u, 0u, {{ 0u, 0u }}, 0u, {{ 0, 0 }} };
-    return (p.probeScore == 1000u && d.windowCount == 0u && PIANO_BOARD_NUB_MAX_WINDOWS == 8u) ? 0 : 1;
+    return (p.probeScore == 1000u && d.windowCount == 0u && PIANO_BOARD_NUB_MAX_WINDOWS == 16u) ? 0 : 1;
 }
 PROBE
 cat > "$OUT/header_probe.cpp" <<'PROBE'
 #include "types.h"
 #include "services/Bootstrap/BootstrapService.h"
 
-static_assert(PIANO_BOARD_NUB_MAX_WINDOWS == 8u, "nub max windows");
+static_assert(PIANO_BOARD_NUB_MAX_WINDOWS == 16u, "nub max windows");
 static_assert(PIANO_BOARD_NUB_MAX_PROPS == 4u, "nub max props");
 static_assert(offsetof(PianoDtPersonality, probeScore) == sizeof(const CHAR8 *) * 4u,
               "PianoDtPersonality layout");
