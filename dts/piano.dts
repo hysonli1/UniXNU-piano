@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: BSD-3-Clause
+// Xiaomi Pad 8 Pro (piano, SM8750, 12G+256G) hardware description used to generate the ADT.
+// Hardware facts come from the piano stock firmware (Sun v2 DTB + Piano DTBO,
+// piano_images_OS4.0.5.0.XPYCNXM_17.0) and the verified 12g RAM SKU.
 /dts-v1/;
 /include/ "sm8750.dtsi"
 
@@ -6,17 +10,56 @@
     compatible = "xiaomi,piano", "qcom,sm8750";
 
     /*
-     * Placeholder memory map: the zero range marks the RAM layout as not yet
-     * calibrated. Xiaomi Pad 8 Pro (piano) has 12 GiB RAM; replace base/size
-     * from the piano stock FDT/DTB (and the DarwinBoot handoff) before any
-     * device build. macOS only receives the windows DarwinBoot publishes.
+     * 12G SKU: the contiguous DRAM run handed to XNU is 9 GiB, starting at
+     * 0x8C0000000 and ending at the DDR top 0xB00000000. The 12 GiB nominal
+     * class starts at 0x800000000; there is no hole in this run up to the top.
+     * The /pram panic region is 0xAFFE00000 + 1 MiB, inside this window. It is
+     * intentionally not a reserved-memory node: DarwinBoot owns its placement.
      */
-    memory@0 {
+    memory@8c0000000 {
         device_type = "memory";
-        reg = <0 0 0 0>;
+        reg = <0x8 0xc0000000 0x2 0x40000000>;
+    };
+
+    reserved-memory {
+        #address-cells = <2>;
+        #size-cells = <2>;
+        ranges;
+
+        splash_region: framebuffer@fc800000 {
+            label = "cont_splash_region";
+            reg = <0x0 0xfc800000 0x0 0x2b00000>;
+            no-map;
+        };
+
+        gunyah_hyp: gunyah-hyp@80000000 {
+            reg = <0x0 0x80000000 0x0 0x1200000>;
+            no-map;
+        };
+
+        aop_cmd_db_mem: cmd-db@81c60000 {
+            compatible = "qcom,cmd-db";
+            reg = <0x0 0x81c60000 0x0 0x20000>;
+            no-map;
+        };
+
+        smem_mem: smem@81d00000 {
+            compatible = "qcom,smem";
+            reg = <0x0 0x81d00000 0x0 0x200000>;
+            no-map;
+        };
     };
 };
 
-// TODO(piano): enable the calibrated CPU nodes from sm8750.dtsi and fill in
-// reserved memory carveouts, UFS/display/touch/PMIC wiring and firmware inputs
-// from the real device FDT/DTB and the uefi-piano checkout.
+// Six Oryon performance-balanced ("E") cores (cpu0..cpu5) and two prime ("P") cores
+// (cpu6..cpu7). k27 schedules AMP and needs an E cluster for background QoS.
+&cpu0 { unixnu,cluster-type = "E"; status = "okay"; };
+&cpu1 { unixnu,cluster-type = "E"; status = "okay"; };
+&cpu2 { unixnu,cluster-type = "E"; status = "okay"; };
+&cpu3 { unixnu,cluster-type = "E"; status = "okay"; };
+&cpu4 { unixnu,cluster-type = "E"; status = "okay"; };
+&cpu5 { unixnu,cluster-type = "E"; status = "okay"; };
+&cpu6 { unixnu,cluster-type = "P"; status = "okay"; };
+&cpu7 { unixnu,cluster-type = "P"; status = "okay"; };
+
+// UFS, GPU, GMU and the SMMUs stay disabled until their drivers exist.

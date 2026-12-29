@@ -1,0 +1,157 @@
+/*
+ * DebugTags.def — UniXNU-piano module and submodule single source of truth (X-Macro).
+ *
+ * Format:
+ *   MODULE_TAG(enum id, log name, bootarg/USB short name)
+ *       MODULE_SUB(submodule enum id, submodule log name, bit 0..63)
+ *   MODULE_TAG_END()
+ *
+ * Rules:
+ *   1. Submodule bit numbers are independent per module and must be 0..63, unique within it.
+ *   2. Module and submodule enums are compile-time bound: LOG_INFO(TAG_GPU, CPU_CORE, ...)
+ *      is a compile error.
+ *   3. Submodule enum ids also form trace event ids (TraceEv_<SUB>_<Name>), so they MUST be
+ *      globally unique across modules; keep the module prefix.
+ *   4. Add modules/submodules here only; enums, names, boot-arg key construction, log.list
+ *      and trace.* stay in sync automatically.
+ *
+ * Module order is ABI: append new modules at the end, never reorder existing ones.
+ */
+
+MODULE_TAG(TAG_CORE, "CORE", "core")
+    MODULE_SUB(CORE_INIT,       "init",       0)
+    MODULE_SUB(CORE_PROBE,      "probe",      1)
+    MODULE_SUB(CORE_LOG,        "log",        2)
+    MODULE_SUB(CORE_INIT_TABLE, "inittable",  3)
+    MODULE_SUB(CORE_CMD,        "cmd",        4)
+    MODULE_SUB(CORE_CONSOLE,    "console",    5)
+    MODULE_SUB(CORE_MMIO,       "mmio",       6)
+    MODULE_SUB(CORE_FAT,        "fat",        7)
+    MODULE_SUB(CORE_BOOTLOG,    "bootlog",    8)
+    MODULE_SUB(CORE_TIME,       "time",       9)
+MODULE_TAG_END()
+
+MODULE_TAG(TAG_DEBUG, "DEBUG", "debug")
+    MODULE_SUB(DEBUG_CORE,    "core",    0)
+    MODULE_SUB(DEBUG_TRACE,   "trace",   1)
+    MODULE_SUB(DEBUG_CONSOLE, "console", 2)
+MODULE_TAG_END()
+
+MODULE_TAG(TAG_SOC, "SOC", "soc")
+    MODULE_SUB(SOC_CORE,    "core",    0)
+    MODULE_SUB(SOC_CLK,     "clk",     1)
+    MODULE_SUB(SOC_SMMU,    "smmu",    2)
+    MODULE_SUB(SOC_PMIC,    "pmic",    3)
+    MODULE_SUB(SOC_PINCTRL, "pinctrl", 4)
+    MODULE_SUB(SOC_RPMH,    "rpmh",    5)
+    MODULE_SUB(SOC_POWER,   "power",   6)
+MODULE_TAG_END()
+
+MODULE_TAG(TAG_UFS, "UFS", "ufs")
+    MODULE_SUB(UFS_CORE, "core", 0)
+    MODULE_SUB(UFS_IO,   "io",   1)
+    MODULE_SUB(UFS_SMMU, "smmu", 2)
+MODULE_TAG_END()
+
+MODULE_TAG(TAG_BOARD, "BOARD", "board")
+    MODULE_SUB(BOARD_CORE,    "core",    0)
+    MODULE_SUB(BOARD_POWER,   "power",   1)
+    MODULE_SUB(BOARD_DISPLAY, "display", 2)
+    MODULE_SUB(BOARD_INPUT,   "input",   3)
+    MODULE_SUB(BOARD_USB,     "usb",     4)
+    MODULE_SUB(BOARD_WIFI,    "wifi",    5)
+    MODULE_SUB(BOARD_AUDIO,   "audio",   6)
+    MODULE_SUB(BOARD_GPU,     "gpu",     7)
+    MODULE_SUB(BOARD_STORAGE, "storage", 8)
+MODULE_TAG_END()
+
+MODULE_TAG(TAG_GPU, "GPU", "gpu")
+    MODULE_SUB(GPU_INIT,    "init",    0)
+    MODULE_SUB(GPU_PROBE,   "probe",   1)
+    MODULE_SUB(GPU_START,   "start",   2)
+    MODULE_SUB(GPU_LIFE,    "life",    3)
+    MODULE_SUB(GPU_RUN,     "run",     4)
+    MODULE_SUB(GPU_GMU,     "gmu",     5)
+    MODULE_SUB(GPU_HFI,     "hfi",     6)
+    MODULE_SUB(GPU_CP,      "cp",      7)
+    MODULE_SUB(GPU_ZAP,     "zap",     8)
+    MODULE_SUB(GPU_SMMU,    "smmu",    9)
+    MODULE_SUB(GPU_BO,      "bo",      10)
+    MODULE_SUB(GPU_CLIENT,  "client",  11)
+    MODULE_SUB(GPU_PUBLISH, "publish", 12)
+    MODULE_SUB(GPU_CLK,     "clk",     13)
+    MODULE_SUB(GPU_HWCG,    "hwcg",    14)
+    MODULE_SUB(GPU_IRQ,     "irq",     15)
+    MODULE_SUB(GPU_PDATA,   "pdata",   16)
+    MODULE_SUB(GPU_TRACE,   "trace",   17)
+MODULE_TAG_END()
+
+MODULE_TAG(TAG_CPU, "CPU", "cpu")
+    MODULE_SUB(CPU_CORE, "core", 0)
+    MODULE_SUB(CPU_FREQ, "freq", 1)
+MODULE_TAG_END()
+
+MODULE_TAG(TAG_DISPLAY, "DISPLAY", "display")
+    MODULE_SUB(DISP_GOP,   "gop",   0)
+    MODULE_SUB(DISP_SWAP,  "swap",  1)
+    MODULE_SUB(DISP_VSYNC, "vsync", 2)
+    MODULE_SUB(DISP_SURF,  "surf",  3)
+    MODULE_SUB(DISP_PAINT, "paint", 4)
+    MODULE_SUB(DISP_BL,    "bl",    5)
+MODULE_TAG_END()
+
+MODULE_TAG(TAG_TOUCH, "Touch", "touch")
+    MODULE_SUB(TOUCH_PROBE, "probe", 0)
+    MODULE_SUB(TOUCH_HID,   "hid",   1)
+    MODULE_SUB(TOUCH_CORE,  "core",  2)
+MODULE_TAG_END()
+
+MODULE_TAG(TAG_USB, "USB", "usb")
+    MODULE_SUB(USB_CORE, "core", 0)
+    MODULE_SUB(USB_CDC,  "cdc",  1)
+    MODULE_SUB(USB_CMD,  "cmd",  2)
+    MODULE_SUB(USB_PHY,  "phy",  3)
+MODULE_TAG_END()
+
+MODULE_TAG(TAG_SENSOR, "Sensor", "sensor")
+    MODULE_SUB(SENSOR_HUB,  "hub",  0)
+    MODULE_SUB(SENSOR_HALL, "hall", 1)
+    MODULE_SUB(SENSOR_FUEL, "fuel", 2)
+    MODULE_SUB(SENSOR_TEMP, "temp", 3)
+MODULE_TAG_END()
+
+MODULE_TAG(TAG_AUDIO, "Audio", "audio")
+    MODULE_SUB(AUDIO_ADSP, "adsp", 0)
+    MODULE_SUB(AUDIO_AMP,  "amp",  1)
+    MODULE_SUB(AUDIO_HAL,  "hal",  2)
+MODULE_TAG_END()
+
+MODULE_TAG(TAG_BLUETOOTH, "Bluetooth", "bt")
+    MODULE_SUB(BT_CORE, "core", 0)
+MODULE_TAG_END()
+
+MODULE_TAG(TAG_WIFI, "WIFI", "wifi")
+    MODULE_SUB(WIFI_CORE, "core", 0)
+MODULE_TAG_END()
+
+MODULE_TAG(TAG_POWER, "POWER", "power")
+    MODULE_SUB(POWER_RTC,  "rtc",  0)
+    MODULE_SUB(POWER_BATT, "batt", 1)
+    MODULE_SUB(POWER_CHG,  "chg",  2)
+    MODULE_SUB(POWER_PD,   "pd",   3)
+    MODULE_SUB(POWER_PLAT, "plat", 4)
+MODULE_TAG_END()
+
+MODULE_TAG(TAG_VIDEO, "VIDEO", "video")
+    MODULE_SUB(VIDEO_CORE, "core", 0)
+    MODULE_SUB(VIDEO_SVC,  "svc",  1)
+    MODULE_SUB(VIDEO_ENC,  "enc",  2)
+MODULE_TAG_END()
+
+MODULE_TAG(TAG_BUTTONS, "Buttons", "buttons")
+    MODULE_SUB(BTN_CORE, "core", 0)
+MODULE_TAG_END()
+
+MODULE_TAG(TAG_TOOL, "Tool", "tool")
+    MODULE_SUB(TOOL_CORE, "core", 0)
+MODULE_TAG_END()
