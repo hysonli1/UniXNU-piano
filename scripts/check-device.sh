@@ -34,7 +34,7 @@ if ! command -v "$PYTHON" >/dev/null 2>&1; then
 fi
 
 discover_suites() {
-    for root in "$REPO/package" "$REPO/userland"; do
+    for root in "$REPO/package" "$REPO/userland" "$REPO/scripts"; do
         if [ -d "$root" ]; then
             find "$root" -type f -name run-host-tests.sh 2>/dev/null
         fi
@@ -125,7 +125,7 @@ fi
 
 # ---- stage 4: host test suites --------------------------------------------------------
 echo
-echo "== 4/4 host test suites (package/** + userland/**/tests/run-host-tests.sh)"
+echo "== 4/4 host test suites (package/** + userland/** + scripts/**/tests/run-host-tests.sh)"
 SUITE_TOTAL=0
 SUITE_FAILED=0
 while IFS= read -r suite_script; do

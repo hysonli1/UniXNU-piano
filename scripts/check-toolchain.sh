@@ -5,8 +5,8 @@
 #   1. Offline gate (python3 >= 3.11, clang, clang++, make, ar, nm, otool, dtc)
 #   2. Official UniXNU kernel build (git, cmake, ninja, unifdef, xcodebuild,
 #      llvm-objcopy, lld, ld64.lld)
-#   3. UEFI (uefi-piano) build (informational unless --strict: iasl, mtools,
-#      nasm, mkfs.fat)
+#   3. UEFI (uefi-piano) native macOS CLANGPDB build & flashing tools
+#      (clang, lld-link, llvm-lib, llvm-rc, llvm-objcopy, iasl, mtools/newfs_msdos, fastboot, adb)
 #
 # Exit status: 0 = required tiers ready, 1 = missing required tool(s).
 set -uo pipefail
@@ -104,11 +104,24 @@ check_tool lld required "brew install lld / port install llvm-20"
 check_tool ld64.lld required "brew install lld / port install llvm-20"
 
 echo
-echo "== 3. UEFI (uefi-piano) build tools (strict=$STRICT)"
+echo "== 3. UEFI (uefi-piano) native CLANGPDB & flashing tools (strict=$STRICT)"
+check_tool clang uefi "brew install llvm / port install llvm-20"
+check_tool lld-link uefi "brew install lld / port install llvm-20"
+check_tool llvm-lib uefi "brew install llvm / port install llvm-20"
+check_tool llvm-rc uefi "brew install llvm / port install llvm-20"
+check_tool llvm-objcopy uefi "brew install llvm / port install llvm-20"
 check_tool iasl uefi "brew install acpica / port install acpica"
 check_tool mtools uefi "brew install mtools / port install mtools"
-check_tool nasm uefi "brew install nasm / port install nasm"
-check_tool mkfs.fat uefi "brew install dosfstools / port install dosfstools"
+if command -v newfs_msdos >/dev/null 2>&1; then
+    printf "   ok   %-15s %s\n" "newfs_msdos" "$(command -v newfs_msdos)"
+elif command -v mkfs.fat >/dev/null 2>&1; then
+    printf "   ok   %-15s %s\n" "mkfs.fat" "$(command -v mkfs.fat)"
+else
+    check_tool mkfs.fat uefi "brew install dosfstools / port install dosfstools"
+fi
+check_tool fastboot uefi "brew install android-platform-tools / port install android-tools"
+check_tool adb uefi "brew install android-platform-tools / port install android-tools"
+echo "   --   (note: AARCH64 CLANGPDB does not require x86 nasm or Linux mkfs.fat on macOS)"
 
 echo
 if [ "$MISSING_REQUIRED" -ne 0 ]; then

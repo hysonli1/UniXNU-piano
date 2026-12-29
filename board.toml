@@ -71,13 +71,13 @@ source = "device:dts/piano.dts"
 include_dirs = ["soc:dts"]
 
 [firmware]
-# Planned uefi-piano (Mu-Silicium) layout: the DSC, Resources/Configs/piano.toml
-# and any preflight scripts live in uefi-piano and are not created here.
+# uefi-piano (Mu-Silicium) layout; proprietary DXEs live under gitignored LocalBinaries/.
 config = "piano"
 dsc = "Platforms/Xiaomi/pianoPkg/piano.dsc"
 fd = "Build/pianoPkg/{target}_CLANGPDB/FV/SILICIUM_UEFI.fd"
 packages = [
   "{uefi}",
+  "{uefi}/LocalBinaries",
   "{uefi}/Platforms/Xiaomi",
   "{uefi}/Silicon/Qualcomm",
   "{uefi}/Common/Mu",

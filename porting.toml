@@ -4,7 +4,7 @@ schema_version = 1
 name = "piano"
 soc = "SM8750"
 os_profile = "macos-27.3-26C5035r"
-summary = "Xiaomi Pad 8 Pro (piano, 12G+256G, SM8750 / Sun v2, Adreno 830) macOS 27.3 port. Steps 1-3 foundation refactor complete: official UniXNU mainline wiring (build-piano-core.py + PianoMacGlue.c), slim 4-slot PianoBoardInit wired to Plan C+ hwmonitor/PrevLog (no framebuffer HUD), L0 FIPS 180-4 SHA-256 firmware verification, L1 QcomBusArbiter + PianoIrq, L2.5 Contracts (9 cross-driver headers), L5 userland/piano-top CLI, and 9-rule check-modules.py + -Wframe-larger-than=2048 gates. Step 4 (uefi-piano DXE extraction, dual-boot safety kit), L3 drivers, KC ABI fixture population, and on-device bring-up remain next."
+summary = "Xiaomi Pad 8 Pro (piano, 12G+256G, SM8750 / Sun v2, Adreno 830) macOS 27.3 port. Steps 1-3 foundation refactor complete and committed (a2ae6a1). Step 4 offline deliverables complete: pure-stdlib QCOM DXE extraction (104 drivers / 88 raw files) and SM8750/piano patching in gitignored uefi-piano/LocalBinaries/Binaries/piano/, native macOS CLANGPDB SILICIUM_UEFI.fd (3 MiB) and header-v4 Mu-piano-fastboot.img builds (both QCOM_DXE=FALSE and TRUE), and Android+macOS dual-boot safety kit scripts/safety/piano-safety.py. On-device zero-flash fastboot boot test, L3 drivers, and KC ABI fixture population remain next."
 
 [[area]]
 id = "configuration"
@@ -30,12 +30,12 @@ status = "planned"
 components = ["DarwinBoot"]
 paths = ["proprietary-files.txt", "scripts/extract-files.py", "scripts/stage-*", "firmware/**", "board.toml"]
 inputs = ["UEFI firmware checkout uefi-piano (Mu-Silicium layout: Platforms/Xiaomi/pianoPkg/piano.{dec,dsc,fdf}, DeviceBuild.py, MemoryMapLib, ConfigurationMapLib, Include/{APRIORI,DXE,RAW}.inc, Resources/Configs/piano.toml), stock piano_images_OS4.0.5.0.XPYCNXM_17.0 uefi.elf/xbl_config.elf, and proprietary firmware inputs (GPU ZAP/GMU firmware etc.)."]
-configuration = ["uefi-piano/Resources/Configs/piano.toml sets uefi_fd base=0xA7100000, size=0x300000, kernel_compression=none, append_dtb=false, boot image header_version=4. Platforms/Xiaomi/pianoPkg/piano.dsc defaults QCOM_DXE=FALSE until stock DXEs are extracted into Binaries/piano/. board.toml [firmware] paths match this layout."]
-procedure = ["Scaffold Platforms/Xiaomi/pianoPkg/ and Resources/Configs/piano.toml; validate TOML with tomllib; extract QCOM DXEs from uefi.elf and run EDK2 build once stuart/edk2toolext toolchain is prepared."]
-findings = ["uefi-piano/Platforms/Xiaomi/pianoPkg/ and Resources/Configs/piano.toml are scaffolded and TOML-valid. QCOM_DXE remains FALSE because stock uefi.elf DXEs have not been extracted and stuart/edk2toolext is not installed on this host yet."]
+configuration = ["uefi-piano/Resources/Configs/piano.toml sets uefi_fd base=0xA7100000, size=0x300000, kernel_compression=none, append_dtb=false, boot image header_version=4. Platforms/Xiaomi/pianoPkg/piano.dsc defaults QCOM_DXE=FALSE (overridable via -D QCOM_DXE=TRUE) and includes UNIXNU=1 integration hooks. board.toml [firmware].packages includes {uefi}/LocalBinaries for public-repo isolation."]
+procedure = ["Run pure-stdlib uefi-piano/tools/extract-qcom-dxe.py --verify-includes and patch-qcom-dxe.py into gitignored LocalBinaries/Binaries/piano/, then run build-piano-uefi.py --target RELEASE --qcom-dxe (native macOS CLANGPDB via LLVM-20, zero stuart/mono/nasm). Validate rescue images, GPT invariants, and header-v4 boot image with scripts/safety/piano-safety.py."]
+findings = ["104 drivers and 88 raw files extracted from stock OS4.0.5.0.XPYCNXM uefi.elf with all 51 APRIORI/DXE references verified; TzDxeLA, ClockDxe (/vcs/vdd_mm -> /vcs/vdd_mx), UFSDxe (link reset before startup), and 6 dodge reference ports applied cleanly. Both QCOM_DXE=FALSE and QCOM_DXE=TRUE RELEASE builds succeed on macOS producing exact 3,145,728-byte SILICIUM_UEFI.fd and header-v4 Mu-piano-fastboot.img; Binaries and Mu_Basecore submodules remain clean."]
 completion = ["Firmware image builds, enters UniXNU via DarwinBoot, publishes the GOP framebuffer and preserves the documented memory reservations."]
-limits = ["QCOM DXE extraction, proprietary-files.txt hashes, and EDK2 firmware build are still pending."]
-next_action = ["Extract QCOM DXEs from stock uefi.elf into uefi-piano, flip QCOM_DXE=TRUE, install EDK2 build tools, and build SILICIUM_UEFI.fd."]
+limits = ["On-device zero-flash fastboot boot verification, custom KeypadDeviceLib/ScaledFbDxe/AndroidBoot, and UNIXNU=1 linked build are still pending."]
+next_action = ["Run on-device zero-flash fastboot boot test with Mu-piano-fastboot.img (via scripts/safety/piano-safety.py preflight-fastboot-boot), confirm reboot returns cleanly to HyperOS, and advance to L3 driver bring-up."]
 evidence = []
 
 [[area]]
@@ -172,7 +172,7 @@ paths = ["scripts/**", "patches/**", "package/**", "board.toml", "configs/**", "
 inputs = ["Kernel prelink closure (XnuPrelink), macOS Data seed workflow, payload volume budget (200 MiB PIANO), boot image limits, official mainline archive builder scripts/build-piano-core.py (replaying XNU .cpo.json/.o.json into build/piano/libPianoCore.a), and host smoke archives built by scripts/piano/piano.mk."]
 configuration = ["[package] unixnu = ../UniXNU, [package.defconfig] macos-27.3-26C5035r = piano_macos_defconfig, [payload] volume PIANO / 200 MiB / loader firmware, [payload.runtime] macos27 + 26C5035r + boot_shims = true, [bootimg.image] header v4 + embedded uefi-chunks ramdisk; configs/piano_macos_defconfig force-loads {tree}/build/piano/libPianoCore.a produced by device:scripts/build-piano-core.py (with weak defaults for omitted hooks and STAGE=late ctor stripping)."]
 procedure = ["Run bash scripts/check-toolchain.sh and python3 scripts/build-piano-core.py --device . --check-plan; run make -f scripts/piano/piano.mk all from the repository root for host smoke archives; run scripts/package.sh --dry-run --os macos-27."]
-findings = ["scripts/build-piano-core.py --check-plan (default lean and --with-debug-shell --with-bringup-soc), scripts/piano/test-build-piano-core.py, and scripts/check-toolchain.sh pass on this host; scripts/piano/piano.mk builds all 5 host smoke archives (Common, OsProfile, Qcom, Board, Contracts) with -Wframe-larger-than=2048 and 0 static constructors; userland/piano-top builds to out/userland/piano-top. Full OS image packaging still needs uefi-piano build, Data seed, and IPSW-derived kernelcache."]
+findings = ["scripts/build-piano-core.py --check-plan (default lean and --with-debug-shell --with-bringup-soc), scripts/piano/test-build-piano-core.py, and scripts/check-toolchain.sh (native CLANGPDB + fastboot/adb) pass on this host; scripts/piano/piano.mk builds all 5 host smoke archives with -Wframe-larger-than=2048 and 0 static constructors; userland/piano-top builds to out/userland/piano-top; uefi-piano produces exact 3 MiB SILICIUM_UEFI.fd and header-v4 Mu-piano-fastboot.img. Full OS image packaging still needs Data seed and IPSW-derived kernelcache."]
 completion = ["Kernel and prelink succeed, payload contains all declared inputs and the boot image matches the bootloader format and size limit."]
 limits = ["IPSW-derived kernelcache, Data seed, uefi-piano FD, and boot DTB are not prepared in this repository yet."]
 next_action = ["Run scripts/package.sh --dry-run --os macos-27 and prepare the macOS 27.3 Data seed and uefi-piano build."]
@@ -182,16 +182,16 @@ evidence = []
 id = "diagnostics"
 status = "implemented"
 components = []
-paths = ["scripts/check-*", "scripts/piano/**", "package/core/Common/debug/**", "package/core/Common/bootlog/**", "package/core/Common/hwmonitor/**", "package/core/Board/PianoBoardCmds.*", "userland/piano-top/**", "package/**/tests/**"]
-inputs = ["Offline structural gate scripts/piano/check-modules.py (9 rules), archive constructor gate scripts/piano/archive-gate.sh, unified pre-commit gate scripts/check-device.sh, L0 DebugUtil/DebugTrace/DebugConsole/PianoCmdRegistry/BootLog/HwMonitor/PrevLog, L2 read-only board.* commands, and L5 userland/piano-top CLI."]
-configuration = ["scripts/check-device.sh runs (1) check-modules.py (9 rules: layout, 5-layer DAG, core/soc types.h + raw-type ban w/ L3/L4 stdint allowed, retired-marker scan, TOML syntax, piano.mk registration, static SYSCTL_* ban, L3/L4 cross-include ban, privacy/proprietary-blob scan), (2) ../UniXNU zero-modification check, (3) build-piano-core.py --check-plan + test-build-piano-core.py + test-check-modules.py, and (4) every package/** and userland/**/tests/run-host-tests.sh suite. Plan C+ hwmonitor/ omits any kernel framebuffer OSD HUD."]
-procedure = ["Run bash scripts/check-device.sh from any working directory; run make -f scripts/piano/piano.mk all from the repository root (relative -f); run make -C userland/piano-top clean all test."]
-findings = ["Plan C+ diagnostic backbone is wired end-to-end across L0 (HwMonitor SeqLock w/ TAS writer lock + PrevLog SHPREV01 CRC32 + hwmon.* console routing + PianoSha256), L2 (piano_board_hwmon_init), L2.5 (ObserveSysctlContract + PowerTelemetryContract), and L5 (userland/piano-top --stdin/--input/--sysctl/--json/--self-test). All 9 check-modules rules, ../UniXNU cleanliness, builder tests, and all 6 host test suites pass."]
+paths = ["scripts/check-*", "scripts/piano/**", "scripts/safety/**", "package/core/Common/debug/**", "package/core/Common/bootlog/**", "package/core/Common/hwmonitor/**", "package/core/Board/PianoBoardCmds.*", "userland/piano-top/**", "package/**/tests/**"]
+inputs = ["Offline structural gate scripts/piano/check-modules.py (9 rules), archive constructor gate scripts/piano/archive-gate.sh, Android+macOS dual-boot safety kit scripts/safety/piano-safety.py, unified pre-commit gate scripts/check-device.sh, L0 DebugUtil/DebugTrace/DebugConsole/PianoCmdRegistry/BootLog/HwMonitor/PrevLog, L2 read-only board.* commands, and L5 userland/piano-top CLI."]
+configuration = ["scripts/check-device.sh runs (1) check-modules.py (9 rules), (2) ../UniXNU zero-modification check, (3) build-piano-core.py --check-plan + test-build-piano-core.py + test-check-modules.py, and (4) every package/**, userland/**, and scripts/**/tests/run-host-tests.sh suite. Plan C+ hwmonitor/ omits any kernel framebuffer OSD HUD."]
+procedure = ["Run bash scripts/check-device.sh from any working directory; run make -f scripts/piano/piano.mk all from the repository root (relative -f); run make -C userland/piano-top clean all test; run scripts/safety/piano-safety.py verify-stock-firmware / check-gpt / preflight-fastboot-boot."]
+findings = ["Plan C+ diagnostic backbone is wired end-to-end across L0/L2/L2.5/L5 and scripts/safety/piano-safety.py verifies stock OS4.0.5.0 rescue images, LUN 0..5 GPT CRC32/invariants, Android+macOS write-whitelist policy (no B-slot, no Windows, no LUN 1..5 writes), and header-v4 fastboot boot preflight. All 9 check-modules rules, ../UniXNU cleanliness, builder tests, and all 7 host test suites pass."]
 completion = ["Each claimed milestone has a reproducible command, a matching source/image revision and an accessible result."]
-limits = ["No on-device log capture or live sysctl machdep.piano.observe publisher exists yet (awaiting Step 4 bring-up and L4 services)."]
-next_action = ["Wire USB/serial capture scripts and persistent UFS PrevLog storage during Step 4 on-device bring-up."]
+limits = ["No on-device log capture or live sysctl machdep.piano.observe publisher exists yet (awaiting on-device bring-up and L4 services)."]
+next_action = ["Wire USB/serial capture scripts and persistent UFS PrevLog storage during on-device bring-up."]
 
 [[area.evidence]]
 kind = "source"
 reference = "scripts/check-device.sh"
-result = "Offline gate check-device.sh verifies 9 structural rules, zero ../UniXNU modifications, build-piano-core plan & unit tests, and all 6 host test suites (Board, Common, Contracts, OsProfile, Qcom, userland/piano-top)."
+result = "Offline gate check-device.sh verifies 9 structural rules, zero ../UniXNU modifications, build-piano-core plan & unit tests, and all 7 host test suites (Board, Common, Contracts, OsProfile, Qcom, userland/piano-top, scripts/safety)."
