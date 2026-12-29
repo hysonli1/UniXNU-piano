@@ -42,8 +42,8 @@ EXPORTS := \
 	qcomArbiterRpmhSend qcomArbiterGccVoteSet qcomArbiterUfsBankAllowed \
 	qcomArbiterMmVoteSet qcomArbiterMmVoteClear qcomArbiterMmVoteResolved \
 	qcomArbiterWcnAcquire qcomArbiterWcnRelease \
-	pianoIrqLineInit pianoIrqLineAttach pianoIrqLineFire \
-	pianoIrqTlmmInit pianoIrqTlmmRegister pianoIrqTlmmUnregister pianoIrqTlmmDispatch \
+	qcomIrqLineInit qcomIrqLineAttach qcomIrqLineFire \
+	qcomIrqTlmmInit qcomIrqTlmmRegister qcomIrqTlmmUnregister qcomIrqTlmmDispatch \
 	qcomSpmiProbe qcomSpmiFindPpid qcomSpmiRead qcomSpmiRead8 qcomSpmiWrite qcomSpmiWrite8 \
 	qcomSpmiReadStable \
 	qcomClkGccVoteSet qcomClkBranchRunning qcomClkEnableBranch qcomClkGdscSet \

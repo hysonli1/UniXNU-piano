@@ -122,6 +122,11 @@ extern "C" {
 #define BOARD_PIN_DEV_SOL_GPIO          ((UINT32)203u)
 #define BOARD_PIN_PCIE0_CLKREQ_GPIO     ((UINT32)103u)
 
+/* USB Type-C orientation (pmic-glink) and DIO4485 mux I2C (QUP1 SE3). */
+#define BOARD_PIN_USB_ORIENTATION_GPIO  ((UINT32)61u)
+#define BOARD_PIN_SE3_I2C_SDA_GPIO      ((UINT32)44u)
+#define BOARD_PIN_SE3_I2C_SCL_GPIO      ((UINT32)45u)
+
 /* ============================================================================================
  * 3. Pin Truth Table
  * ============================================================================================ */
@@ -134,7 +139,7 @@ typedef struct BoardPin {
     BOOL         shared; /* TRUE iff the same pad is intentionally listed for another function */
 } BoardPin;
 
-#define BOARD_PIN_COUNT 40u
+#define BOARD_PIN_COUNT 43u
 
 BOARD_PIN_CONSTEXPR BoardPin kBoardPins[BOARD_PIN_COUNT] = {
     /* Display (2 pins) */
@@ -202,6 +207,11 @@ BOARD_PIN_CONSTEXPR BoardPin kBoardPins[BOARD_PIN_COUNT] = {
     { "se5_i2c_scl", "charging", 53u, "control", FALSE },
     { "se6_i2c_sda", "keyboard", 56u, "control", FALSE },
     { "se6_i2c_scl", "keyboard", 57u, "control", FALSE },
+
+    /* USB Type-C orientation & DIO4485 mux QUP1 SE3 I2C pads (3 pins) */
+    { "usb_orientation", "usb", 61u, "status", FALSE },
+    { "se3_i2c_sda", "usb", 44u, "control", FALSE },
+    { "se3_i2c_scl", "usb", 45u, "control", FALSE },
 };
 
 /* ============================================================================================

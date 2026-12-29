@@ -25,14 +25,14 @@
  * Zero heap, zero static constructors, zero floating point, zero IOKit/STL/libc.
  */
 #pragma once
-#ifndef PIANO_KEYBOARD_WN8030_PROTOCOL_H
-#define PIANO_KEYBOARD_WN8030_PROTOCOL_H
+#ifndef KEYBOARD_WN8030_PROTOCOL_H
+#define KEYBOARD_WN8030_PROTOCOL_H
 
 #include "types.h"
 #include "Board/BusMap.h"
 #include "Board/PinMap.h"
 
-namespace pianokeyboard {
+namespace keyboard {
 
 /* ============================================================================================
  * 1. Hardware, Addressing, Frame Geometry & Power Rail Constants
@@ -587,6 +587,6 @@ inline BOOL framesEqual68(const UINT8 a[kRxWireFrameBytes], const UINT8 b[kRxWir
     return TRUE;
 }
 
-} /* namespace pianokeyboard */
+} /* namespace keyboard */
 
-#endif /* PIANO_KEYBOARD_WN8030_PROTOCOL_H */
+#endif /* KEYBOARD_WN8030_PROTOCOL_H */

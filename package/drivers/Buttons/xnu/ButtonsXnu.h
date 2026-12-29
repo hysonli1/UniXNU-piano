@@ -10,16 +10,16 @@
  * Shared between the real kernel build (IOKit) and host tests (scripts/piano/mock_xnu).
  */
 #pragma once
-#ifndef PIANO_BUTTONS_XNU_H
-#define PIANO_BUTTONS_XNU_H
+#ifndef BUTTONS_XNU_H
+#define BUTTONS_XNU_H
 
 #include <IOKit/IOService.h>
 #include <IOKit/IOMemoryDescriptor.h>
 #include <libkern/c++/OSObject.h>
 #include "../ButtonsHwAdapter.h"
 
-class PianoButtonsService : public IOService {
-    OSDeclareDefaultStructors(PianoButtonsService)
+class ButtonsService : public IOService {
+    OSDeclareDefaultStructors(ButtonsService)
 
 public:
     bool init(OSDictionary *dictionary = nullptr) override;
@@ -54,13 +54,13 @@ private:
     void publishDynamicState();
 
     IOMemoryMap             *maps_[4];
-    piano_buttons::HwAdapter adapter_;
+    buttons::HwAdapter adapter_;
     QcomBusArbiter          *arbiterOverride_;
     ButtonsPollResult        lastPollResult_;
-    UINT8                    latestReport_[PIANO_BUTTONS_HID_REPORT_BYTES];
+    UINT8                    latestReport_[BUTTONS_HID_REPORT_BYTES];
     UINT8                    latestKeyMask_;
     UINT32                   nextPollMs_;
     bool                     started_;
 };
 
-#endif /* PIANO_BUTTONS_XNU_H */
+#endif /* BUTTONS_XNU_H */

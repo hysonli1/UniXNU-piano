@@ -2,7 +2,7 @@
 /* TouchDriver.h — L3 Touch driver public ABI (C11-clean, C++20-compatible).
  *
  * NT36532E on qupv3_se2_spi (0x00A88000, CS0, 19.2 MHz, mode 0), GPIO162 IRQ, GPIO100
- * panel ID.  Stage ladder (PIANO_SW_TOUCH / piano-touch, default 0 = INERT):
+ * panel ID.  Stage ladder (SW_TOUCH / piano-touch, default 0 = INERT):
  *   0 INERT   : init declines immediately, zero SPI/GPIO/I2C/MMIO traffic
  *   1 SURVEY  : read-only GPIO100 panel variant + Trim-ID identify only
  *   2 INIT    : identify + TOUCH-001 firmware validation + host download + calibration
@@ -12,8 +12,8 @@
  * The platform injects TouchPlatformOps (no weak_import, no heap, no MMIO of its own).
  */
 #pragma once
-#ifndef PIANO_TOUCH_DRIVER_H
-#define PIANO_TOUCH_DRIVER_H
+#ifndef TOUCH_DRIVER_H
+#define TOUCH_DRIVER_H
 
 #include "types.h"
 #include "BootArgsContract.h"
@@ -45,29 +45,29 @@ typedef struct TouchPlatformOps {
  * Stage 1 returns TRUE when the trim ID identifies an NT36532E.
  * Stage 2/3 return TRUE only after a validated TOUCH-001 image downloads, the reset
  * state reaches calibrated (0xa3) and the host commands are accepted. */
-BOOL piano_touch_init(VOID);
+BOOL touch_init(VOID);
 /* Zero all driver state, including the bound ops and the cached HID report. */
-VOID piano_touch_reset(VOID);
+VOID touch_reset(VOID);
 /* Copy the platform ops into the driver (NULL clears the binding). */
-VOID piano_touch_bind_ops(const TouchPlatformOps *ops);
+VOID touch_bind_ops(const TouchPlatformOps *ops);
 
-DriverStage piano_touch_stage(VOID);
-UINT32 piano_touch_native_mode(VOID);   /* piano-touch-native: 0..2 */
-UINT32 piano_touch_flip_mask(VOID);     /* resolved flip bits: bit0 X, bit1 Y */
-PanelVariant piano_touch_panel_variant(VOID);
+DriverStage touch_stage(VOID);
+UINT32 touch_native_mode(VOID);   /* piano-touch-native: 0..2 */
+UINT32 touch_flip_mask(VOID);     /* resolved flip bits: bit0 X, bit1 Y */
+PanelVariant touch_panel_variant(VOID);
 
 /* thpBlock: one 257-byte transport block (byte 0 zero prefix, bytes 1..256 transport)
  * followed by the THP packet at offset 257.  blockLen is the total byte count.
  * Stage != ACTIVE, a short block, a backwards timestamp, a bad checksum or a malformed
  * packet return FALSE; a recognized handshake (0x77), watchdog (0xfd/0xfe) or data
  * frame returns TRUE.  A watchdog cancels contacts and re-arms matrix learning. */
-BOOL piano_touch_process_frame(const UINT8 *thpBlock, UINT32 blockLen, UINT64 nowMs);
+BOOL touch_process_frame(const UINT8 *thpBlock, UINT32 blockLen, UINT64 nowMs);
 /* Copy the latest 49-byte HID report (report ID 1).  FALSE (and *outLen = 0) when the
  * driver is not ACTIVE.  *outLen is set to 49 on success. */
-BOOL piano_touch_latest_hid_report(UINT8 outReport[49], UINT32 *outLen);
+BOOL touch_latest_hid_report(UINT8 outReport[49], UINT32 *outLen);
 
 #ifdef __cplusplus
 }
 #endif
 
-#endif /* PIANO_TOUCH_DRIVER_H */
+#endif /* TOUCH_DRIVER_H */

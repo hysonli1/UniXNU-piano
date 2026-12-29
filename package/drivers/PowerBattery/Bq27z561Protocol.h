@@ -13,15 +13,15 @@
  * Pure freestanding C++20: zero heap, zero float, zero static constructors, zero IOKit.
  */
 #pragma once
-#ifndef PIANO_BQ27Z561_PROTOCOL_H
-#define PIANO_BQ27Z561_PROTOCOL_H
+#ifndef BQ27Z561_PROTOCOL_H
+#define BQ27Z561_PROTOCOL_H
 
 #include "types.h"
 #include "PowerBatteryDriver.h"
 #include "Board/BusMap.h"
 #include "Board/PinMap.h"
 
-namespace pianopower {
+namespace powerbattery {
 
 constexpr UINT8  kBq27I2cAddr          = BOARD_I2C_ADDR_BQ27Z561; /* 0x55 */
 constexpr UINT64 kPack0BusBase         = BOARD_BUS_SE5_I2C_BASE;
@@ -151,9 +151,9 @@ inline VOID clearPackReading(PowerPackReading *out)
     for (UINTN i = 0u; i < sizeof(PowerPackReading); ++i) {
         bytes[i] = 0u;
     }
-    out->timeToEmptyMin = (UINT16)PIANO_POWER_TIME_UNKNOWN;
-    out->timeToFullMin = (UINT16)PIANO_POWER_TIME_UNKNOWN;
-    out->cycleCount = (UINT16)PIANO_POWER_CYCLES_UNKNOWN;
+    out->timeToEmptyMin = (UINT16)POWER_TIME_UNKNOWN;
+    out->timeToFullMin = (UINT16)POWER_TIME_UNKNOWN;
+    out->cycleCount = (UINT16)POWER_CYCLES_UNKNOWN;
 }
 
 inline BOOL readPackOnce(GaugeReadWordFn readWord, VOID *ctx, UINT32 packIndex,
@@ -175,7 +175,7 @@ inline BOOL readPackOnce(GaugeReadWordFn readWord, VOID *ctx, UINT32 packIndex,
         return FALSE;
     }
     clearPackReading(out);
-    if (readWord == 0 || packIndex >= PIANO_POWER_PACK_COUNT) {
+    if (readWord == 0 || packIndex >= POWER_PACK_COUNT) {
         out->failedCmd = 0xFFu;
         return FALSE;
     }
@@ -232,8 +232,8 @@ inline BOOL readPackOnce(GaugeReadWordFn readWord, VOID *ctx, UINT32 packIndex,
         return FALSE;
     }
 
-    UINT16 tte = (UINT16)PIANO_POWER_TIME_UNKNOWN;
-    UINT16 ttf = (UINT16)PIANO_POWER_TIME_UNKNOWN;
+    UINT16 tte = (UINT16)POWER_TIME_UNKNOWN;
+    UINT16 ttf = (UINT16)POWER_TIME_UNKNOWN;
     if (readWord(ctx, packIndex, kCmdTimeToEmpty, &tte)) {
         out->timeToEmptyMin = tte;
     }
@@ -267,7 +267,7 @@ inline BOOL readPack(GaugeReadWordFn readWord, VOID *ctx, UINT32 packIndex,
     return out->valid;
 }
 
-inline VOID aggregatePacks(const PowerPackReading packs[PIANO_POWER_PACK_COUNT],
+inline VOID aggregatePacks(const PowerPackReading packs[POWER_PACK_COUNT],
                            PowerBatteryAggregate *out)
 {
     if (out == 0) {
@@ -277,9 +277,9 @@ inline VOID aggregatePacks(const PowerPackReading packs[PIANO_POWER_PACK_COUNT],
     for (UINTN i = 0u; i < sizeof(PowerBatteryAggregate); ++i) {
         bytes[i] = 0u;
     }
-    out->cycleCount = PIANO_POWER_CYCLES_UNKNOWN;
-    out->timeToEmptyMin = PIANO_POWER_TIME_UNKNOWN;
-    out->timeToFullMin = PIANO_POWER_TIME_UNKNOWN;
+    out->cycleCount = POWER_CYCLES_UNKNOWN;
+    out->timeToEmptyMin = POWER_TIME_UNKNOWN;
+    out->timeToFullMin = POWER_TIME_UNKNOWN;
     if (packs == 0) {
         return;
     }
@@ -295,13 +295,13 @@ inline VOID aggregatePacks(const PowerPackReading packs[PIANO_POWER_PACK_COUNT],
     INT32 maxTempDc = 0;
     UINT32 maxCycle = 0u;
     BOOL haveCycle = FALSE;
-    UINT32 minTte = PIANO_POWER_TIME_UNKNOWN;
+    UINT32 minTte = POWER_TIME_UNKNOWN;
     UINT32 maxTtf = 0u;
     BOOL haveTtf = FALSE;
     BOOL allFull = TRUE;
     BOOL anyFd = FALSE;
 
-    for (UINT32 i = 0u; i < PIANO_POWER_PACK_COUNT; ++i) {
+    for (UINT32 i = 0u; i < POWER_PACK_COUNT; ++i) {
         const PowerPackReading &p = packs[i];
         if (!p.valid) {
             continue;
@@ -333,11 +333,11 @@ inline VOID aggregatePacks(const PowerPackReading packs[PIANO_POWER_PACK_COUNT],
                 haveCycle = TRUE;
             }
         }
-        if (p.timeToEmptyMin != PIANO_POWER_TIME_UNKNOWN &&
+        if (p.timeToEmptyMin != POWER_TIME_UNKNOWN &&
             (UINT32)p.timeToEmptyMin < minTte) {
             minTte = (UINT32)p.timeToEmptyMin;
         }
-        if (p.timeToFullMin != PIANO_POWER_TIME_UNKNOWN &&
+        if (p.timeToFullMin != POWER_TIME_UNKNOWN &&
             (!haveTtf || (UINT32)p.timeToFullMin > maxTtf)) {
             maxTtf = (UINT32)p.timeToFullMin;
             haveTtf = TRUE;
@@ -372,15 +372,15 @@ inline VOID aggregatePacks(const PowerPackReading packs[PIANO_POWER_PACK_COUNT],
         out->socPct = (avgSoc > 100u) ? 100u : avgSoc;
     }
 
-    out->cycleCount = haveCycle ? maxCycle : PIANO_POWER_CYCLES_UNKNOWN;
+    out->cycleCount = haveCycle ? maxCycle : POWER_CYCLES_UNKNOWN;
     out->timeToEmptyMin = minTte;
-    out->timeToFullMin = haveTtf ? maxTtf : PIANO_POWER_TIME_UNKNOWN;
+    out->timeToFullMin = haveTtf ? maxTtf : POWER_TIME_UNKNOWN;
     out->charging = (out->currentMa > kChargeCurrentThreshMa) ? TRUE : FALSE;
     out->discharging = (out->currentMa < -kChargeCurrentThreshMa) ? TRUE : FALSE;
     out->full = allFull;
     out->fullyDischarged = anyFd;
 }
 
-} /* namespace pianopower */
+} /* namespace powerbattery */
 
-#endif /* PIANO_BQ27Z561_PROTOCOL_H */
+#endif /* BQ27Z561_PROTOCOL_H */

@@ -22,7 +22,7 @@
 #include <stdio.h>
 #include <string.h>
 
-using namespace pianopower;
+using namespace powerbattery;
 
 static int gChecks;
 static int gFailures;
@@ -618,7 +618,7 @@ static void testProtocolAndAggregation(void)
     packs[0].status = kStatusDsg;
     packs[0].cycleCount = 30u;
     packs[0].timeToEmptyMin = 120u;
-    packs[0].timeToFullMin = PIANO_POWER_TIME_UNKNOWN;
+    packs[0].timeToFullMin = POWER_TIME_UNKNOWN;
 
     packs[1].valid = TRUE;
     packs[1].voltageMv = 4000u;
@@ -632,7 +632,7 @@ static void testProtocolAndAggregation(void)
     packs[1].status = kStatusFc;
     packs[1].cycleCount = 55u;
     packs[1].timeToEmptyMin = 240u;
-    packs[1].timeToFullMin = PIANO_POWER_TIME_UNKNOWN;
+    packs[1].timeToFullMin = POWER_TIME_UNKNOWN;
 
     PowerBatteryAggregate agg = {};
     aggregatePacks(packs, &agg);
@@ -775,24 +775,24 @@ static void testStageLadderAndHwSim(void)
     qcomBusArbiterReset(&arb);
     telemetryReset();
     CHECK(BindFakeAdapter(&adapter, &gHw, &arb) == TRUE);
-    piano_power_bind_ops(adapter.busOps());
+    power_battery_bind_ops(adapter.busOps());
 
     /* Stage 0: INERT -> zero hardware activity. */
     bootArgsStoreReset();
-    CHECK(piano_power_init() == TRUE);
-    CHECK(piano_power_stage() == DRV_STAGE_INERT);
-    CHECK(piano_power_poll() == FALSE);
+    CHECK(power_battery_init() == TRUE);
+    CHECK(power_battery_stage() == DRV_STAGE_INERT);
+    CHECK(power_battery_poll() == FALSE);
     CHECK(gHw.tlmmReads == 0u && gHw.tlmmWrites == 0u && gHw.spmiObsCmds == 0u);
     CHECK(telemetryReadSnapshot(&snap) == TRUE && snap.power.pack0Valid == FALSE);
 
     /* Stage 1: SURVEY -> SPMI0 + TLMM survey only, ZERO TLMM writes, ZERO I2C traffic. */
     CHECK(bootArgsStoreInit("piano-power=1", "") == TRUE);
     gHw.rtcCarryOnce = TRUE;
-    CHECK(piano_power_init() == TRUE);
-    CHECK(piano_power_stage() == DRV_STAGE_SURVEY);
+    CHECK(power_battery_init() == TRUE);
+    CHECK(power_battery_stage() == DRV_STAGE_SURVEY);
     CHECK(gHw.tlmmWrites == 0u && gHw.se5.transactions == 0u && gHw.se11.transactions == 0u);
     CHECK(gHw.spmiForbiddenWrites == 0u);
-    CHECK(piano_power_get_spmi_survey(&spmi) == TRUE);
+    CHECK(power_battery_get_spmi_survey(&spmi) == TRUE);
     CHECK(spmi.arbiterOk == TRUE && spmi.rtcFound == TRUE && spmi.rtcEnabled == TRUE);
     CHECK(spmi.rtcCount == 0x1100u); /* carry rollover re-read succeeded */
     CHECK(spmi.sdamFound == TRUE && spmi.sdamOffsetValid == TRUE && spmi.rtcDated == TRUE);
@@ -800,12 +800,12 @@ static void testStageLadderAndHwSim(void)
     CHECK(spmi.ponHlosFound == TRUE && spmi.pmihPresent == TRUE && spmi.pmihModel == 0x56u);
     CHECK(spmi.typecValid == TRUE && spmi.typecAttached == TRUE &&
           spmi.sourceSeen == TRUE && spmi.typecCc == 2u && spmi.typecRpMa == 3000u);
-    CHECK(piano_power_get_gpio_survey(&gpios) == TRUE && gpios.count == 7u);
-    CHECK(piano_power_get_battery(&batt) == FALSE);
-    CHECK(piano_power_get_safety(&safety) == TRUE && safety.pumpAllowed == FALSE &&
+    CHECK(power_battery_get_gpio_survey(&gpios) == TRUE && gpios.count == 7u);
+    CHECK(power_battery_get_battery(&batt) == FALSE);
+    CHECK(power_battery_get_safety(&safety) == TRUE && safety.pumpAllowed == FALSE &&
           safety.thermalState == POWER_THERM_UNKNOWN);
-    CHECK(piano_power_set_charge_limit(80u) == FALSE);
-    CHECK(piano_power_get_telemetry(&sample) == TRUE);
+    CHECK(power_battery_set_charge_limit(80u) == FALSE);
+    CHECK(power_battery_get_telemetry(&sample) == TRUE);
     CHECK(sample.sourceKnown == TRUE && sample.online == TRUE &&
           sample.pack0Valid == FALSE && sample.pack1Valid == FALSE &&
           sample.inputMeasured == FALSE && sample.contractMv == 0u && sample.contractMa == 0u);
@@ -827,35 +827,35 @@ static void testStageLadderAndHwSim(void)
     gHw.sc.tdieGlitchLo = 0xFFu; /* 255 * 5 = 1275 >= 1200 -> re-read gets 500! */
 
     CHECK(bootArgsStoreInit("piano-power=2 piano-charge-limit=80", "") == TRUE);
-    CHECK(piano_power_init() == TRUE);
-    CHECK(piano_power_stage() == DRV_STAGE_INIT);
+    CHECK(power_battery_init() == TRUE);
+    CHECK(power_battery_stage() == DRV_STAGE_INIT);
     CHECK(gHw.se5.forbiddenWrites == 0u && gHw.se11.forbiddenWrites == 0u);
     CHECK(gHw.se5.openDrainViolation == FALSE && gHw.se11.openDrainViolation == FALSE);
     CHECK(gHw.tlmmNonI2cWrites == 0u && gHw.tlmmReservedWrites == 0u);
     CHECK(gHw.spmiForbiddenWrites == 0u);
     CHECK(adapter.blockedSpmiWrites() == 0u && adapter.blockedTlmmWrites() == 0u);
 
-    CHECK(piano_power_get_battery(&batt) == TRUE);
+    CHECK(power_battery_get_battery(&batt) == TRUE);
     CHECK(batt.valid == TRUE && batt.pack0Valid == TRUE && batt.pack1Valid == TRUE);
     CHECK(batt.voltageMv == 3930u && batt.currentMa == 3100 && batt.remainingMah == 6500u);
     CHECK(batt.fullChargeMah == 9000u && batt.designMah == 9240u && batt.socPct == 72u);
     CHECK(batt.packs[0].wordRereads >= 1u);
     CHECK(batt.minTempDeciC == 280 && batt.maxTempDeciC == 300);
 
-    CHECK(piano_power_get_safety(&safety) == TRUE);
+    CHECK(power_battery_get_safety(&safety) == TRUE);
     CHECK(safety.phase1ReadOnly == TRUE && safety.pumpAllowed == FALSE);
     CHECK(safety.sc8541.present == TRUE && safety.sc8541.busOvpMv == 13000u &&
           safety.sc8541.batOvpMv == 4800u && safety.sc8541.busOcpMa == 7000u);
     CHECK(safety.sc8541.adc.valid == TRUE && safety.sc8541.adc.ibusMa == 1000 &&
           safety.sc8541.adc.tdieDeciC == 500 && safety.dieTempHot == FALSE);
     BOOL limEn = FALSE;
-    CHECK(piano_power_get_charge_limit(&limEn) == 80u && limEn == TRUE);
-    CHECK(piano_power_set_charge_limit(70u) == TRUE);
-    CHECK(piano_power_get_safety(&safety) == TRUE && safety.chargeLimitHold == TRUE);
-    CHECK(piano_power_set_charge_limit(49u) == FALSE);
-    CHECK(piano_power_set_charge_limit(0u) == TRUE);
-    CHECK(piano_power_get_charge_limit(&limEn) == 100u && limEn == FALSE);
-    CHECK(piano_power_get_safety(&safety) == TRUE && safety.chargeLimitHold == FALSE);
+    CHECK(power_battery_get_charge_limit(&limEn) == 80u && limEn == TRUE);
+    CHECK(power_battery_set_charge_limit(70u) == TRUE);
+    CHECK(power_battery_get_safety(&safety) == TRUE && safety.chargeLimitHold == TRUE);
+    CHECK(power_battery_set_charge_limit(49u) == FALSE);
+    CHECK(power_battery_set_charge_limit(0u) == TRUE);
+    CHECK(power_battery_get_charge_limit(&limEn) == 100u && limEn == FALSE);
+    CHECK(power_battery_get_safety(&safety) == TRUE && safety.chargeLimitHold == FALSE);
 
     /* Truthful telemetry published to Contracts SeqLock & KV formatter. */
     CHECK(telemetryReadSnapshot(&snap) == TRUE);
@@ -875,8 +875,8 @@ static void testStageLadderAndHwSim(void)
     /* Stage 3: single-pack graceful degradation (pack 1 absent) + reset clears telemetry. */
     gHw.pack1.present = FALSE;
     CHECK(bootArgsStoreInit("piano-power=3", "") == TRUE);
-    CHECK(piano_power_init() == TRUE);
-    CHECK(piano_power_get_battery(&batt) == TRUE);
+    CHECK(power_battery_init() == TRUE);
+    CHECK(power_battery_get_battery(&batt) == TRUE);
     CHECK(batt.valid == TRUE && batt.pack0Valid == TRUE && batt.pack1Valid == FALSE);
     CHECK(telemetryReadSnapshot(&snap) == TRUE);
     CHECK(snap.power.pack0Valid == TRUE && snap.power.pack1Valid == FALSE);
@@ -886,23 +886,23 @@ static void testStageLadderAndHwSim(void)
     /* Arbiter stale-owner takeover: hold spmiLock with an expired timestamp and poll. */
     CHECK(qcomArbiterTryLock(&arb.spmiLock, QCOM_ARBITER_TAG('T', 'E', 'S', 'T'), 0u) == TRUE);
     gHw.ticks = QCOM_ARBITER_SPMI_TAKEOVER_TICKS + 100u;
-    CHECK(piano_power_poll() == TRUE);
+    CHECK(power_battery_poll() == TRUE);
     CHECK(arb.spmiLock.takeovers >= 1u);
 
     /* Unplugged Type-C reports online=FALSE honestly. */
     gHw.periphs[5].regs[0x06] = 0x00u;
     gHw.periphs[5].regs[0x0B] = 0x00u;
-    CHECK(piano_power_poll() == TRUE);
-    CHECK(piano_power_get_telemetry(&sample) == TRUE &&
+    CHECK(power_battery_poll() == TRUE);
+    CHECK(power_battery_get_telemetry(&sample) == TRUE &&
           sample.sourceKnown == TRUE && sample.online == FALSE);
 
     /* Reset clears stale telemetry and disables bit-bang I2C. */
-    piano_power_reset();
-    CHECK(piano_power_stage() == DRV_STAGE_INERT);
+    power_battery_reset();
+    CHECK(power_battery_stage() == DRV_STAGE_INERT);
     CHECK(adapter.bitI2cEnabled() == FALSE);
     CHECK(telemetryReadSnapshot(&snap) == TRUE &&
           snap.power.pack0Valid == FALSE && snap.power.sourceKnown == FALSE);
-    piano_power_bind_ops(0);
+    power_battery_bind_ops(0);
 }
 
 static void testMmioBoundsAndGates(void)

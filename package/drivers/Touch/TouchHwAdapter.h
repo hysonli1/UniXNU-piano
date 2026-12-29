@@ -13,8 +13,8 @@
  * point, no IOKit/STL/libc headers: host tests and the XNU wrapper share this file.
  */
 #pragma once
-#ifndef PIANO_TOUCH_HW_ADAPTER_H
-#define PIANO_TOUCH_HW_ADAPTER_H
+#ifndef TOUCH_HW_ADAPTER_H
+#define TOUCH_HW_ADAPTER_H
 
 #include "types.h"
 #include "TouchDriver.h"
@@ -25,26 +25,26 @@
 #include "fs/FirmwareLoader.h"
 
 /* Canonical external firmware locations on the ESP FAT32 volume (never embedded). */
-#define PIANO_TOUCH_FW_BOE_PATH    FW_LDR_ESP_DIR "/nt36532_boe.bin"
-#define PIANO_TOUCH_FW_CSOT_PATH   FW_LDR_ESP_DIR "/nt36532_csot.bin"
-#define PIANO_TOUCH_FW_BOE_NAME    "nt36532_boe.bin"
-#define PIANO_TOUCH_FW_CSOT_NAME   "nt36532_csot.bin"
-#define PIANO_TOUCH_FW_MAX_BYTES   ((UINT32)0x00100000u) /* NT36532E image ceiling */
+#define TOUCH_FW_BOE_PATH    FW_LDR_ESP_DIR "/nt36532_boe.bin"
+#define TOUCH_FW_CSOT_PATH   FW_LDR_ESP_DIR "/nt36532_csot.bin"
+#define TOUCH_FW_BOE_NAME    "nt36532_boe.bin"
+#define TOUCH_FW_CSOT_NAME   "nt36532_csot.bin"
+#define TOUCH_FW_MAX_BYTES   ((UINT32)0x00100000u) /* NT36532E image ceiling */
 
 /* QUPv3 SE2 SPI facts (same values as Nt36532Protocol.h's kTouchSpi*). */
-#define PIANO_TOUCH_SPI_SE_BASE        ((UINT32)BOARD_BUS_SE2_SPI_BASE)
-#define PIANO_TOUCH_SPI_WINDOW_BYTES   ((UINT32)BOARD_BUS_QUP_SE_SIZE)
-#define PIANO_TOUCH_SPI_SPEED_HZ       ((UINT32)19200000u)
-#define PIANO_TOUCH_SPI_SRC_HZ         ((UINT32)100000000u)
-#define PIANO_TOUCH_SPI_CLK_SEL        ((UINT32)0u)
-#define PIANO_TOUCH_SPI_CHIP_SELECT    ((UINT32)0u)
-#define PIANO_TOUCH_SPI_MODE           ((UINT32)0u)
+#define TOUCH_SPI_SE_BASE        ((UINT32)BOARD_BUS_SE2_SPI_BASE)
+#define TOUCH_SPI_WINDOW_BYTES   ((UINT32)BOARD_BUS_QUP_SE_SIZE)
+#define TOUCH_SPI_SPEED_HZ       ((UINT32)19200000u)
+#define TOUCH_SPI_SRC_HZ         ((UINT32)100000000u)
+#define TOUCH_SPI_CLK_SEL        ((UINT32)0u)
+#define TOUCH_SPI_CHIP_SELECT    ((UINT32)0u)
+#define TOUCH_SPI_MODE           ((UINT32)0u)
 
 /* The Board TLMM window starts at the controller (0x0F000000); QcomTlmm pad offsets
  * start at the GPIO control block (0x0F100000).  A full-window mapping is shifted by
  * this amount before it is handed to QcomTlmm. */
-#define PIANO_TOUCH_TLMM_GPIO_OFFSET   ((UINT32)(BOARD_TLMM_GPIO_BASE - BOARD_TLMM_BASE))
-#define PIANO_TOUCH_TLMM_GPIO_COUNT    ((UINT32)BOARD_TLMM_GPIO_COUNT)
+#define TOUCH_TLMM_GPIO_OFFSET   ((UINT32)(BOARD_TLMM_GPIO_BASE - BOARD_TLMM_BASE))
+#define TOUCH_TLMM_GPIO_COUNT    ((UINT32)BOARD_TLMM_GPIO_COUNT)
 
 typedef VOID (*TouchHwSleepFn)(VOID *ctx, UINT32 ms);
 
@@ -105,4 +105,4 @@ INT32 touchHwLoadFirmware(TouchHwAdapter *hw, const FirmwareReader *reader,
 }
 #endif
 
-#endif /* PIANO_TOUCH_HW_ADAPTER_H */
+#endif /* TOUCH_HW_ADAPTER_H */

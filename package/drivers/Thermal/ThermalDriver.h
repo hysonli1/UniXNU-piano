@@ -18,8 +18,8 @@
  *              runtime profile override via CROSS_PFN_THERMAL_PROFILE.
  */
 #pragma once
-#ifndef PIANO_THERMAL_DRIVER_H
-#define PIANO_THERMAL_DRIVER_H
+#ifndef THERMAL_DRIVER_H
+#define THERMAL_DRIVER_H
 
 #include "types.h"
 #include "BootArgsContract.h"
@@ -35,25 +35,25 @@
 #define FALSE ((BOOL)0)
 #endif
 
-/* IORegistry property keys published by PianoThermalService (OSNumber, 32 bits).
+/* IORegistry property keys published by ThermalService (OSNumber, 32 bits).
  * CROSS_PROP_THERMAL_STATE ("thermal-state") and CROSS_PFN_THERMAL_PROFILE
  * ("piano-thermal-profile") come from CrossDriverContract.h. */
-#define PIANO_PROP_THERMAL_PROFILE      "piano-thermal-profile"
-#define PIANO_PROP_THERMAL_GPU_CEILING  "piano-thermal-gpu-ceiling-khz"
-#define PIANO_PROP_THERMAL_POLL_MS      "piano-thermal-poll-ms"
-#define PIANO_PROP_THERMAL_VALID_MASK   "piano-thermal-valid-mask"
-#define PIANO_PROP_THERMAL_TEMP_EACC    "piano-thermal-temp-eacc-mc"
-#define PIANO_PROP_THERMAL_TEMP_PACC    "piano-thermal-temp-pacc-mc"
-#define PIANO_PROP_THERMAL_TEMP_GPU     "piano-thermal-temp-gpu-mc"
-#define PIANO_PROP_THERMAL_TEMP_BATT    "piano-thermal-temp-batt-mc"
+#define PROP_THERMAL_PROFILE      "piano-thermal-profile"
+#define PROP_THERMAL_GPU_CEILING  "piano-thermal-gpu-ceiling-khz"
+#define PROP_THERMAL_POLL_MS      "piano-thermal-poll-ms"
+#define PROP_THERMAL_VALID_MASK   "piano-thermal-valid-mask"
+#define PROP_THERMAL_TEMP_EACC    "piano-thermal-temp-eacc-mc"
+#define PROP_THERMAL_TEMP_PACC    "piano-thermal-temp-pacc-mc"
+#define PROP_THERMAL_TEMP_GPU     "piano-thermal-temp-gpu-mc"
+#define PROP_THERMAL_TEMP_BATT    "piano-thermal-temp-batt-mc"
 
-#define PIANO_THERMAL_CPU_DOMAINS       ((UINT32)2u)
-#define PIANO_THERMAL_MAX_OPP_LEVELS    ((UINT32)32u)
+#define THERMAL_CPU_DOMAINS       ((UINT32)2u)
+#define THERMAL_MAX_OPP_LEVELS    ((UINT32)32u)
 
-#define PIANO_THERMAL_VALID_EACC        BIT(0)
-#define PIANO_THERMAL_VALID_PACC        BIT(1)
-#define PIANO_THERMAL_VALID_GPU         BIT(2)
-#define PIANO_THERMAL_VALID_BATT        BIT(3)
+#define THERMAL_VALID_EACC        BIT(0)
+#define THERMAL_VALID_PACC        BIT(1)
+#define THERMAL_VALID_GPU         BIT(2)
+#define THERMAL_VALID_BATT        BIT(3)
 
 #ifdef __cplusplus
 extern "C" {
@@ -93,9 +93,9 @@ typedef struct ThermalSnapshot {
     INT32           adcMc[BOARD_ADC_CORE_THERM_COUNT];
 
     UINT32          gpuCeilingKhz;
-    UINT32          cpuLevelCount[PIANO_THERMAL_CPU_DOMAINS];
-    BOOL            cpuLevelApplied[PIANO_THERMAL_CPU_DOMAINS];
-    UINT32          cpuTargetLevel[PIANO_THERMAL_CPU_DOMAINS];
+    UINT32          cpuLevelCount[THERMAL_CPU_DOMAINS];
+    BOOL            cpuLevelApplied[THERMAL_CPU_DOMAINS];
+    UINT32          cpuTargetLevel[THERMAL_CPU_DOMAINS];
 
     BOOL            adcSurveyed;
     BOOL            adcWritable;
@@ -122,32 +122,32 @@ typedef struct ThermalOps {
 } ThermalOps;
 
 /* Init / reset / bind.
- * piano_thermal_init(): always TRUE in stage 0 (zero ops calls); FALSE in stages >= 1
+ * thermal_init(): always TRUE in stage 0 (zero ops calls); FALSE in stages >= 1
  * if readTsensStatus is missing or stage is invalid. Graceful degradation applies to
  * optional ADC5/SCMI subsystems. */
-BOOL piano_thermal_init(VOID);
+BOOL thermal_init(VOID);
 /* Clears all runtime state and returns to INERT (and clears thermal telemetry if active).
  * The bound ops pointer is preserved. */
-VOID piano_thermal_reset(VOID);
+VOID thermal_reset(VOID);
 /* Binds the ops table (may be NULL) and resets driver state to INERT. */
-VOID piano_thermal_bind_ops(const ThermalOps *ops);
-DriverStage piano_thermal_stage(VOID);
+VOID thermal_bind_ops(const ThermalOps *ops);
+DriverStage thermal_stage(VOID);
 
 /* Executes one thermal poll at continuous sleep-safe timestamp `nowContinuousUs`
  * (stages 1..3 only; FALSE in stage 0). Publishes truthful telemetry on every poll. */
-BOOL piano_thermal_poll(UINT64 nowContinuousUs);
+BOOL thermal_poll(UINT64 nowContinuousUs);
 
-ThermalPressure piano_thermal_pressure(VOID);
-ThermalProfile piano_thermal_profile(VOID);
+ThermalPressure thermal_pressure(VOID);
+ThermalProfile thermal_profile(VOID);
 /* Overrides thermal profile (stage 3 only; FALSE otherwise or on invalid enum). Recomputes
  * GPU ceiling and applies CPU SCMI level caps immediately. */
-BOOL piano_thermal_set_profile(ThermalProfile profile);
-UINT32 piano_thermal_gpu_ceiling_khz(VOID);
-UINT32 piano_thermal_poll_period_ms(VOID);
+BOOL thermal_set_profile(ThermalProfile profile);
+UINT32 thermal_gpu_ceiling_khz(VOID);
+UINT32 thermal_poll_period_ms(VOID);
 /* Copies the current driver snapshot into *out. Returns FALSE when out == NULL. */
-BOOL piano_thermal_snapshot(ThermalSnapshot *out);
+BOOL thermal_snapshot(ThermalSnapshot *out);
 
 #ifdef __cplusplus
 }
 #endif
-#endif /* PIANO_THERMAL_DRIVER_H */
+#endif /* THERMAL_DRIVER_H */

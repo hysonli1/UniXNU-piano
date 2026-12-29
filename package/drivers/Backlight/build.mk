@@ -13,8 +13,8 @@ INCS        := . core/Common core/Contracts core/Board soc/Qcom
 IQUOTES     := .
 SRCS        := BacklightDriver.cpp BacklightHwAdapter.cpp
 KERNEL_SRCS := xnu/BacklightXnu.cpp
-EXPORTS := piano_backlight_init piano_backlight_reset piano_backlight_bind_ops \
-           piano_backlight_stage piano_backlight_set_percent piano_backlight_set_code \
-           piano_backlight_set_power piano_backlight_get_code piano_backlight_is_lit \
-           piano_backlight_panel_variant
+EXPORTS := backlight_init backlight_reset backlight_bind_ops \
+           backlight_stage backlight_set_percent backlight_set_code \
+           backlight_set_power backlight_get_code backlight_is_lit \
+           backlight_panel_variant
 include $(BUILD_MODULE)

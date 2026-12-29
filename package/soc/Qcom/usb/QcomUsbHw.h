@@ -6,7 +6,7 @@
  * TCSR_USB_DYN @ 0x01FC6000 (clock-ref slices +0x2000/+0x3000).
  *
  * DWC3 (global/device registers at the Synopsys offsets inside the 1 MiB window):
- *   GCTL 0xC100 (CORESOFTRESET bit11), GSTS 0xC110, GSNPSID 0xC120,
+ *   GSBUSCFG0 0xC100, GCTL 0xC110 (CORESOFTRESET bit11), GSTS 0xC118, GSNPSID 0xC120,
  *   GUSB2PHYCFG(0) 0xC200, GUSB3PIPECTL(0) 0xC2C0, DCTL 0xC700, DSTS 0xC70C.
  *   QSCRATCH at +0xF8800: GENERAL_CFG +0x08 (UTMI_MUX_CLEAR bit9, PIPE_UTMI_CLK_SEL bit0,
  *   PIPE3_PHYSTATUS_SW bit3, PIPE_UTMI_CLK_DIS bit8), HS_PHY_CTRL +0x10, SS_PHY_CTRL +0x30.
@@ -38,8 +38,9 @@
 extern "C" {
 #endif
 
-#define QCOM_USB_DWC3_GCTL            0x0C100u
-#define QCOM_USB_DWC3_GSTS            0x0C110u
+#define QCOM_USB_DWC3_GSBUSCFG0       0x0C100u
+#define QCOM_USB_DWC3_GCTL            0x0C110u
+#define QCOM_USB_DWC3_GSTS            0x0C118u
 #define QCOM_USB_DWC3_GSNPSID         0x0C120u
 #define QCOM_USB_DWC3_GUSB2PHYCFG0    0x0C200u
 #define QCOM_USB_DWC3_GUSB3PIPECTL0   0x0C2C0u

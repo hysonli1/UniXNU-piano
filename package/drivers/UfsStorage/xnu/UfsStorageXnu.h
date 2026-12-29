@@ -3,11 +3,11 @@
  *
  * Owns the UFSHCI register mapping (device memory index 0) and injects it into the
  * portable driver through UfsHwAdapter + UfsPlatformOps. Write permission is never
- * decided here: checkAndSubmitWrite4k() goes through piano_ufs_storage_check_write().
+ * decided here: checkAndSubmitWrite4k() goes through ufs_storage_check_write().
  */
 #pragma once
-#ifndef PIANO_UFS_STORAGE_XNU_H
-#define PIANO_UFS_STORAGE_XNU_H
+#ifndef UFS_STORAGE_XNU_H
+#define UFS_STORAGE_XNU_H
 
 #include <IOKit/IOService.h>
 #include <IOKit/IOMemoryDescriptor.h>
@@ -15,8 +15,8 @@
 #include "../UfsStorageDriver.h"
 #include "../UfsHwAdapter.h"
 
-class PianoUfsStorageService : public IOService {
-    OSDeclareDefaultStructors(PianoUfsStorageService)
+class UfsStorageService : public IOService {
+    OSDeclareDefaultStructors(UfsStorageService)
 
 public:
     IOService *probe(IOService *provider, SInt32 *score) override;
@@ -35,9 +35,9 @@ public:
 
 private:
     IOMemoryMap *fMmioMap = nullptr;
-    piano::ufs::UfsHwAdapter fHw{};
+    ufsstorage::ufs::UfsHwAdapter fHw{};
     UfsPlatformOps fOps{};
     BOOL fOpsBound = (BOOL)0;
 };
 
-#endif /* PIANO_UFS_STORAGE_XNU_H */
+#endif /* UFS_STORAGE_XNU_H */

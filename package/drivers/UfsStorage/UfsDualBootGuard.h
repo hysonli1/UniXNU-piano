@@ -6,7 +6,7 @@
  *
  * Rules enforced by ufsWriteGuardCheck():
  *   - LUN 0 only; any write to lun != 0 is refused.
- *   - Only when stage == PIANO_DRV_STAGE_ACTIVE (3) and piano-ufs-write=1.
+ *   - Only when stage == DRV_STAGE_ACTIVE (3) and piano-ufs-write=1.
  *   - Never the primary GPT [0, firstUsable-1] or backup GPT [lastUsable+1, backupLba].
  *   - Never a denylisted Android/HyperOS/firmware or Windows/NTFS partition.
  *   - Only strictly inside an explicitly registered macOS window (APFS container or a
@@ -17,8 +17,8 @@
  * kUfsGptScratchBytes (16 KiB); it never allocates that buffer on the stack.
  */
 #pragma once
-#ifndef PIANO_UFS_DUAL_BOOT_GUARD_H
-#define PIANO_UFS_DUAL_BOOT_GUARD_H
+#ifndef UFS_DUAL_BOOT_GUARD_H
+#define UFS_DUAL_BOOT_GUARD_H
 
 #include "types.h"
 
@@ -30,7 +30,7 @@
 #endif
 #include "BootArgsContract.h"
 
-namespace piano {
+namespace ufsstorage {
 namespace ufs {
 
 /* ---------------------------------------------------------------------------------------
@@ -565,6 +565,6 @@ inline BOOL ufsWriteGuardCheck(const UfsWriteGuard *g, UINT32 lun, UINT64 lba, U
 }
 
 } /* namespace ufs */
-} /* namespace piano */
+} /* namespace ufsstorage */
 
-#endif /* PIANO_UFS_DUAL_BOOT_GUARD_H */
+#endif /* UFS_DUAL_BOOT_GUARD_H */

@@ -26,6 +26,10 @@ extern "C" {
 #define CROSS_PFN_POWER_CHARGE_LIMIT  "piano-power-charge-limit"
 #define CROSS_PFN_SLEEP_CANCEL        "piano-sleep-cancel"
 #define CROSS_PFN_PERF_INPUT          "piano-perf-input"
+#define CROSS_PFN_ADSP_HEALTH         "piano-adsp-health"
+#define CROSS_PFN_ADSP_PORT_EVENT     "piano-adsp-port-event"
+#define CROSS_PFN_USB_HANDOFF         "piano-usb-handoff"
+#define CROSS_PFN_USBC_SNAPSHOT       "piano-usbc-snapshot"
 
 /* Multi-client min-wins ceiling arbiter (e.g. GPU max clock kHz). */
 #define CEILING_SLOTS               ((UINT32)8u)

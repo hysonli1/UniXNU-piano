@@ -14,10 +14,10 @@
 | 文件 | 内容 |
 |---|---|
 | `BoardIdentity.h` | `piano`、`SM8750`、Sun v2、`Oryon 6E+2P` (E=6, P=2)、`Adreno 830`、12G+256G、3200×2136、面板 `p81_35_02_0b`/`p81_42_02_0a`、msm-id `0x26a`/`0x20000`、board-id `0x40008`/`0`、基线 `OS4.0.5.0.XPYCNXM`、目标 `macos-27.3-26C5035r`、`Mac17,11`、`T6050` |
-| `PinMap.h` | TLMM 几何 `0x0F000000`+16 MiB、GPIO CTRL `0x0F100000`+`n*0x1000`、216 GPIO；30 条命名引脚、9 个固件保留 GPIO（36–39/48–51/74）、共享检测（仅 gpio11/80 两对 hall/pogo 同时 `shared=TRUE`） |
+| `PinMap.h` | TLMM 几何 `0x0F000000`+16 MiB、GPIO CTRL `0x0F100000`+`n*0x1000`、216 GPIO；43 条命名引脚（含 USB 方向 GPIO61 与 SE3 I2C GPIO44/45）、9 个固件保留 GPIO（36–39/48–51/74）、共享检测（仅 gpio11/80 两对 hall/pogo 同时 `shared=TRUE`） |
 | `BusMap.h` | 3 个 QUPv3 wrapper（`0xAC0000`/`0x8C0000`/`0x9C0000`）、14 个活动 SE（16 KiB、GIC SPI `0x163..0x1D3`）、15 个 I2C 从设备、2 个 SPI 设备、10 个非 QUP 窗口（PCIe0 `0x1C00000` PARF/PHY/DBI/ELBI/iATU/conf/SM/mem + `swr_rx 0x6AD0000` + `swr_bt 0x6CA0000`） |
 | `SmmuMap.h` | Apps SMMU `0x15000000`+1 MiB，22 条流；独立 KGSL SMMU `0x03DA0000`+256 KiB，4 条 GPU 流；15-bit SID 掩码规则；`sde_unsec=0x800 mask 0x02`、`sde_sec=0x801` |
-| `PasMap.h` | 7 路 PAS carveout（mpss 4 disabled、spss 14、video 9、cvp 26、cdsp 18、soccp 51、adsp 1），含物理基址/大小/固件名 |
+| `PasMap.h` | 8 路 PAS carveout（mpss 4 disabled、spss 14、video 9、cvp 26、cdsp 18、soccp 51、adsp_dtb 36 @ `0x9ED80000+0x80000`、adsp 1 @ DTBO `0xB8200000+0x5780000`），含物理基址/大小/固件名 |
 | `PowerMap.h` | 17 个 SPMI0 PMIC SID（0..15 合法；同 SID 多 die 允许）、21 路 ADC5-Gen3（11 路核心热敏 + 10 路辅助；code 高 4 位即 SID）、6 个 RPMh 资源（`gfx.lvl`/`cx.lvl`/`mx.lvl`/`mmcx.lvl`/`MC4`/`SH5`）、39 条保留内存/12G 内存窗口 |
 | `BoardInit.{h,cpp}` | 4 条精简早期/延迟启动槽位（`hwmon`/`apps_smmu_adopt`/`ufs_storage`/`late_init`）与 `board_hwmon_init()`（遥测槽复位 + 身份） |
 | `BoardCmds.{h,cpp}` | `board.info/pins/buses/pas/power/help` 只读命令族（`DEBUG_SHELL_SRCS`，精简内核可选跳过） |
@@ -52,9 +52,9 @@ telemetryInitIdentity(BOARD_NAME, BOARD_SOC_NAME, BOARD_CPU_COUNT);
 通过 `cmd_reg_register("board", "board.,board", help, features, board_handle_command)` 注册单个族；`board_handle_command` 直接可调用（host 测试/直接分发）。命令：
 
 - `board.info`：身份/SoC/CPU/GPU/12G+256G/3200×2136/固件与 OS 目标。
-- `board.pins`：30 条引脚（gpio/subsystem/role/shared）+ 3 段保留区间。
+- `board.pins`：43 条引脚（gpio/subsystem/role/shared）+ 3 段保留区间。
 - `board.buses`：14 SE、15 I2C、2 SPI、10 个 PCIe0/SoundWire 窗口。
-- `board.pas`：7 路 PAS（id/base/size/fw/dtb/enabled）。
+- `board.pas`：8 路 PAS（id/base/size/fw/dtb/enabled）。
 - `board.power`：DDR/XNU 摘要、17 PMIC、21 ADC 通道、6 RPMh、39 条保留内存。
 - `board.help`：用法。
 
@@ -65,9 +65,9 @@ telemetryInitIdentity(BOARD_NAME, BOARD_SOC_NAME, BOARD_CPU_COUNT);
 - **内存 12G SKU**：DDR top `0xB00000000`；12 GiB 是标称 class（`0x800000000 + 12 GiB = top`）；无洞高区运行窗口为 `0x8C0000000 + 0x240000000`（9 GiB = 9216 MiB），`darwinboot-memory-size = 9212 MiB`；`/pram = 0xAFFE00000 + 1 MiB` 位于 XNU 窗口内且结束于 top-1 MiB。低 4G 保留表全部位于 `0x80000000..0x100000000` 的低 2 GiB DRAM 窗口。
 - **无重叠**：14 个 QUP SE 16 KiB 窗口互不重叠、SPI 唯一；10 个非 QUP 窗口互不重叠且不与任何 SE 窗口重叠；I2C `(seBase, addr7)` 唯一且父 SE 存在。
 - **SMMU**：Apps 22 条、KGSL 4 条各自满足 `((a.sid ^ b.sid) & ~(a.mask | b.mask)) != 0`；KGSL 控制器独立于 Apps。
-- **PAS**：7 路 PAS ID 唯一、物理区间互不重叠、全部被 `PIL_Reserved` (0x89E00000 + 0x19700000) 完全包含，并与 PowerMap 的 CHILD 行逐项一致；`mpss` 为 disabled。
-- **保留内存**：39 条；top-level（FIRMWARE/CONTAINER/XNU_WINDOW）两两不重叠；CHILD 只完全落在其命名 parent 内（`aop_cmd_db_mem`∈`aop`、7 路 PAS∈`pil_reserved`）；`pram`∈`xnu_window`。
-- **GPIO**：所有 30 条引脚 `< 216` 且不落在保留区间；仅 gpio11/80 重复且两行都标 `shared=TRUE`。
+- **PAS**：8 路 PAS ID 唯一、物理区间互不重叠；除 DTBO `fragment@59` 迁移至运行时 `0xB8200000+0x5780000`（`< BOARD_XNU_WINDOW_BASE`）的 `adsp` 外，其余 7 路全部被 `PIL_Reserved` (`0x89E00000+0x19700000`) 完全包含并与 PowerMap 的 CHILD 行逐项一致；`mpss` 为 disabled。
+- **保留内存**：39 条；top-level（FIRMWARE/CONTAINER/XNU_WINDOW）两两不重叠；CHILD 只完全落在其命名 parent 内（`aop_cmd_db_mem`∈`aop`、7 路 `pil_reserved` 子区含 `adsp_dtb`）；`pram`∈`xnu_window`。
+- **GPIO**：所有 43 条引脚 `< 216` 且不落在保留区间；仅 gpio11/80 重复且两行都标 `shared=TRUE`。
 - **SPMI/ADC**：17 个 PMIC SID ∈ [0,15]；21 路 ADC code 的高 4 位都能在 PMIC 表中找到对应 SID；11 路核心热敏在前。
 - **零静态构造器**：生产 TU 经 `scripts/piano/archive-gate.sh` 检查，0 个 `__GLOBAL__sub_I_` / `__init_offsets`。
 

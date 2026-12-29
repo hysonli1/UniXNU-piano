@@ -123,13 +123,13 @@ static UINT32 xnuPropertyU32(IORegistryEntry *entry, const char *key, BOOL *foun
 static void testXnuStage0(void)
 {
     IOService provider;
-    PianoBacklightService *svc;
+    BacklightService *svc;
     SInt32 score = 1234;
 
     xnuResetFakes(1u);
     bootArgsStoreReset();
     xnuAddSeWindows(&provider);
-    svc = new PianoBacklightService();
+    svc = new BacklightService();
     CHECK(svc != nullptr);
     CHECK(svc->init() == true);
     provider.mockResetMapCount();
@@ -139,8 +139,8 @@ static void testXnuStage0(void)
     CHECK(score == 1234);
     CHECK(gXnuSeRegs0[SE_GENI_M_IRQ_EN >> 2] == 0u);
     CHECK(gXnuSeRegs1[SE_GENI_M_IRQ_EN >> 2] == 0u);
-    CHECK(piano_backlight_get_code() == 0u);
-    CHECK(piano_backlight_is_lit() == FALSE);
+    CHECK(backlight_get_code() == 0u);
+    CHECK(backlight_is_lit() == FALSE);
 
     /* Even a direct start() at stage 0 must refuse before mapping anything. */
     CHECK(svc->start(&provider) == false);
@@ -156,7 +156,7 @@ static void testXnuStage0(void)
 static void testXnuStage1(void)
 {
     IOService provider;
-    PianoBacklightService *svc;
+    BacklightService *svc;
     SInt32 score = 0;
     UINT32 value;
     UINT32 percent = 50u;
@@ -166,7 +166,7 @@ static void testXnuStage1(void)
     xnuResetFakes(1u);
     CHECK(bootArgsStoreInit("piano-backlight=1", "") == TRUE);
     xnuAddSeWindows(&provider);
-    svc = new PianoBacklightService();
+    svc = new BacklightService();
     CHECK(svc->init() == true);
     provider.mockResetMapCount();
 
@@ -176,32 +176,32 @@ static void testXnuStage1(void)
     CHECK(svc->start(&provider) == true);
     CHECK(provider.mockMapCount() == 2u); /* both GENI SE windows */
     CHECK(svc->mockRegistered() == true);
-    CHECK(piano_backlight_stage() == DRV_STAGE_SURVEY);
+    CHECK(backlight_stage() == DRV_STAGE_SURVEY);
     /* The survey ran through qcom_geni_i2c on both SEs and found code 265, dark. */
     CHECK(gXnuSeRegs0[SE_GENI_M_IRQ_EN >> 2] == QCOM_GENI_I2C_M_IRQ_WANTED);
     CHECK(gXnuSeRegs1[SE_GENI_M_IRQ_EN >> 2] == QCOM_GENI_I2C_M_IRQ_WANTED);
     CHECK(gXnuSeRegs0[SE_GENI_TX_TRANS_LEN >> 2] == 1u);
     CHECK(gXnuSeRegs1[SE_GENI_TX_TRANS_LEN >> 2] == 1u);
-    CHECK(piano_backlight_get_code() == 265u);
-    CHECK(piano_backlight_is_lit() == FALSE);
+    CHECK(backlight_get_code() == 265u);
+    CHECK(backlight_is_lit() == FALSE);
 
     value = xnuPropertyU32(svc, CROSS_PROP_DISPLAY_POWER, &found);
     CHECK(found == TRUE && value == 0u);
-    value = xnuPropertyU32(svc, PIANO_PROP_BACKLIGHT_CODE, &found);
+    value = xnuPropertyU32(svc, PROP_BACKLIGHT_CODE, &found);
     CHECK(found == TRUE && value == 265u);
-    value = xnuPropertyU32(svc, PIANO_PROP_BACKLIGHT_PANEL, &found);
+    value = xnuPropertyU32(svc, PROP_BACKLIGHT_PANEL, &found);
     CHECK(found == TRUE && value == (UINT32)PANEL_VARIANT_UNKNOWN); /* no TLMM window */
 
     /* Stage 1 is not active: known PFNs are NotReady, unknown ones Unsupported. */
-    CHECK(svc->callPlatformFunction(PIANO_PFN_BACKLIGHT_SET_PERCENT, false, &percent, 0, 0, 0) ==
+    CHECK(svc->callPlatformFunction(PFN_BACKLIGHT_SET_PERCENT, false, &percent, 0, 0, 0) ==
           kIOReturnNotReady);
-    CHECK(svc->callPlatformFunction(PIANO_PFN_BACKLIGHT_SET_CODE, false, &percent, 0, 0, 0) ==
+    CHECK(svc->callPlatformFunction(PFN_BACKLIGHT_SET_CODE, false, &percent, 0, 0, 0) ==
           kIOReturnNotReady);
-    CHECK(svc->callPlatformFunction(PIANO_PFN_BACKLIGHT_SET_POWER, false, &percent, 0, 0, 0) ==
+    CHECK(svc->callPlatformFunction(PFN_BACKLIGHT_SET_POWER, false, &percent, 0, 0, 0) ==
           kIOReturnNotReady);
     CHECK(svc->callPlatformFunction("piano-not-a-function", false, 0, 0, 0, 0) ==
           kIOReturnUnsupported);
-    symbol = OSSymbol::withCString(PIANO_PFN_BACKLIGHT_SET_PERCENT);
+    symbol = OSSymbol::withCString(PFN_BACKLIGHT_SET_PERCENT);
     CHECK(symbol != nullptr);
     CHECK(svc->callPlatformFunction(symbol, false, &percent, 0, 0, 0) == kIOReturnNotReady);
     symbol->release();
@@ -209,13 +209,13 @@ static void testXnuStage1(void)
     CHECK(gXnuSeRegs1[SE_GENI_TX_TRANS_LEN >> 2] == 1u);
 
     svc->stop(&provider);
-    CHECK(piano_backlight_stage() == DRV_STAGE_INERT);
-    CHECK(piano_backlight_set_percent(50u) == FALSE);
-    CHECK(piano_backlight_set_code(100u) == FALSE);
-    CHECK(piano_backlight_set_power(TRUE) == FALSE);
+    CHECK(backlight_stage() == DRV_STAGE_INERT);
+    CHECK(backlight_set_percent(50u) == FALSE);
+    CHECK(backlight_set_code(100u) == FALSE);
+    CHECK(backlight_set_power(TRUE) == FALSE);
     CHECK(gXnuSeRegs0[SE_GENI_TX_TRANS_LEN >> 2] == 1u);
     CHECK(gXnuSeRegs1[SE_GENI_TX_TRANS_LEN >> 2] == 1u);
-    CHECK(svc->callPlatformFunction(PIANO_PFN_BACKLIGHT_SET_PERCENT, false, &percent, 0, 0, 0) ==
+    CHECK(svc->callPlatformFunction(PFN_BACKLIGHT_SET_PERCENT, false, &percent, 0, 0, 0) ==
           kIOReturnNotReady);
 
     svc->release();
@@ -225,7 +225,7 @@ static void testXnuStage1(void)
 static void testXnuStage1WithTlmm(void)
 {
     IOService provider;
-    PianoBacklightService *svc;
+    BacklightService *svc;
     UINT32 value;
     BOOL found = FALSE;
 
@@ -233,21 +233,21 @@ static void testXnuStage1WithTlmm(void)
     CHECK(bootArgsStoreInit("piano-backlight=1", "") == TRUE);
     xnuAddSeWindows(&provider);
     xnuAddTlmmWindow(&provider);
-    svc = new PianoBacklightService();
+    svc = new BacklightService();
     CHECK(svc->init() == true);
     provider.mockResetMapCount();
     CHECK(svc->start(&provider) == true);
     CHECK(provider.mockMapCount() == 3u); /* two SE windows + TLMM */
     CHECK(svc->mockRegistered() == true);
-    CHECK(piano_backlight_stage() == DRV_STAGE_SURVEY);
-    CHECK(piano_backlight_panel_variant() == PANEL_VARIANT_CSOT);
-    value = xnuPropertyU32(svc, PIANO_PROP_BACKLIGHT_PANEL, &found);
+    CHECK(backlight_stage() == DRV_STAGE_SURVEY);
+    CHECK(backlight_panel_variant() == PANEL_VARIANT_CSOT);
+    value = xnuPropertyU32(svc, PROP_BACKLIGHT_PANEL, &found);
     CHECK(found == TRUE && value == (UINT32)PANEL_VARIANT_CSOT);
-    CHECK(piano_backlight_get_code() == 265u);
+    CHECK(backlight_get_code() == 265u);
 
     svc->stop(&provider);
-    CHECK(piano_backlight_panel_variant() == PANEL_VARIANT_UNKNOWN);
-    CHECK(piano_backlight_stage() == DRV_STAGE_INERT);
+    CHECK(backlight_panel_variant() == PANEL_VARIANT_UNKNOWN);
+    CHECK(backlight_stage() == DRV_STAGE_INERT);
     svc->release();
     provider.free();
 
@@ -264,12 +264,12 @@ static void testXnuStage1WithTlmm(void)
             0x0F100000ULL);
         gpioOnlyProvider.mockAddDeviceMemory(2u, mem);
         mem->release();
-        svc = new PianoBacklightService();
+        svc = new BacklightService();
         CHECK(svc->init() == true);
         gpioOnlyProvider.mockResetMapCount();
         CHECK(svc->start(&gpioOnlyProvider) == true);
         CHECK(gpioOnlyProvider.mockMapCount() == 3u);
-        CHECK(piano_backlight_panel_variant() == PANEL_VARIANT_BOE_NT36532E);
+        CHECK(backlight_panel_variant() == PANEL_VARIANT_BOE_NT36532E);
         svc->stop(&gpioOnlyProvider);
         svc->release();
         gpioOnlyProvider.free();
@@ -279,29 +279,29 @@ static void testXnuStage1WithTlmm(void)
 static void testXnuStage2(void)
 {
     IOService provider;
-    PianoBacklightService *svc;
+    BacklightService *svc;
     SInt32 score = 0;
     UINT32 code = 100u;
 
     xnuResetFakes(1u);
     CHECK(bootArgsStoreInit("piano-backlight=2", "") == TRUE);
     xnuAddSeWindows(&provider);
-    svc = new PianoBacklightService();
+    svc = new BacklightService();
     CHECK(svc->init() == true);
     provider.mockResetMapCount();
     CHECK(svc->probe(&provider, &score) == svc);
     CHECK(svc->start(&provider) == true);
     CHECK(provider.mockMapCount() == 2u);
-    CHECK(piano_backlight_stage() == DRV_STAGE_INIT);
-    CHECK(piano_backlight_get_code() == 265u);
-    CHECK(piano_backlight_is_lit() == FALSE);
+    CHECK(backlight_stage() == DRV_STAGE_INIT);
+    CHECK(backlight_get_code() == 265u);
+    CHECK(backlight_is_lit() == FALSE);
     CHECK(gXnuSeRegs0[SE_GENI_TX_TRANS_LEN >> 2] == 1u); /* no brightness write */
     CHECK(gXnuSeRegs1[SE_GENI_TX_TRANS_LEN >> 2] == 1u);
-    CHECK(svc->callPlatformFunction(PIANO_PFN_BACKLIGHT_SET_CODE, false, &code, 0, 0, 0) ==
+    CHECK(svc->callPlatformFunction(PFN_BACKLIGHT_SET_CODE, false, &code, 0, 0, 0) ==
           kIOReturnNotReady);
     CHECK(gXnuSeRegs0[SE_GENI_TX_TRANS_LEN >> 2] == 1u);
     svc->stop(&provider);
-    CHECK(piano_backlight_stage() == DRV_STAGE_INERT);
+    CHECK(backlight_stage() == DRV_STAGE_INERT);
     svc->release();
     provider.free();
 }
@@ -309,7 +309,7 @@ static void testXnuStage2(void)
 static void testXnuStage3(void)
 {
     IOService provider;
-    PianoBacklightService *svc;
+    BacklightService *svc;
     SInt32 score = 0;
     UINT32 value;
     BOOL found = FALSE;
@@ -319,79 +319,79 @@ static void testXnuStage3(void)
     xnuResetFakes(1u);
     CHECK(bootArgsStoreInit("piano-backlight=3 piano-backlight-boot=50", "") == TRUE);
     xnuAddSeWindows(&provider);
-    svc = new PianoBacklightService();
+    svc = new BacklightService();
     CHECK(svc->init() == true);
     provider.mockResetMapCount();
     CHECK(svc->probe(&provider, &score) == svc);
     CHECK(svc->start(&provider) == true);
     CHECK(provider.mockMapCount() == 2u);
     CHECK(svc->mockRegistered() == true);
-    CHECK(piano_backlight_stage() == DRV_STAGE_ACTIVE);
-    CHECK(piano_backlight_get_code() == 1024u);
-    CHECK(piano_backlight_is_lit() == TRUE);
+    CHECK(backlight_stage() == DRV_STAGE_ACTIVE);
+    CHECK(backlight_get_code() == 1024u);
+    CHECK(backlight_is_lit() == TRUE);
     /* boot=50 wrote the code first, then BL_EN bit 6 (0x21 sinks -> 0x61) on both ICs. */
     CHECK(gXnuSeRegs0[SE_GENI_TX_FIFO >> 2] == 0x61u);
     CHECK(gXnuSeRegs1[SE_GENI_TX_FIFO >> 2] == 0x61u);
     CHECK(gXnuSeRegs0[SE_GENI_TX_TRANS_LEN >> 2] == 2u);
 
-    value = xnuPropertyU32(svc, PIANO_PROP_BACKLIGHT_CODE, &found);
+    value = xnuPropertyU32(svc, PROP_BACKLIGHT_CODE, &found);
     CHECK(found == TRUE && value == 1024u);
     value = xnuPropertyU32(svc, CROSS_PROP_DISPLAY_POWER, &found);
     CHECK(found == TRUE && value == 1u);
-    value = xnuPropertyU32(svc, PIANO_PROP_BACKLIGHT_PANEL, &found);
+    value = xnuPropertyU32(svc, PROP_BACKLIGHT_PANEL, &found);
     CHECK(found == TRUE && value == (UINT32)PANEL_VARIANT_UNKNOWN);
 
     /* set-percent: 100 % -> 2047 and the code property is refreshed. */
     value = 100u;
-    CHECK(svc->callPlatformFunction(PIANO_PFN_BACKLIGHT_SET_PERCENT, false, &value, 0, 0, 0) ==
+    CHECK(svc->callPlatformFunction(PFN_BACKLIGHT_SET_PERCENT, false, &value, 0, 0, 0) ==
           kIOReturnSuccess);
-    CHECK(piano_backlight_get_code() == 2047u);
-    value = xnuPropertyU32(svc, PIANO_PROP_BACKLIGHT_CODE, &found);
+    CHECK(backlight_get_code() == 2047u);
+    value = xnuPropertyU32(svc, PROP_BACKLIGHT_CODE, &found);
     CHECK(found == TRUE && value == 2047u);
 
     /* set-code: 32 -> code 32 and the property follows. */
     value = 32u;
-    CHECK(svc->callPlatformFunction(PIANO_PFN_BACKLIGHT_SET_CODE, false, &value, 0, 0, 0) ==
+    CHECK(svc->callPlatformFunction(PFN_BACKLIGHT_SET_CODE, false, &value, 0, 0, 0) ==
           kIOReturnSuccess);
-    CHECK(piano_backlight_get_code() == 32u);
-    value = xnuPropertyU32(svc, PIANO_PROP_BACKLIGHT_CODE, &found);
+    CHECK(backlight_get_code() == 32u);
+    value = xnuPropertyU32(svc, PROP_BACKLIGHT_CODE, &found);
     CHECK(found == TRUE && value == 32u);
 
     /* set-power: off clears bit 6 only (0x21), on restores it (0x61). */
     value = 0u;
-    CHECK(svc->callPlatformFunction(PIANO_PFN_BACKLIGHT_SET_POWER, false, &value, 0, 0, 0) ==
+    CHECK(svc->callPlatformFunction(PFN_BACKLIGHT_SET_POWER, false, &value, 0, 0, 0) ==
           kIOReturnSuccess);
-    CHECK(piano_backlight_is_lit() == FALSE);
+    CHECK(backlight_is_lit() == FALSE);
     CHECK(gXnuSeRegs0[SE_GENI_TX_FIFO >> 2] == 0x21u);
     CHECK(gXnuSeRegs1[SE_GENI_TX_FIFO >> 2] == 0x21u);
     value = xnuPropertyU32(svc, CROSS_PROP_DISPLAY_POWER, &found);
     CHECK(found == TRUE && value == 0u);
     value = 1u;
-    CHECK(svc->callPlatformFunction(PIANO_PFN_BACKLIGHT_SET_POWER, false, &value, 0, 0, 0) ==
+    CHECK(svc->callPlatformFunction(PFN_BACKLIGHT_SET_POWER, false, &value, 0, 0, 0) ==
           kIOReturnSuccess);
-    CHECK(piano_backlight_is_lit() == TRUE);
+    CHECK(backlight_is_lit() == TRUE);
     CHECK(gXnuSeRegs0[SE_GENI_TX_FIFO >> 2] == 0x61u);
     value = xnuPropertyU32(svc, CROSS_PROP_DISPLAY_POWER, &found);
     CHECK(found == TRUE && value == 1u);
 
     /* OSSymbol overload drives the same path. */
-    symbol = OSSymbol::withCString(PIANO_PFN_BACKLIGHT_SET_PERCENT);
+    symbol = OSSymbol::withCString(PFN_BACKLIGHT_SET_PERCENT);
     CHECK(symbol != nullptr);
     percent = 50u;
     CHECK(svc->callPlatformFunction(symbol, false, &percent, 0, 0, 0) == kIOReturnSuccess);
     symbol->release();
-    CHECK(piano_backlight_get_code() == 1024u);
+    CHECK(backlight_get_code() == 1024u);
 
     /* Null argument and unknown function name. */
-    CHECK(svc->callPlatformFunction(PIANO_PFN_BACKLIGHT_SET_PERCENT, false, 0, 0, 0, 0) ==
+    CHECK(svc->callPlatformFunction(PFN_BACKLIGHT_SET_PERCENT, false, 0, 0, 0, 0) ==
           kIOReturnBadArgument);
     CHECK(svc->callPlatformFunction("piano-not-a-function", false, 0, 0, 0, 0) ==
           kIOReturnUnsupported);
 
     svc->stop(&provider);
-    CHECK(piano_backlight_stage() == DRV_STAGE_INERT);
-    CHECK(piano_backlight_set_code(100u) == FALSE);
-    CHECK(svc->callPlatformFunction(PIANO_PFN_BACKLIGHT_SET_PERCENT, false, &percent, 0, 0, 0) ==
+    CHECK(backlight_stage() == DRV_STAGE_INERT);
+    CHECK(backlight_set_code(100u) == FALSE);
+    CHECK(svc->callPlatformFunction(PFN_BACKLIGHT_SET_PERCENT, false, &percent, 0, 0, 0) ==
           kIOReturnNotReady);
     svc->release();
     provider.free();
@@ -400,7 +400,7 @@ static void testXnuStage3(void)
 static void testXnuStartFailure(void)
 {
     IOService provider;
-    PianoBacklightService *svc;
+    BacklightService *svc;
 
     /* Only one SE window: start() must fail cleanly and never register. */
     xnuResetFakes(1u);
@@ -411,14 +411,14 @@ static void testXnuStartFailure(void)
         provider.mockAddDeviceMemory(0u, mem);
         mem->release();
     }
-    svc = new PianoBacklightService();
+    svc = new BacklightService();
     CHECK(svc->init() == true);
     provider.mockResetMapCount();
     CHECK(svc->start(&provider) == false);
     CHECK(provider.mockMapCount() == 1u); /* index 0 mapped, then released by stop() */
     CHECK(svc->mockRegistered() == false);
-    CHECK(piano_backlight_stage() == DRV_STAGE_INERT);
-    CHECK(piano_backlight_get_code() == 0u);
+    CHECK(backlight_stage() == DRV_STAGE_INERT);
+    CHECK(backlight_get_code() == 0u);
     svc->release();
     provider.free();
 
@@ -435,13 +435,13 @@ static void testXnuStartFailure(void)
             gXnuSeRegs1, (IOByteCount)sizeof gXnuSeRegs1, 0x00880000ULL);
         smallProvider.mockAddDeviceMemory(1u, mem);
         mem->release();
-        svc = new PianoBacklightService();
+        svc = new BacklightService();
         CHECK(svc->init() == true);
         smallProvider.mockResetMapCount();
         CHECK(svc->start(&smallProvider) == false);
         CHECK(smallProvider.mockMapCount() == 0u);
         CHECK(svc->mockRegistered() == false);
-        CHECK(piano_backlight_stage() == DRV_STAGE_INERT);
+        CHECK(backlight_stage() == DRV_STAGE_INERT);
         CHECK(gXnuSeRegs1[SE_GENI_M_IRQ_EN >> 2] == 0u);
         svc->release();
         smallProvider.free();

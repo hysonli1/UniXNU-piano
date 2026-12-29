@@ -242,7 +242,7 @@ void TestPins()
     CHECK(BOARD_TLMM_GPIO_STRIDE == 0x1000u);
     CHECK(BOARD_TLMM_GPIO_COUNT == 216u);
     CHECK(ARRAY_SIZE(kBoardPins) == BOARD_PIN_COUNT);
-    CHECK(BOARD_PIN_COUNT == 40u);
+    CHECK(BOARD_PIN_COUNT == 43u);
     CHECK(boardPinPhys(0u) == 0x0F100000ULL);
     CHECK(boardPinPhys(98u) == (0x0F100000ULL + 98ULL * 0x1000ULL));
     CHECK(boardPinPhys(209u) == (0x0F100000ULL + 209ULL * 0x1000ULL));
@@ -306,6 +306,9 @@ void TestPins()
     CHECK_PIN_GPIO("se5_i2c_scl", 53u);
     CHECK_PIN_GPIO("se6_i2c_sda", 56u);
     CHECK_PIN_GPIO("se6_i2c_scl", 57u);
+    CHECK_PIN_GPIO("usb_orientation", 61u);
+    CHECK_PIN_GPIO("se3_i2c_sda", 44u);
+    CHECK_PIN_GPIO("se3_i2c_scl", 45u);
 
     CHECK(BOARD_PIN_PANEL_RESET_GPIO == 98u);
     CHECK(BOARD_PIN_LCD_ID_GPIO == 100u);
@@ -348,6 +351,9 @@ void TestPins()
     CHECK(BOARD_PIN_HOST_SOL_GPIO == 202u);
     CHECK(BOARD_PIN_DEV_SOL_GPIO == 203u);
     CHECK(BOARD_PIN_PCIE0_CLKREQ_GPIO == 103u);
+    CHECK(BOARD_PIN_USB_ORIENTATION_GPIO == 61u);
+    CHECK(BOARD_PIN_SE3_I2C_SDA_GPIO == 44u);
+    CHECK(BOARD_PIN_SE3_I2C_SCL_GPIO == 45u);
 
     CHECK(ARRAY_SIZE(kBoardReservedGpioRanges) == BOARD_RESERVED_GPIO_RANGE_COUNT);
     CHECK(ARRAY_SIZE(kBoardReservedGpios) == BOARD_RESERVED_GPIO_COUNT);
@@ -618,7 +624,7 @@ void TestSmmu()
 void TestPas()
 {
     CHECK(ARRAY_SIZE(kBoardPasRegions) == BOARD_PAS_REGION_COUNT);
-    CHECK(BOARD_PAS_REGION_COUNT == 7u);
+    CHECK(BOARD_PAS_REGION_COUNT == 8u);
 
     for (UINTN i = 0u; i < ARRAY_SIZE(kBoardPasRegions); ++i) {
         const BoardPasRegion *a = &kBoardPasRegions[i];
@@ -634,9 +640,14 @@ void TestPas()
             CHECK(boardMemRangesOverlap(a->carveoutPhys, a->carveoutSize, b->carveoutPhys,
                                              b->carveoutSize) == FALSE);
         }
-        /* Every PAS carveout must be wholly inside the firmware PIL_Reserved window. */
-        CHECK(boardMemContains(0x89E00000ULL, 0x19700000ULL, a->carveoutPhys,
-                                    a->carveoutSize) != FALSE);
+        /* Runtime DTBO-relocated adsp carveout sits below XNU RAM; all others sit inside
+         * the firmware PIL_Reserved window. */
+        if (std::strcmp(a->name, "adsp") == 0) {
+            CHECK((a->carveoutPhys + a->carveoutSize) <= BOARD_XNU_WINDOW_BASE);
+        } else {
+            CHECK(boardMemContains(0x89E00000ULL, 0x19700000ULL, a->carveoutPhys,
+                                        a->carveoutSize) != FALSE);
+        }
     }
 
     CHECK_PAS("mpss", 4u, 0x8BA00000ULL, 0x0F600000ULL, FALSE);
@@ -645,11 +656,16 @@ void TestPas()
     CHECK_PAS("cvp", 0x1Au, 0x9CB00000ULL, 0x00700000ULL, TRUE);
     CHECK_PAS("cdsp", 18u, 0x9D200000ULL, 0x01900000ULL, TRUE);
     CHECK_PAS("soccp", 51u, 0x9EC00000ULL, 0x00180000ULL, TRUE);
-    CHECK_PAS("adsp", 1u, 0x9EE00000ULL, 0x04580000ULL, TRUE);
+    CHECK_PAS("adsp_dtb", 36u, 0x9ED80000ULL, 0x00080000ULL, TRUE);
+    CHECK_PAS("adsp", 1u, 0xB8200000ULL, 0x05780000ULL, TRUE);
 
-    /* Cross-check each PAS carveout against its CHILD row in the reserved-memory table. */
+    /* Cross-check each pil_reserved PAS carveout against its CHILD row in reserved-memory. */
     for (UINTN i = 0u; i < ARRAY_SIZE(kBoardPasRegions); ++i) {
         const BoardPasRegion *pas = &kBoardPasRegions[i];
+        if (std::strcmp(pas->name, "adsp") == 0) {
+            CHECK(FindMem("adsp") == nullptr);
+            continue;
+        }
         const BoardReservedMem *mem = FindMem(pas->name);
         CHECK(mem != nullptr);
         if (mem != nullptr) {
@@ -871,10 +887,10 @@ void TestPower()
     if (pil != nullptr) {
         CHECK((pil->physBase + pil->size) == 0xA3500000ULL);
     }
-    const BoardReservedMem *adsp = FindMem("adsp");
-    CHECK(adsp != nullptr);
-    if (adsp != nullptr) {
-        CHECK((adsp->physBase + adsp->size) == 0xA3380000ULL);
+    const BoardReservedMem *adspDtb = FindMem("adsp_dtb");
+    CHECK(adspDtb != nullptr);
+    if (adspDtb != nullptr) {
+        CHECK((adspDtb->physBase + adspDtb->size) == 0x9EE00000ULL);
     }
 
     /* Boundary helper sanity. */
@@ -1085,8 +1101,11 @@ void TestBoardCmds()
     std::string pas;
     CHECK(board_handle_command("board.pas", CaptureEmit, &pas) != FALSE);
     CHECK(Contains(pas, "  pas adsp"));
-    CHECK(Contains(pas, "0x9EE00000"));
-    CHECK(Contains(pas, "0x4580000"));
+    CHECK(Contains(pas, "0xB8200000"));
+    CHECK(Contains(pas, "0x5780000"));
+    CHECK(Contains(pas, "  pas adsp_dtb"));
+    CHECK(Contains(pas, "0x9ED80000"));
+    CHECK(Contains(pas, "0x80000"));
     CHECK(Contains(pas, "enabled=1"));
     CHECK(Contains(pas, "  pas mpss"));
     CHECK(Contains(pas, "enabled=0"));

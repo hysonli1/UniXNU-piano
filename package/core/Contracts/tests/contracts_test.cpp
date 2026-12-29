@@ -10,6 +10,7 @@
 #include "HidSensorContract.h"
 #include "SmcBridgeContract.h"
 #include "PowerTelemetryContract.h"
+#include "AdspContract.h"
 #include "debug/DebugUtil.h"
 
 #include <atomic>
@@ -115,7 +116,7 @@ static void TestPlanASwitchFoundation(void)
     UINTN i;
 
     CHECK(FEATURE_SW_COUNT == 21);
-    CHECK(FEATURE_PARAM_COUNT == 11);
+    CHECK(FEATURE_PARAM_COUNT == 14);
     CHECK(ARRAY_SIZE(kExpectedStageSwitches) == (UINTN)FEATURE_SW_COUNT);
     CHECK(ARRAY_SIZE(kExpectedParamSwitches) == (UINTN)FEATURE_PARAM_COUNT);
 
@@ -355,6 +356,14 @@ static void TestPlanASwitchFoundation(void)
     CHECK(featureGetParam(FEATURE_PARAM_KB_BL_TIMEOUT_S) == 600u);
     CHECK(bootArgsStoreInit("piano-kb-bl-timeout=601", "") != FALSE);
     CHECK(featureGetParam(FEATURE_PARAM_KB_BL_TIMEOUT_S) == 30u);
+    CHECK(bootArgsStoreInit("piano-usb-mode=2 piano-usb-handoff=1 piano-adsp-stop=12", "") != FALSE);
+    CHECK(featureGetParam(FEATURE_PARAM_USB_MODE) == 2u);
+    CHECK(featureGetParam(FEATURE_PARAM_USB_HANDOFF) == 1u);
+    CHECK(featureGetParam(FEATURE_PARAM_ADSP_STOP) == 12u);
+    CHECK(bootArgsStoreInit("piano-usb-mode=3 piano-usb-handoff=2 piano-adsp-stop=21", "") != FALSE);
+    CHECK(featureGetParam(FEATURE_PARAM_USB_MODE) == 0u);
+    CHECK(featureGetParam(FEATURE_PARAM_USB_HANDOFF) == 0u);
+    CHECK(featureGetParam(FEATURE_PARAM_ADSP_STOP) == 0u);
 
     bootArgsStoreReset();
     CHECK(bootArgsStoreLine()[0] == '\0');
@@ -385,6 +394,33 @@ static void TestPrivilegeAndCrossDriver(void)
     CHECK(panelVariantFromGpio100(0) == PANEL_VARIANT_CSOT);
     CHECK(panelVariantFromGpio100(-1) == PANEL_VARIANT_UNKNOWN);
     CHECK(STORAGE_MODE_SINGLE_APFS_CONTAINER == 2);
+    CHECK(std::strcmp(CROSS_PFN_ADSP_HEALTH, "piano-adsp-health") == 0);
+    CHECK(std::strcmp(CROSS_PFN_ADSP_PORT_EVENT, "piano-adsp-port-event") == 0);
+    CHECK(std::strcmp(CROSS_PFN_USB_HANDOFF, "piano-usb-handoff") == 0);
+    CHECK(std::strcmp(CROSS_PFN_USBC_SNAPSHOT, "piano-usbc-snapshot") == 0);
+
+    CHECK(ADSP_MAX_MESSAGE == 1056u && ADSP_MAX_CHANNELS == 6u);
+    CHECK(QRTR_PORT_ANY == 0xFFFFFFFFu && QRTR_FIRST_CLIENT_PORT == 16u);
+    CHECK(QRTR_MAX_PAYLOAD == 1024u && ADSP_HEALTH_CRASH_MAX == 80u);
+    CHECK(ADSP_QUIET_SLEEP == BIT(0) && ADSP_QUIET_THERMAL == BIT(1));
+    CHECK(USBC_ORIENT_UNKNOWN == 0 && USBC_ORIENT_NORMAL == 1 && USBC_ORIENT_REVERSE == 2);
+    CHECK(USBC_ROLE_NONE == 0 && USBC_ROLE_DEVICE == 1 && USBC_ROLE_HOST == 2);
+    CHECK(USBC_MUX_SAFE == 0 && USBC_MUX_USB_ONLY == 1 &&
+          USBC_MUX_DP_4LANE == 2 && USBC_MUX_USB_DP_2LANE == 3);
+    CHECK(adspHealthIsUsable(nullptr) == FALSE);
+    AdspHealthSnapshot h = {};
+    CHECK(adspHealthIsUsable(&h) == FALSE);
+    h.version = ADSP_CONTRACT_VERSION;
+    h.dspUp = TRUE;
+    CHECK(adspHealthIsUsable(&h) != FALSE);
+    h.fatal = TRUE;
+    CHECK(adspHealthIsUsable(&h) == FALSE);
+    h.fatal = FALSE;
+    h.fatalReports = 1u;
+    CHECK(adspHealthIsUsable(&h) == FALSE);
+    h.fatalReports = 0u;
+    h.crashReason[0] = 'x';
+    CHECK(adspHealthIsUsable(&h) == FALSE);
 }
 
 static void TestObserve(void)

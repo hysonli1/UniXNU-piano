@@ -116,7 +116,7 @@ VOID ReevaluateSafety(const PowerSc8541State &sc)
     const BOOL prevHold = gState.safety.chargeLimitHold;
     PowerSafetyState next = {};
 
-    pianopower::evaluateSafety(gState.battery, sc,
+    powerbattery::evaluateSafety(gState.battery, sc,
                                gState.limitEnabled, gState.limitPct,
                                prevHold, &next);
     gState.safety = next;
@@ -148,19 +148,19 @@ BOOL DoActivePoll(BOOL refreshSpmi)
         gState.hasSurvey = TRUE;
     }
 
-    PowerPackReading packs[PIANO_POWER_PACK_COUNT] = {};
-    (VOID)pianopower::readPack(gOps->readGaugeWord, gOps->ctx, 0u, &packs[0]);
-    (VOID)pianopower::readPack(gOps->readGaugeWord, gOps->ctx, 1u, &packs[1]);
+    PowerPackReading packs[POWER_PACK_COUNT] = {};
+    (VOID)powerbattery::readPack(gOps->readGaugeWord, gOps->ctx, 0u, &packs[0]);
+    (VOID)powerbattery::readPack(gOps->readGaugeWord, gOps->ctx, 1u, &packs[1]);
 
     PowerBatteryAggregate agg = {};
-    pianopower::aggregatePacks(packs, &agg);
+    powerbattery::aggregatePacks(packs, &agg);
     gState.battery = agg;
     gState.hasBattery = TRUE;
 
     const BOOL intAsserted = ReadIntAsserted();
     PowerSc8541State sc = {};
     if (gOps->readSc8541Reg != 0) {
-        (VOID)pianopower::readSc8541Snapshot(gOps->readSc8541Reg,
+        (VOID)powerbattery::readSc8541Snapshot(gOps->readSc8541Reg,
                                              gOps->readSc8541Block,
                                              gOps->ctx,
                                              intAsserted,
@@ -178,20 +178,20 @@ VOID LoadChargeLimitParam(VOID)
 {
     const UINT32 paramPct = featureGetParam(FEATURE_PARAM_POWER_CHARGE_LIMIT);
     BOOL enabled = FALSE;
-    UINT32 effPct = pianopower::kChargeLimitMaxPct;
+    UINT32 effPct = powerbattery::kChargeLimitMaxPct;
 
-    if (pianopower::validateChargeLimit(paramPct, &enabled, &effPct)) {
+    if (powerbattery::validateChargeLimit(paramPct, &enabled, &effPct)) {
         gState.limitEnabled = enabled;
         gState.limitPct = effPct;
     } else {
         gState.limitEnabled = FALSE;
-        gState.limitPct = pianopower::kChargeLimitMaxPct;
+        gState.limitPct = powerbattery::kChargeLimitMaxPct;
     }
 }
 
 } /* namespace */
 
-extern "C" BOOL piano_power_init(VOID)
+extern "C" BOOL power_battery_init(VOID)
 {
     DriverStage stage;
 
@@ -243,7 +243,7 @@ extern "C" BOOL piano_power_init(VOID)
     return TRUE;
 }
 
-extern "C" VOID piano_power_reset(VOID)
+extern "C" VOID power_battery_reset(VOID)
 {
     if (gOps != 0 && gOps->setBitI2cEnabled != 0) {
         gOps->setBitI2cEnabled(gOps->ctx, FALSE);
@@ -253,18 +253,18 @@ extern "C" VOID piano_power_reset(VOID)
     telemetryPublishPower(0, 0u);
 }
 
-extern "C" VOID piano_power_bind_ops(const PowerBatteryBusOps *ops)
+extern "C" VOID power_battery_bind_ops(const PowerBatteryBusOps *ops)
 {
-    piano_power_reset();
+    power_battery_reset();
     gOps = ops;
 }
 
-extern "C" DriverStage piano_power_stage(VOID)
+extern "C" DriverStage power_battery_stage(VOID)
 {
     return gStage;
 }
 
-extern "C" BOOL piano_power_poll(VOID)
+extern "C" BOOL power_battery_poll(VOID)
 {
     if (gStage == DRV_STAGE_INERT) {
         return FALSE;
@@ -282,7 +282,7 @@ extern "C" BOOL piano_power_poll(VOID)
     return DoActivePoll(TRUE);
 }
 
-extern "C" BOOL piano_power_get_battery(PowerBatteryAggregate *out)
+extern "C" BOOL power_battery_get_battery(PowerBatteryAggregate *out)
 {
     if (out == 0) {
         return FALSE;
@@ -295,7 +295,7 @@ extern "C" BOOL piano_power_get_battery(PowerBatteryAggregate *out)
     return TRUE;
 }
 
-extern "C" BOOL piano_power_get_safety(PowerSafetyState *out)
+extern "C" BOOL power_battery_get_safety(PowerSafetyState *out)
 {
     if (out == 0) {
         return FALSE;
@@ -308,7 +308,7 @@ extern "C" BOOL piano_power_get_safety(PowerSafetyState *out)
     return TRUE;
 }
 
-extern "C" BOOL piano_power_get_spmi_survey(PowerSpmiSurvey *out)
+extern "C" BOOL power_battery_get_spmi_survey(PowerSpmiSurvey *out)
 {
     if (out == 0) {
         return FALSE;
@@ -321,7 +321,7 @@ extern "C" BOOL piano_power_get_spmi_survey(PowerSpmiSurvey *out)
     return TRUE;
 }
 
-extern "C" BOOL piano_power_get_gpio_survey(PowerGpioSurvey *out)
+extern "C" BOOL power_battery_get_gpio_survey(PowerGpioSurvey *out)
 {
     if (out == 0) {
         return FALSE;
@@ -334,7 +334,7 @@ extern "C" BOOL piano_power_get_gpio_survey(PowerGpioSurvey *out)
     return TRUE;
 }
 
-extern "C" BOOL piano_power_get_telemetry(PowerSample *out)
+extern "C" BOOL power_battery_get_telemetry(PowerSample *out)
 {
     if (out == 0) {
         return FALSE;
@@ -347,15 +347,15 @@ extern "C" BOOL piano_power_get_telemetry(PowerSample *out)
     return TRUE;
 }
 
-extern "C" BOOL piano_power_set_charge_limit(UINT32 percent)
+extern "C" BOOL power_battery_set_charge_limit(UINT32 percent)
 {
     BOOL enabled = FALSE;
-    UINT32 effPct = pianopower::kChargeLimitMaxPct;
+    UINT32 effPct = powerbattery::kChargeLimitMaxPct;
 
     if (gStage != DRV_STAGE_INIT && gStage != DRV_STAGE_ACTIVE) {
         return FALSE;
     }
-    if (!pianopower::validateChargeLimit(percent, &enabled, &effPct)) {
+    if (!powerbattery::validateChargeLimit(percent, &enabled, &effPct)) {
         return FALSE;
     }
     gState.limitEnabled = enabled;
@@ -364,10 +364,10 @@ extern "C" BOOL piano_power_set_charge_limit(UINT32 percent)
     return TRUE;
 }
 
-extern "C" UINT32 piano_power_get_charge_limit(BOOL *outEnabled)
+extern "C" UINT32 power_battery_get_charge_limit(BOOL *outEnabled)
 {
     if (outEnabled != 0) {
         *outEnabled = gState.limitEnabled;
     }
-    return gState.limitEnabled ? gState.limitPct : pianopower::kChargeLimitMaxPct;
+    return gState.limitEnabled ? gState.limitPct : powerbattery::kChargeLimitMaxPct;
 }

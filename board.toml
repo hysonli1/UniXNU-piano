@@ -51,8 +51,10 @@ config_fragments = ["arch:configs/common.config", "soc:configs/sm8750.config", "
 patch_series = ["arch:patches/xnu/series", "os:patches/xnu/series", "device:patches/xnu/series"]
 # Arch profile's complete recipe list plus the selected kernel-stage component
 # AppleKeyStoreState and the piano core archive builder (libPianoCore.a).
-# GopFramebuffer is embedded-stage and still needs a board build recipe before
-# XNU_NATIVE_LEGACY_DISPLAY can be enabled.
+# GopFramebuffer is embedded-stage; device:scripts/build-gop-framebuffer.py checks
+# the 26C5035r legacy-display ABI plan offline and builds libNativeLegacyDisplay.late.a
+# once XNU .cpo.json records exist. Keep CONFIG_XNU_NATIVE_LEGACY_DISPLAY=n until
+# the board display backend is wired.
 archives = [
   "build-corecrypto-14.py",
   "build-corecrypto-14.py --namespace",

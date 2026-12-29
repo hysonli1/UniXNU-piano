@@ -52,9 +52,9 @@ const CHAR8 *touchHwSelectName(TouchHwAdapter *hw, const CHAR8 *boeName, const C
     const INT32 level = touchHwReadGpio100(hw);
 
     if (level == 1) {
-        return (boeName != 0 && boeName[0] != 0) ? boeName : PIANO_TOUCH_FW_BOE_NAME;
+        return (boeName != 0 && boeName[0] != 0) ? boeName : TOUCH_FW_BOE_NAME;
     }
-    return (csotName != 0 && csotName[0] != 0) ? csotName : PIANO_TOUCH_FW_CSOT_NAME;
+    return (csotName != 0 && csotName[0] != 0) ? csotName : TOUCH_FW_CSOT_NAME;
 }
 
 } /* namespace */
@@ -77,12 +77,12 @@ INT32 touchHwInit(TouchHwAdapter *hw, const QcomGeniIo *seIo,
     if (rc != QCOM_OK) {
         return rc;
     }
-    rc = qcom_geni_spi_setup(&hw->spi, PIANO_TOUCH_SPI_MODE, PIANO_TOUCH_SPI_CHIP_SELECT);
+    rc = qcom_geni_spi_setup(&hw->spi, TOUCH_SPI_MODE, TOUCH_SPI_CHIP_SELECT);
     if (rc != QCOM_OK) {
         return rc;
     }
-    rc = qcom_geni_spi_set_clock(&hw->spi, PIANO_TOUCH_SPI_SPEED_HZ,
-                                 PIANO_TOUCH_SPI_SRC_HZ, PIANO_TOUCH_SPI_CLK_SEL);
+    rc = qcom_geni_spi_set_clock(&hw->spi, TOUCH_SPI_SPEED_HZ,
+                                 TOUCH_SPI_SRC_HZ, TOUCH_SPI_CLK_SEL);
     if (rc != QCOM_OK) {
         return rc;
     }
@@ -219,13 +219,13 @@ VOID touchHwBindOps(TouchHwAdapter *hw, TouchPlatformOps *outOps)
 const CHAR8 *touchHwFirmwareName(TouchHwAdapter *hw)
 {
     const INT32 level = touchHwReadGpio100(hw);
-    return (level == 1) ? PIANO_TOUCH_FW_BOE_NAME : PIANO_TOUCH_FW_CSOT_NAME;
+    return (level == 1) ? TOUCH_FW_BOE_NAME : TOUCH_FW_CSOT_NAME;
 }
 
 const CHAR8 *touchHwFirmwarePath(TouchHwAdapter *hw)
 {
     const INT32 level = touchHwReadGpio100(hw);
-    return (level == 1) ? PIANO_TOUCH_FW_BOE_PATH : PIANO_TOUCH_FW_CSOT_PATH;
+    return (level == 1) ? TOUCH_FW_BOE_PATH : TOUCH_FW_CSOT_PATH;
 }
 
 INT32 touchHwLoadFirmware(TouchHwAdapter *hw, const FirmwareReader *reader,
@@ -253,7 +253,7 @@ INT32 touchHwLoadFirmware(TouchHwAdapter *hw, const FirmwareReader *reader,
     if (rc != FW_LDR_OK) {
         return rc;
     }
-    if (size == 0u || size > capacity || size > PIANO_TOUCH_FW_MAX_BYTES) {
+    if (size == 0u || size > capacity || size > TOUCH_FW_MAX_BYTES) {
         return FW_LDR_ERR_RANGE;
     }
 

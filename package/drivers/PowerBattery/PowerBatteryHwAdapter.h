@@ -20,8 +20,8 @@
  * Zero heap allocation, zero static constructors, zero floating point, zero IOKit.
  */
 #pragma once
-#ifndef PIANO_POWER_BATTERY_HW_ADAPTER_H
-#define PIANO_POWER_BATTERY_HW_ADAPTER_H
+#ifndef POWER_BATTERY_HW_ADAPTER_H
+#define POWER_BATTERY_HW_ADAPTER_H
 
 #include "types.h"
 #include "PowerBatteryDriver.h"
@@ -35,7 +35,7 @@
 #include "spmi/QcomSpmiV7.h"
 #include "arbiter/QcomBusArbiter.h"
 
-namespace pianopower {
+namespace powerbattery {
 
 constexpr UINT32 kPowerArbiterOwnerTag = QCOM_ARBITER_TAG('P', 'W', 'R', 'B');
 
@@ -55,7 +55,7 @@ constexpr UINT32 kMinSpmiObsrvrSize    = QCOM_SPMI_MAX_APIDS * QCOM_SPMI_OBS_STR
 constexpr UINT32 kMinTlmmGpioSize      =
     (BOARD_PIN_BQ27_SLAVE_CTL_GPIO + 1u) * BOARD_TLMM_GPIO_STRIDE;
 
-constexpr UINT32 kPowerSurveyGpios[PIANO_POWER_GPIO_SURVEY_COUNT] = {
+constexpr UINT32 kPowerSurveyGpios[POWER_GPIO_SURVEY_COUNT] = {
     BOARD_PIN_SC8541_INT_GPIO,      /* 68  */
     BOARD_PIN_BQ27_MASTER_CTL_GPIO, /* 112 */
     BOARD_PIN_BQ27_SLAVE_CTL_GPIO,  /* 113 */
@@ -169,6 +169,6 @@ private:
     BOOL                bound_;
 };
 
-} /* namespace pianopower */
+} /* namespace powerbattery */
 
-#endif /* PIANO_POWER_BATTERY_HW_ADAPTER_H */
+#endif /* POWER_BATTERY_HW_ADAPTER_H */

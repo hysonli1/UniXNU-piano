@@ -11,8 +11,8 @@
  * Shared between the real kernel build and host tests against scripts/piano/mock_xnu.
  */
 #pragma once
-#ifndef PIANO_KEYBOARD_XNU_H
-#define PIANO_KEYBOARD_XNU_H
+#ifndef KEYBOARD_XNU_H
+#define KEYBOARD_XNU_H
 
 #include <IOKit/IOService.h>
 #include <IOKit/IOMemoryDescriptor.h>
@@ -20,8 +20,8 @@
 #include "../KeyboardDriver.h"
 #include "../KeyboardHwAdapter.h"
 
-class PianoKeyboardService : public IOService {
-    OSDeclareDefaultStructors(PianoKeyboardService)
+class KeyboardService : public IOService {
+    OSDeclareDefaultStructors(KeyboardService)
 
 public:
     static constexpr unsigned int kMapCount = 5u;
@@ -52,8 +52,8 @@ public:
     BOOL latestPointerReport(UINT8 out7[7]) const;
 
     /* Optional host-test seam: overrides hardware binding with caller-supplied L1 I/O. */
-    void setRegisterIo(const pianokeyboard::HwAdapterIo *io);
-    const pianokeyboard::HwAdapter *hwAdapter() const { return &adapter_; }
+    void setRegisterIo(const keyboard::HwAdapterIo *io);
+    const keyboard::HwAdapter *hwAdapter() const { return &adapter_; }
 
 private:
     bool mapWindow(IOService *provider, unsigned int index, UINT32 minSize,
@@ -65,10 +65,10 @@ private:
     void publishHidMetadata();
 
     IOMemoryMap *maps_[kMapCount];
-    pianokeyboard::HwAdapter adapter_;
-    pianokeyboard::HwAdapterIo ioOverride_;
+    keyboard::HwAdapter adapter_;
+    keyboard::HwAdapterIo ioOverride_;
     bool hasIoOverride_;
     bool started_;
 };
 
-#endif /* PIANO_KEYBOARD_XNU_H */
+#endif /* KEYBOARD_XNU_H */

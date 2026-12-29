@@ -33,8 +33,8 @@ BOOL UpdateStorm(UINT64 nowTick, UINT32 maxBurst, UINT64 windowTicks,
 
 extern "C" {
 
-VOID pianoIrqLineInit(PianoIrqLine *line, UINT32 spi, UINT32 maxBurst,
-                      UINT64 windowTicks, const PianoIrqHostOps *ops)
+VOID qcomIrqLineInit(QcomIrqLine *line, UINT32 spi, UINT32 maxBurst,
+                     UINT64 windowTicks, const QcomIrqHostOps *ops)
 {
     if (line == 0) {
         return;
@@ -48,7 +48,7 @@ VOID pianoIrqLineInit(PianoIrqLine *line, UINT32 spi, UINT32 maxBurst,
     }
 }
 
-INT32 pianoIrqLineAttach(PianoIrqLine *line, PianoIrqHandlerFn handler, VOID *handlerCtx)
+INT32 qcomIrqLineAttach(QcomIrqLine *line, QcomIrqHandlerFn handler, VOID *handlerCtx)
 {
     if (line == 0 || handler == 0 || line->ops.attachSpi == 0) {
         return QCOM_ERR_ARG;
@@ -67,7 +67,7 @@ INT32 pianoIrqLineAttach(PianoIrqLine *line, PianoIrqHandlerFn handler, VOID *ha
     return QCOM_OK;
 }
 
-BOOL pianoIrqLineFire(PianoIrqLine *line, UINT64 nowTick)
+BOOL qcomIrqLineFire(QcomIrqLine *line, UINT64 nowTick)
 {
     if (line == 0 || !line->attached || line->stormTripped || line->handler == 0) {
         return (BOOL)0;
@@ -84,8 +84,8 @@ BOOL pianoIrqLineFire(PianoIrqLine *line, UINT64 nowTick)
     return (BOOL)1;
 }
 
-VOID pianoIrqTlmmInit(PianoTlmmIrqMux *mux, UINT32 defaultMaxBurst,
-                      UINT64 defaultWindowTicks, const PianoIrqHostOps *ops)
+VOID qcomIrqTlmmInit(QcomTlmmIrqMux *mux, UINT32 defaultMaxBurst,
+                     UINT64 defaultWindowTicks, const QcomIrqHostOps *ops)
 {
     if (mux == 0) {
         return;
@@ -98,8 +98,8 @@ VOID pianoIrqTlmmInit(PianoTlmmIrqMux *mux, UINT32 defaultMaxBurst,
     }
 }
 
-INT32 pianoIrqTlmmRegister(PianoTlmmIrqMux *mux, UINT32 gpio,
-                           PianoIrqHandlerFn handler, VOID *handlerCtx)
+INT32 qcomIrqTlmmRegister(QcomTlmmIrqMux *mux, UINT32 gpio,
+                          QcomIrqHandlerFn handler, VOID *handlerCtx)
 {
     if (mux == 0 || handler == 0) {
         return QCOM_ERR_ARG;
@@ -108,7 +108,7 @@ INT32 pianoIrqTlmmRegister(PianoTlmmIrqMux *mux, UINT32 gpio,
         return QCOM_ERR_RANGE;
     }
     INT32 freeSlot = -1;
-    for (UINT32 i = 0u; i < PIANO_IRQ_TLMM_MAX_PINS; ++i) {
+    for (UINT32 i = 0u; i < QCOM_IRQ_TLMM_MAX_PINS; ++i) {
         if (mux->slots[i].active && mux->slots[i].gpio == gpio) {
             return QCOM_ERR_BUSY;
         }
@@ -119,7 +119,7 @@ INT32 pianoIrqTlmmRegister(PianoTlmmIrqMux *mux, UINT32 gpio,
     if (freeSlot < 0) {
         return QCOM_ERR_BUSY;
     }
-    PianoTlmmPinSlot *slot = &mux->slots[freeSlot];
+    QcomTlmmPinSlot *slot = &mux->slots[freeSlot];
     ZeroBytes(slot, sizeof(*slot));
     slot->active = (BOOL)1;
     slot->gpio = gpio;
@@ -130,12 +130,12 @@ INT32 pianoIrqTlmmRegister(PianoTlmmIrqMux *mux, UINT32 gpio,
     return QCOM_OK;
 }
 
-INT32 pianoIrqTlmmUnregister(PianoTlmmIrqMux *mux, UINT32 gpio)
+INT32 qcomIrqTlmmUnregister(QcomTlmmIrqMux *mux, UINT32 gpio)
 {
     if (mux == 0) {
         return QCOM_ERR_ARG;
     }
-    for (UINT32 i = 0u; i < PIANO_IRQ_TLMM_MAX_PINS; ++i) {
+    for (UINT32 i = 0u; i < QCOM_IRQ_TLMM_MAX_PINS; ++i) {
         if (mux->slots[i].active && mux->slots[i].gpio == gpio) {
             ZeroBytes(&mux->slots[i], sizeof(mux->slots[i]));
             return QCOM_OK;
@@ -144,14 +144,14 @@ INT32 pianoIrqTlmmUnregister(PianoTlmmIrqMux *mux, UINT32 gpio)
     return QCOM_ERR_NODEV;
 }
 
-UINT32 pianoIrqTlmmDispatch(PianoTlmmIrqMux *mux, QcomTlmm *tlmm, UINT64 nowTick)
+UINT32 qcomIrqTlmmDispatch(QcomTlmmIrqMux *mux, QcomTlmm *tlmm, UINT64 nowTick)
 {
     if (mux == 0 || tlmm == 0) {
         return 0u;
     }
     UINT32 dispatched = 0u;
-    for (UINT32 i = 0u; i < PIANO_IRQ_TLMM_MAX_PINS; ++i) {
-        PianoTlmmPinSlot *slot = &mux->slots[i];
+    for (UINT32 i = 0u; i < QCOM_IRQ_TLMM_MAX_PINS; ++i) {
+        QcomTlmmPinSlot *slot = &mux->slots[i];
         if (!slot->active || slot->stormTripped || slot->handler == 0) {
             continue;
         }

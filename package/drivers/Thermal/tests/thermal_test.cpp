@@ -14,7 +14,7 @@
 #include <stdio.h>
 #include <string.h>
 
-using namespace pianothermal;
+using namespace thermal;
 
 static int gChecks;
 static int gFailures;
@@ -94,9 +94,9 @@ struct FakeHw {
     UINT32 scmiDoorbells;
     UINT32 scmiDescribeCalls;
     UINT32 scmiSetCalls;
-    UINT32 scmiLastLevel[PIANO_THERMAL_CPU_DOMAINS];
-    UINT32 scmiLevels[PIANO_THERMAL_CPU_DOMAINS][4];
-    UINT32 scmiLevelCount[PIANO_THERMAL_CPU_DOMAINS];
+    UINT32 scmiLastLevel[THERMAL_CPU_DOMAINS];
+    UINT32 scmiLevels[THERMAL_CPU_DOMAINS][4];
+    UINT32 scmiLevelCount[THERMAL_CPU_DOMAINS];
     BOOL   scmiDropReply;
 };
 
@@ -406,7 +406,7 @@ static VOID fakeScmiRing(VOID *ctx)
     if (h.protocol == QCOM_SOC_SCMI_PROTO_PERF &&
         h.message == QCOM_SCMI_PERF_MSG_DESCRIBE_LEVELS) {
         hw->scmiDescribeCalls++;
-        if (p0 >= PIANO_THERMAL_CPU_DOMAINS) {
+        if (p0 >= THERMAL_CPU_DOMAINS) {
             hw->scmiShmem[QCOM_SCMI_OFF_PAYLOAD >> 2] = (UINT32)QCOM_SCMI_NOT_FOUND;
             hw->scmiShmem[QCOM_SCMI_OFF_LENGTH >> 2] = 8u;
         } else {
@@ -424,7 +424,7 @@ static VOID fakeScmiRing(VOID *ctx)
     } else if (h.protocol == QCOM_SOC_SCMI_PROTO_PERF &&
                h.message == QCOM_SCMI_PERF_MSG_LEVEL_SET) {
         hw->scmiSetCalls++;
-        if (p1 < PIANO_THERMAL_CPU_DOMAINS) {
+        if (p1 < THERMAL_CPU_DOMAINS) {
             hw->scmiLastLevel[p1] = p2;
         }
         hw->scmiShmem[QCOM_SCMI_OFF_PAYLOAD >> 2] = 0u;
@@ -473,14 +473,14 @@ static void testStage0Inert(void)
     bootArgsStoreReset();
 
     CHECK(bindFakeAdapter(&adapter, &arb, TRUE, TRUE, TRUE) == TRUE);
-    piano_thermal_bind_ops(adapter.thermalOps());
-    CHECK(piano_thermal_init() == TRUE);
-    CHECK(piano_thermal_stage() == DRV_STAGE_INERT);
-    CHECK(piano_thermal_poll(1000ULL) == FALSE);
-    CHECK(piano_thermal_set_profile(THERMAL_PROFILE_POWER_SAVER) == FALSE);
-    CHECK(piano_thermal_snapshot(&snap) == TRUE);
+    thermal_bind_ops(adapter.thermalOps());
+    CHECK(thermal_init() == TRUE);
+    CHECK(thermal_stage() == DRV_STAGE_INERT);
+    CHECK(thermal_poll(1000ULL) == FALSE);
+    CHECK(thermal_set_profile(THERMAL_PROFILE_POWER_SAVER) == FALSE);
+    CHECK(thermal_snapshot(&snap) == TRUE);
     CHECK(snap.stage == DRV_STAGE_INERT);
-    CHECK(piano_thermal_snapshot(0) == FALSE);
+    CHECK(thermal_snapshot(0) == FALSE);
 
     CHECK(gHw.tsensReadCount == 0u);
     CHECK(gHw.tsensWriteCount == 0u);
@@ -489,7 +489,7 @@ static void testStage0Inert(void)
     CHECK(gHw.spmiObsWrites == 0u);
     CHECK(gHw.scmiWrites == 0u);
     CHECK(gHw.scmiDoorbells == 0u);
-    piano_thermal_bind_ops(0);
+    thermal_bind_ops(0);
 }
 
 static void testStage1SurveyReadOnly(void)
@@ -504,10 +504,10 @@ static void testStage1SurveyReadOnly(void)
     CHECK(bootArgsStoreInit("piano-thermal=1 piano-thermal-poll=500", "") == TRUE);
 
     CHECK(bindFakeAdapter(&adapter, &arb, TRUE, TRUE, TRUE) == TRUE);
-    piano_thermal_bind_ops(adapter.thermalOps());
-    CHECK(piano_thermal_init() == TRUE);
-    CHECK(piano_thermal_stage() == DRV_STAGE_SURVEY);
-    CHECK(piano_thermal_poll_period_ms() == 500u);
+    thermal_bind_ops(adapter.thermalOps());
+    CHECK(thermal_init() == TRUE);
+    CHECK(thermal_stage() == DRV_STAGE_SURVEY);
+    CHECK(thermal_poll_period_ms() == 500u);
     CHECK(gHw.tsensReadCount == kTsensTotalSensors);
     CHECK(gHw.srotReadCount == 8u); /* ver + ctrl for 4 controllers */
     CHECK(gHw.tsensWriteCount == 0u);
@@ -521,7 +521,7 @@ static void testStage1SurveyReadOnly(void)
     CHECK(arb.spmiLock.ownerTag == 0u);
     CHECK(arb.spmiLock.acquires == 1u); /* survey acquired & released 'THRM' lock */
 
-    CHECK(piano_thermal_snapshot(&snap) == TRUE);
+    CHECK(thermal_snapshot(&snap) == TRUE);
     CHECK(snap.adcSurveyed == TRUE);
     CHECK(snap.adcWritable == TRUE);
     CHECK(snap.scmiReady == TRUE);
@@ -537,18 +537,18 @@ static void testStage1SurveyReadOnly(void)
     CHECK(tsnap.hasBattTemp == FALSE);
 
     /* Repeated Stage 1 polls stay strictly read-only. */
-    CHECK(piano_thermal_poll(500000ULL) == TRUE);
+    CHECK(thermal_poll(500000ULL) == TRUE);
     CHECK(gHw.spmiChnlWrites == 0u);
     CHECK(gHw.scmiWrites == 0u);
     CHECK(gHw.scmiDoorbells == 0u);
-    CHECK(piano_thermal_set_profile(THERMAL_PROFILE_PERFORMANCE) == FALSE);
+    CHECK(thermal_set_profile(THERMAL_PROFILE_PERFORMANCE) == FALSE);
 
-    piano_thermal_reset();
-    CHECK(piano_thermal_stage() == DRV_STAGE_INERT);
+    thermal_reset();
+    CHECK(thermal_stage() == DRV_STAGE_INERT);
     CHECK(telemetryReadSnapshot(&tsnap) == TRUE);
     CHECK(tsnap.hasEaccTemp == FALSE && tsnap.hasPaccTemp == FALSE &&
           tsnap.hasGpuTemp == FALSE && tsnap.hasBattTemp == FALSE);
-    piano_thermal_bind_ops(0);
+    thermal_bind_ops(0);
 }
 
 static void testTsensGuardStalenessAndZones(void)
@@ -587,9 +587,9 @@ static void testTsensGuardStalenessAndZones(void)
     gHw.tsensRaw[2][1] = makeTsensRaw(-500, TRUE);
 
     CHECK(bindFakeAdapter(&adapter, &arb, FALSE, FALSE, FALSE) == TRUE);
-    piano_thermal_bind_ops(adapter.thermalOps());
-    CHECK(piano_thermal_init() == TRUE);
-    CHECK(piano_thermal_snapshot(&snap) == TRUE);
+    thermal_bind_ops(adapter.thermalOps());
+    CHECK(thermal_init() == TRUE);
+    CHECK(thermal_snapshot(&snap) == TRUE);
     CHECK(snap.hasEacc == FALSE && snap.eaccMc == 0);
     CHECK(snap.tsensBusErrors > 0u);
     CHECK(snap.hasPacc == TRUE && snap.paccMc == 52000);
@@ -611,17 +611,17 @@ static void testTsensGuardStalenessAndZones(void)
     gHw.tsensRaw[0][0] = 0xFFFFFFFFu;
     gHw.tsensRaw[0][13] = 0xFFFFFFFFu;
     gHw.tsensRaw[0][14] = 0xFFFFFFFFu;
-    CHECK(piano_thermal_poll(1000000ULL) == TRUE);
-    CHECK(piano_thermal_snapshot(&snap) == TRUE);
+    CHECK(thermal_poll(1000000ULL) == TRUE);
+    CHECK(thermal_snapshot(&snap) == TRUE);
     CHECK(snap.hasEacc == TRUE && snap.eaccMc == 48500);
 
     gHw.tsensRaw[0][12] = 0xFFFFFFFFu;
-    CHECK(piano_thermal_poll(3000000ULL) == TRUE); /* age = 2s <= 3s */
-    CHECK(piano_thermal_snapshot(&snap) == TRUE);
+    CHECK(thermal_poll(3000000ULL) == TRUE); /* age = 2s <= 3s */
+    CHECK(thermal_snapshot(&snap) == TRUE);
     CHECK(snap.hasEacc == TRUE && snap.eaccMc == 48500);
 
-    CHECK(piano_thermal_poll(5000000ULL) == TRUE); /* age = 4s > 3s -> stale */
-    CHECK(piano_thermal_snapshot(&snap) == TRUE);
+    CHECK(thermal_poll(5000000ULL) == TRUE); /* age = 4s > 3s -> stale */
+    CHECK(thermal_snapshot(&snap) == TRUE);
     CHECK(snap.hasEacc == FALSE && snap.eaccMc == 0);
     CHECK(snap.tsensStaleSensors > 0u);
     CHECK(telemetryReadSnapshot(&tsnap) == TRUE);
@@ -629,15 +629,15 @@ static void testTsensGuardStalenessAndZones(void)
 
     /* Backwards timestamp is treated as stale rather than accepted fresh. */
     gHw.tsensRaw[0][1] = makeTsensRaw(420, TRUE);
-    CHECK(piano_thermal_poll(10000000ULL) == TRUE);
-    CHECK(piano_thermal_snapshot(&snap) == TRUE);
+    CHECK(thermal_poll(10000000ULL) == TRUE);
+    CHECK(thermal_snapshot(&snap) == TRUE);
     CHECK(snap.hasEacc == TRUE && snap.eaccMc == 42000);
     gHw.tsensRaw[0][1] = 0xFFFFFFFFu;
-    CHECK(piano_thermal_poll(9000000ULL) == TRUE);
-    CHECK(piano_thermal_snapshot(&snap) == TRUE);
+    CHECK(thermal_poll(9000000ULL) == TRUE);
+    CHECK(thermal_snapshot(&snap) == TRUE);
     CHECK(snap.hasEacc == FALSE);
 
-    piano_thermal_bind_ops(0);
+    thermal_bind_ops(0);
 }
 
 static void testAdc5Gen3AndArbiter(void)
@@ -657,9 +657,9 @@ static void testAdc5Gen3AndArbiter(void)
     gHw.sdam[QCOM_ADC5_REG_EOC_STS] = QCOM_ADC5_EOC_CHANNEL0;
 
     CHECK(bindFakeAdapter(&adapter, &arb, TRUE, TRUE, TRUE) == TRUE);
-    piano_thermal_bind_ops(adapter.thermalOps());
-    CHECK(piano_thermal_init() == TRUE);
-    CHECK(piano_thermal_stage() == DRV_STAGE_INIT);
+    thermal_bind_ops(adapter.thermalOps());
+    CHECK(thermal_init() == TRUE);
+    CHECK(thermal_stage() == DRV_STAGE_INIT);
     CHECK(gHw.scmiDescribeCalls == 2u); /* Stage 2 discovers OPP domains 0 & 1 */
     CHECK(gHw.scmiSetCalls == 0u);      /* Stage 2 does ZERO LEVEL_SET throttling */
     CHECK(gHw.badSdamWrite == FALSE);
@@ -667,7 +667,7 @@ static void testAdc5Gen3AndArbiter(void)
     CHECK(gHw.adcConversions == BOARD_ADC_CORE_THERM_COUNT);
     CHECK(arb.spmiLock.ownerTag == 0u);
 
-    CHECK(piano_thermal_snapshot(&snap) == TRUE);
+    CHECK(thermal_snapshot(&snap) == TRUE);
     CHECK(snap.adcSurveyed == TRUE && snap.adcWritable == TRUE);
     CHECK(snap.hasBatt == TRUE);
     CHECK(snap.battMc >= 24000 && snap.battMc <= 26000);
@@ -701,11 +701,11 @@ static void testAdc5Gen3AndArbiter(void)
     telemetryReset();
     gHw.apidOwner[2] = 1u; /* owned by EE1, not AP EE0 */
     CHECK(bindFakeAdapter(&adapter, &arb, TRUE, TRUE, FALSE) == TRUE);
-    piano_thermal_bind_ops(adapter.thermalOps());
-    CHECK(piano_thermal_init() == TRUE);
+    thermal_bind_ops(adapter.thermalOps());
+    CHECK(thermal_init() == TRUE);
     CHECK(gHw.spmiChnlWrites == 0u);
     CHECK(gHw.adcConversions == 0u);
-    CHECK(piano_thermal_snapshot(&snap) == TRUE);
+    CHECK(thermal_snapshot(&snap) == TRUE);
     CHECK(snap.adcSurveyed == TRUE && snap.adcWritable == FALSE);
     CHECK(snap.hasBatt == FALSE);
     CHECK(snap.hasEacc == TRUE);
@@ -715,10 +715,10 @@ static void testAdc5Gen3AndArbiter(void)
     telemetryReset();
     gHw.sdam[QCOM_ADC5_REG_TYPE] = 0xFFu;
     CHECK(bindFakeAdapter(&adapter, &arb, TRUE, TRUE, FALSE) == TRUE);
-    piano_thermal_bind_ops(adapter.thermalOps());
-    CHECK(piano_thermal_init() == TRUE);
+    thermal_bind_ops(adapter.thermalOps());
+    CHECK(thermal_init() == TRUE);
     CHECK(gHw.spmiChnlWrites == 0u);
-    CHECK(piano_thermal_snapshot(&snap) == TRUE);
+    CHECK(thermal_snapshot(&snap) == TRUE);
     CHECK(snap.adcWritable == FALSE && snap.hasBatt == FALSE);
 
     /* 6. Write allowlist sanity check. */
@@ -730,7 +730,7 @@ static void testAdc5Gen3AndArbiter(void)
     CHECK(adcWriteOffsetAllowed(QCOM_ADC5_REG_CONV_ERR_CLR, 1u) == TRUE);
     CHECK(adcWriteOffsetAllowed(QCOM_ADC5_REG_CONV_REQ, 1u) == TRUE);
     CHECK(adcWriteOffsetAllowed(QCOM_ADC5_REG_DATA0, 2u) == FALSE);
-    piano_thermal_bind_ops(0);
+    thermal_bind_ops(0);
 }
 
 static void testStage3HysteresisCeilingsAndScmi(void)
@@ -743,60 +743,60 @@ static void testStage3HysteresisCeilingsAndScmi(void)
     telemetryReset();
     CHECK(bootArgsStoreInit("piano-thermal=3 piano-thermal-poll=1000", "") == TRUE);
     CHECK(bindFakeAdapter(&adapter, &arb, TRUE, TRUE, TRUE) == TRUE);
-    piano_thermal_bind_ops(adapter.thermalOps());
-    CHECK(piano_thermal_init() == TRUE);
-    CHECK(piano_thermal_stage() == DRV_STAGE_ACTIVE);
+    thermal_bind_ops(adapter.thermalOps());
+    CHECK(thermal_init() == TRUE);
+    CHECK(thermal_stage() == DRV_STAGE_ACTIVE);
 
     /* Normal (35 C, Balanced) -> GPU 1100 MHz, CPU max OPP (3000000 / 4000000). */
-    CHECK(piano_thermal_pressure() == THERMAL_PRESSURE_NORMAL);
-    CHECK(piano_thermal_gpu_ceiling_khz() == 1100000u);
+    CHECK(thermal_pressure() == THERMAL_PRESSURE_NORMAL);
+    CHECK(thermal_gpu_ceiling_khz() == 1100000u);
     CHECK(gHw.scmiLastLevel[0] == 3000000u);
     CHECK(gHw.scmiLastLevel[1] == 4000000u);
     const UINT32 callsAtNormal = gHw.scmiSetCalls;
     CHECK(callsAtNormal == 2u);
 
     /* Redundant poll at same temp suppresses extra LEVEL_SET calls. */
-    CHECK(piano_thermal_poll(1000000ULL) == TRUE);
+    CHECK(thermal_poll(1000000ULL) == TRUE);
     CHECK(gHw.scmiSetCalls == callsAtNormal);
 
     /* Moderate (80.5 C) -> GPU 734 MHz, CPU permille 800 -> d0 <= 2.4M (2M), d1 <= 3.2M (3M). */
     gHw.tsensRaw[0][1] = makeTsensRaw(805, TRUE);
-    CHECK(piano_thermal_poll(2000000ULL) == TRUE);
-    CHECK(piano_thermal_pressure() == THERMAL_PRESSURE_MODERATE);
-    CHECK(piano_thermal_gpu_ceiling_khz() == 734000u);
+    CHECK(thermal_poll(2000000ULL) == TRUE);
+    CHECK(thermal_pressure() == THERMAL_PRESSURE_MODERATE);
+    CHECK(thermal_gpu_ceiling_khz() == 734000u);
     CHECK(gHw.scmiLastLevel[0] == 2000000u);
     CHECK(gHw.scmiLastLevel[1] == 3000000u);
 
     /* Hysteresis deadband: drop to 75.0 C (>= 74.0 C release) -> MUST stay MODERATE! */
     gHw.tsensRaw[0][1] = makeTsensRaw(750, TRUE);
-    CHECK(piano_thermal_poll(3000000ULL) == TRUE);
-    CHECK(piano_thermal_pressure() == THERMAL_PRESSURE_MODERATE);
+    CHECK(thermal_poll(3000000ULL) == TRUE);
+    CHECK(thermal_pressure() == THERMAL_PRESSURE_MODERATE);
 
     /* Heavy (90.5 C) -> GPU 450 MHz, CPU permille 550 -> d0 <= 1.65M (1M), d1 <= 2.2M (2M). */
     gHw.tsensRaw[2][3] = makeTsensRaw(905, TRUE);
-    CHECK(piano_thermal_poll(4000000ULL) == TRUE);
-    CHECK(piano_thermal_pressure() == THERMAL_PRESSURE_HEAVY);
-    CHECK(piano_thermal_gpu_ceiling_khz() == 450000u);
+    CHECK(thermal_poll(4000000ULL) == TRUE);
+    CHECK(thermal_pressure() == THERMAL_PRESSURE_HEAVY);
+    CHECK(thermal_gpu_ceiling_khz() == 450000u);
     CHECK(gHw.scmiLastLevel[0] == 1000000u);
     CHECK(gHw.scmiLastLevel[1] == 2000000u);
 
     /* Deadband: 85.0 C (>= 83.0 C release) -> MUST stay HEAVY! */
     gHw.tsensRaw[2][3] = makeTsensRaw(850, TRUE);
-    CHECK(piano_thermal_poll(5000000ULL) == TRUE);
-    CHECK(piano_thermal_pressure() == THERMAL_PRESSURE_HEAVY);
+    CHECK(thermal_poll(5000000ULL) == TRUE);
+    CHECK(thermal_pressure() == THERMAL_PRESSURE_HEAVY);
 
     /* Critical (100.5 C) -> GPU 160 MHz, CPU permille 0 -> min OPP (384k / 1017k). */
     gHw.tsensRaw[1][2] = makeTsensRaw(1005, TRUE);
-    CHECK(piano_thermal_poll(6000000ULL) == TRUE);
-    CHECK(piano_thermal_pressure() == THERMAL_PRESSURE_CRITICAL);
-    CHECK(piano_thermal_gpu_ceiling_khz() == 160000u);
+    CHECK(thermal_poll(6000000ULL) == TRUE);
+    CHECK(thermal_pressure() == THERMAL_PRESSURE_CRITICAL);
+    CHECK(thermal_gpu_ceiling_khz() == 160000u);
     CHECK(gHw.scmiLastLevel[0] == 384000u);
     CHECK(gHw.scmiLastLevel[1] == 1017000u);
 
     /* Deadband: 95.0 C (>= 92.0 C release) -> MUST stay CRITICAL! */
     gHw.tsensRaw[1][2] = makeTsensRaw(950, TRUE);
-    CHECK(piano_thermal_poll(7000000ULL) == TRUE);
-    CHECK(piano_thermal_pressure() == THERMAL_PRESSURE_CRITICAL);
+    CHECK(thermal_poll(7000000ULL) == TRUE);
+    CHECK(thermal_pressure() == THERMAL_PRESSURE_CRITICAL);
 
     /* Fail-safe: lose all sensors while CRITICAL -> MUST stay CRITICAL! */
     for (UINT32 c = 0u; c < QCOM_SOC_TSENS_COUNT; ++c) {
@@ -804,10 +804,10 @@ static void testStage3HysteresisCeilingsAndScmi(void)
             gHw.tsensRaw[c][s] = 0xFFFFFFFFu;
         }
     }
-    CHECK(piano_thermal_poll(12000000ULL) == TRUE); /* past maxAge */
-    CHECK(piano_thermal_snapshot(&snap) == TRUE);
+    CHECK(thermal_poll(12000000ULL) == TRUE); /* past maxAge */
+    CHECK(thermal_snapshot(&snap) == TRUE);
     CHECK(snap.hasEacc == FALSE && snap.hasPacc == FALSE && snap.hasGpu == FALSE);
-    CHECK(piano_thermal_pressure() == THERMAL_PRESSURE_CRITICAL);
+    CHECK(thermal_pressure() == THERMAL_PRESSURE_CRITICAL);
 
     /* Step back down to 85 C -> HEAVY, 75 C -> MODERATE, 70 C -> NORMAL. */
     for (UINT32 c = 0u; c < QCOM_SOC_TSENS_COUNT; ++c) {
@@ -815,8 +815,8 @@ static void testStage3HysteresisCeilingsAndScmi(void)
             gHw.tsensRaw[c][s] = makeTsensRaw(850, TRUE);
         }
     }
-    CHECK(piano_thermal_poll(13000000ULL) == TRUE);
-    CHECK(piano_thermal_pressure() == THERMAL_PRESSURE_HEAVY);
+    CHECK(thermal_poll(13000000ULL) == TRUE);
+    CHECK(thermal_pressure() == THERMAL_PRESSURE_HEAVY);
 
     gHw.tsensRaw[0][1] = makeTsensRaw(750, TRUE);
     for (UINT32 c = 0u; c < QCOM_SOC_TSENS_COUNT; ++c) {
@@ -824,41 +824,41 @@ static void testStage3HysteresisCeilingsAndScmi(void)
             gHw.tsensRaw[c][s] = makeTsensRaw(750, TRUE);
         }
     }
-    CHECK(piano_thermal_poll(14000000ULL) == TRUE);
-    CHECK(piano_thermal_pressure() == THERMAL_PRESSURE_MODERATE);
+    CHECK(thermal_poll(14000000ULL) == TRUE);
+    CHECK(thermal_pressure() == THERMAL_PRESSURE_MODERATE);
 
     for (UINT32 c = 0u; c < QCOM_SOC_TSENS_COUNT; ++c) {
         for (UINT32 s = 0u; s < QCOM_TSENS_MAX_SENSORS; ++s) {
             gHw.tsensRaw[c][s] = makeTsensRaw(700, TRUE);
         }
     }
-    CHECK(piano_thermal_poll(15000000ULL) == TRUE);
-    CHECK(piano_thermal_pressure() == THERMAL_PRESSURE_NORMAL);
-    CHECK(piano_thermal_gpu_ceiling_khz() == 1100000u);
+    CHECK(thermal_poll(15000000ULL) == TRUE);
+    CHECK(thermal_pressure() == THERMAL_PRESSURE_NORMAL);
+    CHECK(thermal_gpu_ceiling_khz() == 1100000u);
 
     /* Profile override: POWER_SAVER caps GPU at 650 MHz and CPU at 600 permille. */
-    CHECK(piano_thermal_set_profile(THERMAL_PROFILE_POWER_SAVER) == TRUE);
-    CHECK(piano_thermal_profile() == THERMAL_PROFILE_POWER_SAVER);
-    CHECK(piano_thermal_gpu_ceiling_khz() == 650000u);
+    CHECK(thermal_set_profile(THERMAL_PROFILE_POWER_SAVER) == TRUE);
+    CHECK(thermal_profile() == THERMAL_PROFILE_POWER_SAVER);
+    CHECK(thermal_gpu_ceiling_khz() == 650000u);
     CHECK(gHw.scmiLastLevel[0] == 1000000u); /* 60% of 3M = 1.8M -> 1M */
     CHECK(gHw.scmiLastLevel[1] == 2000000u); /* 60% of 4M = 2.4M -> 2M */
 
-    CHECK(piano_thermal_set_profile(THERMAL_PROFILE_PERFORMANCE) == TRUE);
-    CHECK(piano_thermal_gpu_ceiling_khz() == 1100000u);
+    CHECK(thermal_set_profile(THERMAL_PROFILE_PERFORMANCE) == TRUE);
+    CHECK(thermal_gpu_ceiling_khz() == 1100000u);
     CHECK(gHw.scmiLastLevel[0] == 3000000u);
     CHECK(gHw.scmiLastLevel[1] == 4000000u);
-    CHECK(piano_thermal_set_profile((ThermalProfile)3) == FALSE);
+    CHECK(thermal_set_profile((ThermalProfile)3) == FALSE);
 
     /* XO thermistor passive floor (>= 88 C -> MODERATE, >= 90 C -> HEAVY, < 80 C release). */
     gHw.adcCodeByCh[kAdcXoIndex] = ratiometricCodeForOhms(7409ULL, QCOM_ADC5_FULL_SCALE_GEN3,
                                                           QCOM_ADC5_PULL_UP_OHMS); /* ~112 C -> HEAVY */
-    CHECK(piano_thermal_poll(16000000ULL) == TRUE);
-    CHECK(piano_thermal_pressure() == THERMAL_PRESSURE_HEAVY);
+    CHECK(thermal_poll(16000000ULL) == TRUE);
+    CHECK(thermal_pressure() == THERMAL_PRESSURE_HEAVY);
     gHw.adcCodeByCh[kAdcXoIndex] = ratiometricCodeForOhms(100000ULL, QCOM_ADC5_FULL_SCALE_GEN3,
                                                           QCOM_ADC5_PULL_UP_OHMS); /* ~25 C */
     /* Note 0x4000/2 = 0x2000 (not 0x8000). Verify release back to NORMAL. */
-    CHECK(piano_thermal_poll(17000000ULL) == TRUE);
-    CHECK(piano_thermal_pressure() == THERMAL_PRESSURE_NORMAL);
+    CHECK(thermal_poll(17000000ULL) == TRUE);
+    CHECK(thermal_pressure() == THERMAL_PRESSURE_NORMAL);
 
     /* Pure stepPressure helper matrix */
     CHECK(stepPressure(THERMAL_PRESSURE_NORMAL, 88000, FALSE, 88500, TRUE) ==
@@ -876,15 +876,15 @@ static void testStage3HysteresisCeilingsAndScmi(void)
 
     /* Param switch bounds: valid 250 / 5000, out-of-range falls back to 1000. */
     CHECK(bootArgsStoreInit("piano-thermal=1 piano-thermal-poll=250", "") == TRUE);
-    CHECK(piano_thermal_init() == TRUE && piano_thermal_poll_period_ms() == 250u);
+    CHECK(thermal_init() == TRUE && thermal_poll_period_ms() == 250u);
     CHECK(bootArgsStoreInit("piano-thermal=1 piano-thermal-poll=5000", "") == TRUE);
-    CHECK(piano_thermal_init() == TRUE && piano_thermal_poll_period_ms() == 5000u);
+    CHECK(thermal_init() == TRUE && thermal_poll_period_ms() == 5000u);
     CHECK(bootArgsStoreInit("piano-thermal=1 piano-thermal-poll=100", "") == TRUE);
-    CHECK(piano_thermal_init() == TRUE && piano_thermal_poll_period_ms() == 1000u);
+    CHECK(thermal_init() == TRUE && thermal_poll_period_ms() == 1000u);
     CHECK(bootArgsStoreInit("piano-thermal=1 piano-thermal-poll=9999", "") == TRUE);
-    CHECK(piano_thermal_init() == TRUE && piano_thermal_poll_period_ms() == 1000u);
+    CHECK(thermal_init() == TRUE && thermal_poll_period_ms() == 1000u);
 
-    piano_thermal_bind_ops(0);
+    thermal_bind_ops(0);
 }
 
 static void testAdapterMmioBoundsAndReadOnly(void)
@@ -916,9 +916,9 @@ static void testAdapterMmioBoundsAndReadOnly(void)
 
     /* Missing readTsensStatus handled cleanly when ops == NULL. */
     CHECK(bootArgsStoreInit("piano-thermal=1", "") == TRUE);
-    piano_thermal_bind_ops(0);
-    CHECK(piano_thermal_init() == FALSE);
-    CHECK(piano_thermal_stage() == DRV_STAGE_INERT);
+    thermal_bind_ops(0);
+    CHECK(thermal_init() == FALSE);
+    CHECK(thermal_stage() == DRV_STAGE_INERT);
 }
 
 int main(void)

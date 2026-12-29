@@ -10,7 +10,7 @@
 #include "DmaContract.h"
 #include "arbiter/QcomBusArbiter.h"
 
-namespace piano {
+namespace ufsstorage {
 namespace ufs {
 
 namespace {
@@ -145,10 +145,10 @@ BOOL UfsHwAdapter::fillPlatformOps(UfsPlatformOps *ops)
 
 BOOL ufsHwSidBankAllowed(UINT16 sid, UINT32 bankIndex)
 {
-    if (sid != (UINT16)QCOM_ARBITER_PIANO_UFS_SID) {
+    if (sid != (UINT16)QCOM_ARBITER_UFS_SID) {
         return (BOOL)0;
     }
-    return qcomArbiterUfsBankAllowed(QCOM_ARBITER_PIANO_UFS_SID, bankIndex);
+    return qcomArbiterUfsBankAllowed(QCOM_ARBITER_UFS_SID, bankIndex);
 }
 
 BOOL ufsHwDmaSpanAllowed(const UfsHwDmaSpan *span)
@@ -165,4 +165,4 @@ BOOL ufsHwDmaSpanAllowed(const UfsHwDmaSpan *span)
 }
 
 } /* namespace ufs */
-} /* namespace piano */
+} /* namespace ufsstorage */

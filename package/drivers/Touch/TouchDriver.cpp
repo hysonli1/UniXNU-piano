@@ -34,11 +34,11 @@ struct TouchDriverState {
     BOOL firmwareValid;
     BOOL downloaded;
     BOOL calibrated;
-    piano_touch::Nt36532Chip chip;
-    piano_touch::TouchFirmwareImage image;
-    piano_touch::TouchFirmwareInfo firmware;
-    piano_touch::TouchMatrixState matrix;
-    piano_touch::TouchTracker tracker;
+    touch::Nt36532Chip chip;
+    touch::TouchFirmwareImage image;
+    touch::TouchFirmwareInfo firmware;
+    touch::TouchMatrixState matrix;
+    touch::TouchTracker tracker;
     UINT8 tx[kTouchTxBytes];
     UINT8 rx[kTouchRxBytes];
     UINT8 latestReport[kTouchReportBytes];
@@ -91,7 +91,7 @@ VOID touchZero(VOID *p, UINTN bytes)
     }
 }
 
-VOID touchConfigureChip(piano_touch::Nt36532Chip &chip)
+VOID touchConfigureChip(touch::Nt36532Chip &chip)
 {
     chip.bus.ctx = gTouch.ops.ctx;
     chip.bus.xfer = &touchSpiXfer;
@@ -114,46 +114,46 @@ VOID touchConfigureChip(piano_touch::Nt36532Chip &chip)
 
 VOID touchEmptyReport(VOID)
 {
-    piano_touch::TouchScreenSlot slots[piano_touch::kScreenSlots];
-    for (UINT32 i = 0u; i < piano_touch::kScreenSlots; ++i) {
+    touch::TouchScreenSlot slots[touch::kScreenSlots];
+    for (UINT32 i = 0u; i < touch::kScreenSlots; ++i) {
         slots[i].flags = 0u;
         slots[i].contact = 0u;
         slots[i].x = 0u;
         slots[i].y = 0u;
     }
-    piano_touch::screenReport(slots, gTouch.latestReport);
+    touch::screenReport(slots, gTouch.latestReport);
     gTouch.reportLen = kTouchReportBytes;
 }
 
-VOID touchPublishReport(const piano_touch::TouchTracker &tr)
+VOID touchPublishReport(const touch::TouchTracker &tr)
 {
-    piano_touch::TouchScreenSlot slots[piano_touch::kScreenSlots];
-    for (UINT32 i = 0u; i < piano_touch::kScreenSlots; ++i) {
+    touch::TouchScreenSlot slots[touch::kScreenSlots];
+    for (UINT32 i = 0u; i < touch::kScreenSlots; ++i) {
         slots[i].flags = 0u;
         slots[i].contact = 0u;
         slots[i].x = 0u;
         slots[i].y = 0u;
     }
     UINT32 out = 0u;
-    for (UINT32 s = 0u; s < piano_touch::kTrackMaxTracks && out < piano_touch::kScreenSlots; ++s) {
-        const piano_touch::TouchTrack &t = tr.t[s];
-        if (t.state != piano_touch::TouchTrackState::active || t.palm) {
+    for (UINT32 s = 0u; s < touch::kTrackMaxTracks && out < touch::kScreenSlots; ++s) {
+        const touch::TouchTrack &t = tr.t[s];
+        if (t.state != touch::TouchTrackState::active || t.palm) {
             continue;
         }
-        slots[out].flags = (UINT8)(piano_touch::kSlotTip | piano_touch::kSlotInRange |
-                                   piano_touch::kSlotValid);
+        slots[out].flags = (UINT8)(touch::kSlotTip | touch::kSlotInRange |
+                                   touch::kSlotValid);
         slots[out].contact = (UINT8)(out + 1u); /* 1..8, 0 = empty */
-        slots[out].x = piano_touch::screenScale(t.x, piano_touch::kMatrixPanelW);
-        slots[out].y = piano_touch::screenScale(t.y, piano_touch::kMatrixPanelH);
+        slots[out].x = touch::screenScale(t.x, touch::kMatrixPanelW);
+        slots[out].y = touch::screenScale(t.y, touch::kMatrixPanelH);
         ++out;
     }
-    piano_touch::screenReport(slots, gTouch.latestReport);
+    touch::screenReport(slots, gTouch.latestReport);
     gTouch.reportLen = kTouchReportBytes;
 }
 
-VOID touchMatrixConfig(piano_touch::TouchMatrixConfig &cfg)
+VOID touchMatrixConfig(touch::TouchMatrixConfig &cfg)
 {
-    cfg = piano_touch::touchMatrixDefaultConfig();
+    cfg = touch::touchMatrixDefaultConfig();
     cfg.flipX = ((gTouch.flipMask & 1u) != 0u) ? TRUE : FALSE;
     cfg.flipY = ((gTouch.flipMask & 2u) != 0u) ? TRUE : FALSE;
 }
@@ -162,12 +162,12 @@ VOID touchMatrixConfig(piano_touch::TouchMatrixConfig &cfg)
 
 extern "C" {
 
-VOID piano_touch_reset(VOID)
+VOID touch_reset(VOID)
 {
     touchZero(&gTouch, sizeof(gTouch));
 }
 
-VOID piano_touch_bind_ops(const TouchPlatformOps *ops)
+VOID touch_bind_ops(const TouchPlatformOps *ops)
 {
     if (ops == 0) {
         touchZero(&gTouch.ops, sizeof(gTouch.ops));
@@ -178,27 +178,27 @@ VOID piano_touch_bind_ops(const TouchPlatformOps *ops)
     gTouch.opsBound = TRUE;
 }
 
-DriverStage piano_touch_stage(VOID)
+DriverStage touch_stage(VOID)
 {
     return gTouch.stage;
 }
 
-UINT32 piano_touch_native_mode(VOID)
+UINT32 touch_native_mode(VOID)
 {
     return gTouch.nativeMode;
 }
 
-UINT32 piano_touch_flip_mask(VOID)
+UINT32 touch_flip_mask(VOID)
 {
     return gTouch.flipMask;
 }
 
-PanelVariant piano_touch_panel_variant(VOID)
+PanelVariant touch_panel_variant(VOID)
 {
     return gTouch.panel;
 }
 
-BOOL piano_touch_init(VOID)
+BOOL touch_init(VOID)
 {
     TouchPlatformOps savedOps = gTouch.ops;
     const BOOL savedBound = gTouch.opsBound;
@@ -237,7 +237,7 @@ BOOL piano_touch_init(VOID)
     touchConfigureChip(gTouch.chip);
 
     /* Trim-ID identify (engine reset + 3 hardware tables). */
-    if (piano_touch::ntIdentify(gTouch.chip) != piano_touch::kTouchOk) {
+    if (touch::ntIdentify(gTouch.chip) != touch::kTouchOk) {
         return FALSE;
     }
     gTouch.identified = TRUE;
@@ -252,17 +252,17 @@ BOOL piano_touch_init(VOID)
     if (gTouch.ops.firmwareData == 0) {
         return FALSE;
     }
-    if (piano_touch::validateFirmwareImage(gTouch.ops.firmwareData, gTouch.ops.firmwareBytes,
-                                           &gTouch.firmware) != piano_touch::kTouchOk) {
+    if (touch::validateFirmwareImage(gTouch.ops.firmwareData, gTouch.ops.firmwareBytes,
+                                           &gTouch.firmware) != touch::kTouchOk) {
         return FALSE;
     }
     gTouch.firmwareValid = TRUE;
-    if (piano_touch::parseImage(gTouch.ops.firmwareData, gTouch.ops.firmwareBytes,
-                                gTouch.image) != piano_touch::kTouchOk) {
+    if (touch::parseImage(gTouch.ops.firmwareData, gTouch.ops.firmwareBytes,
+                                gTouch.image) != touch::kTouchOk) {
         return FALSE;
     }
-    if (piano_touch::ntDownload(gTouch.chip, gTouch.image, gTouch.ops.firmwareData,
-                                gTouch.ops.firmwareBytes) != piano_touch::kTouchOk) {
+    if (touch::ntDownload(gTouch.chip, gTouch.image, gTouch.ops.firmwareData,
+                                gTouch.ops.firmwareBytes) != touch::kTouchOk) {
         return FALSE;
     }
     gTouch.downloaded = TRUE;
@@ -270,7 +270,7 @@ BOOL piano_touch_init(VOID)
 
     /* Start: payload length, firmware info, calibration wait (0xa3), then the three
      * host commands (stylus off, idle baseline update, operating mode 2). */
-    if (piano_touch::ntStart(gTouch.chip, TRUE, 2u, TRUE) != piano_touch::kTouchOk) {
+    if (touch::ntStart(gTouch.chip, TRUE, 2u, TRUE) != touch::kTouchOk) {
         return FALSE;
     }
     gTouch.calibrated = (gTouch.chip.calibrated != 0u) ? TRUE : FALSE;
@@ -284,66 +284,66 @@ BOOL piano_touch_init(VOID)
     }
 
     /* ACTIVE: arm the matrix and tracker, publish an empty report (ID 1). */
-    piano_touch::TouchMatrixConfig mcfg;
+    touch::TouchMatrixConfig mcfg;
     touchMatrixConfig(mcfg);
-    piano_touch::matrixReset(gTouch.matrix, mcfg);
-    piano_touch::TouchTrackerConfig tcfg = piano_touch::touchTrackerDefaultConfig();
-    piano_touch::trackerReset(gTouch.tracker, tcfg);
+    touch::matrixReset(gTouch.matrix, mcfg);
+    touch::TouchTrackerConfig tcfg = touch::touchTrackerDefaultConfig();
+    touch::trackerReset(gTouch.tracker, tcfg);
     touchEmptyReport();
     gTouch.initialized = TRUE;
     return TRUE;
 }
 
-BOOL piano_touch_process_frame(const UINT8 *thpBlock, UINT32 blockLen, UINT64 nowMs)
+BOOL touch_process_frame(const UINT8 *thpBlock, UINT32 blockLen, UINT64 nowMs)
 {
     if (gTouch.stage != DRV_STAGE_ACTIVE || !gTouch.initialized) {
         return FALSE;
     }
-    if (thpBlock == 0 || blockLen < piano_touch::kTouchTransportBytes) {
+    if (thpBlock == 0 || blockLen < touch::kTouchTransportBytes) {
         return FALSE;
     }
     if (gTouch.haveNow && nowMs < gTouch.lastNowMs) {
         return FALSE; /* backwards timestamp: reject without corrupting state */
     }
 
-    const piano_touch::TouchFrameKind kind = piano_touch::ntFrameKind(thpBlock);
-    if (kind == piano_touch::TouchFrameKind::handshake) {
+    const touch::TouchFrameKind kind = touch::ntFrameKind(thpBlock);
+    if (kind == touch::TouchFrameKind::handshake) {
         gTouch.lastNowMs = nowMs;
         gTouch.haveNow = TRUE;
         ++gTouch.framesHandshake;
         ++gTouch.irqFrames;
         return TRUE;
     }
-    if (kind == piano_touch::TouchFrameKind::watchdog) {
+    if (kind == touch::TouchFrameKind::watchdog) {
         /* The controller restarted its touch MCU: lift contacts and re-arm learning. */
         gTouch.lastNowMs = nowMs;
         gTouch.haveNow = TRUE;
         ++gTouch.framesWatchdog;
         ++gTouch.irqFrames;
-        piano_touch::trackerCancel(gTouch.tracker);
-        piano_touch::TouchMatrixConfig mcfg;
+        touch::trackerCancel(gTouch.tracker);
+        touch::TouchMatrixConfig mcfg;
         touchMatrixConfig(mcfg);
-        piano_touch::matrixReset(gTouch.matrix, mcfg);
+        touch::matrixReset(gTouch.matrix, mcfg);
         touchEmptyReport();
         return TRUE;
     }
 
-    const UINT32 packetLen = blockLen - piano_touch::kTouchTransportBytes;
-    const UINT8 *packet = thpBlock + piano_touch::kTouchTransportBytes;
-    const piano_touch::TouchFeed feed = piano_touch::matrixFeed(gTouch.matrix, packet, packetLen);
-    if (feed == piano_touch::TouchFeed::badChecksum) {
+    const UINT32 packetLen = blockLen - touch::kTouchTransportBytes;
+    const UINT8 *packet = thpBlock + touch::kTouchTransportBytes;
+    const touch::TouchFeed feed = touch::matrixFeed(gTouch.matrix, packet, packetLen);
+    if (feed == touch::TouchFeed::badChecksum) {
         ++gTouch.framesBad;
         return FALSE;
     }
-    if (feed == piano_touch::TouchFeed::skipped) {
+    if (feed == touch::TouchFeed::skipped) {
         return FALSE;
     }
     gTouch.lastNowMs = nowMs;
     gTouch.haveNow = TRUE;
     ++gTouch.framesOk;
     ++gTouch.irqFrames;
-    if (feed == piano_touch::TouchFeed::decoded) {
-        (void)piano_touch::trackerUpdate(gTouch.tracker, gTouch.matrix.points,
+    if (feed == touch::TouchFeed::decoded) {
+        (void)touch::trackerUpdate(gTouch.tracker, gTouch.matrix.points,
                                          gTouch.matrix.pointCount, nowMs);
         gTouch.lastFrameNo = gTouch.matrix.lastFrameNo;
         touchPublishReport(gTouch.tracker);
@@ -351,7 +351,7 @@ BOOL piano_touch_process_frame(const UINT8 *thpBlock, UINT32 blockLen, UINT64 no
     return TRUE;
 }
 
-BOOL piano_touch_latest_hid_report(UINT8 outReport[49], UINT32 *outLen)
+BOOL touch_latest_hid_report(UINT8 outReport[49], UINT32 *outLen)
 {
     if (outLen != 0) {
         *outLen = 0u;

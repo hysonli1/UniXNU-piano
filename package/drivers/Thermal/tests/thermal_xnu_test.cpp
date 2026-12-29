@@ -121,7 +121,7 @@ static void testXnuStage0(void)
 {
     IOService provider;
     SInt32 score = 999;
-    PianoThermalService *svc;
+    ThermalService *svc;
 
     resetFakeWindows(360);
     telemetryReset();
@@ -129,7 +129,7 @@ static void testXnuStage0(void)
     archTimerHostSetTicks(0u);
     addAll14Windows(&provider);
 
-    svc = new PianoThermalService();
+    svc = new ThermalService();
     CHECK(svc->init() == true);
     provider.mockResetMapCount();
     CHECK(svc->probe(&provider, &score) == nullptr);
@@ -137,7 +137,7 @@ static void testXnuStage0(void)
     CHECK(svc->start(&provider) == false);
     CHECK(provider.mockMapCount() == 0u);
     CHECK(svc->mockRegistered() == false);
-    CHECK(piano_thermal_stage() == DRV_STAGE_INERT);
+    CHECK(thermal_stage() == DRV_STAGE_INERT);
     svc->release();
     provider.free();
 }
@@ -149,7 +149,7 @@ static void testXnuStage1All14Windows(void)
     BOOL found = FALSE;
     TelemetrySnapshot tsnap = {};
     UINT32 prof = (UINT32)THERMAL_PROFILE_POWER_SAVER;
-    PianoThermalService *svc;
+    ThermalService *svc;
 
     resetFakeWindows(415);
     telemetryReset();
@@ -157,7 +157,7 @@ static void testXnuStage1All14Windows(void)
     CHECK(bootArgsStoreInit("piano-thermal=1 piano-thermal-poll=500", "") == TRUE);
     addAll14Windows(&provider);
 
-    svc = new PianoThermalService();
+    svc = new ThermalService();
     CHECK(svc->init() == true);
     CHECK(svc->probe(&provider, &score) == svc && score == 1000);
     provider.mockResetMapCount();
@@ -171,17 +171,17 @@ static void testXnuStage1All14Windows(void)
     CHECK(svc->hwAdapter()->adcEe0Owned() == FALSE);
     CHECK(svc->hwAdapter()->scmiDoorbells() == 0u);
     CHECK(gSpmiChnls[QCOM_SPMI_CH_CMD >> 2] == 0u);
-    CHECK(gCpucpTx[pianothermal::kCpucpDoorbellOffset >> 2] == 0u);
+    CHECK(gCpucpTx[thermal::kCpucpDoorbellOffset >> 2] == 0u);
 
     CHECK(propU32(svc, CROSS_PROP_THERMAL_STATE, &found) == (UINT32)THERMAL_PRESSURE_NORMAL &&
           found == TRUE);
-    CHECK(propU32(svc, PIANO_PROP_THERMAL_POLL_MS, &found) == 500u && found == TRUE);
-    CHECK(propU32(svc, PIANO_PROP_THERMAL_VALID_MASK, &found) ==
-          (PIANO_THERMAL_VALID_EACC | PIANO_THERMAL_VALID_PACC | PIANO_THERMAL_VALID_GPU) &&
+    CHECK(propU32(svc, PROP_THERMAL_POLL_MS, &found) == 500u && found == TRUE);
+    CHECK(propU32(svc, PROP_THERMAL_VALID_MASK, &found) ==
+          (THERMAL_VALID_EACC | THERMAL_VALID_PACC | THERMAL_VALID_GPU) &&
           found == TRUE);
-    CHECK(propU32(svc, PIANO_PROP_THERMAL_TEMP_EACC, &found) == 41500u && found == TRUE);
-    CHECK(propU32(svc, PIANO_PROP_THERMAL_TEMP_PACC, &found) == 41500u && found == TRUE);
-    CHECK(propU32(svc, PIANO_PROP_THERMAL_TEMP_GPU, &found) == 41500u && found == TRUE);
+    CHECK(propU32(svc, PROP_THERMAL_TEMP_EACC, &found) == 41500u && found == TRUE);
+    CHECK(propU32(svc, PROP_THERMAL_TEMP_PACC, &found) == 41500u && found == TRUE);
+    CHECK(propU32(svc, PROP_THERMAL_TEMP_GPU, &found) == 41500u && found == TRUE);
     CHECK(svc->callPlatformFunction(CROSS_PFN_THERMAL_PROFILE, false, &prof, 0, 0, 0) ==
           kIOReturnNotReady);
     CHECK(telemetryReadSnapshot(&tsnap) == TRUE);
@@ -189,7 +189,7 @@ static void testXnuStage1All14Windows(void)
     CHECK(tsnap.hasBattTemp == FALSE);
 
     svc->stop(&provider);
-    CHECK(piano_thermal_stage() == DRV_STAGE_INERT);
+    CHECK(thermal_stage() == DRV_STAGE_INERT);
     svc->release();
     provider.free();
 }
@@ -198,7 +198,7 @@ static void testXnuStage2DegradedFallback(void)
 {
     IOService provider;
     UINT32 prof = (UINT32)THERMAL_PROFILE_PERFORMANCE;
-    PianoThermalService *svc;
+    ThermalService *svc;
 
     resetFakeWindows(380);
     telemetryReset();
@@ -206,10 +206,10 @@ static void testXnuStage2DegradedFallback(void)
     CHECK(bootArgsStoreInit("piano-thermal=2", "") == TRUE);
     addAll14Windows(&provider);
 
-    svc = new PianoThermalService();
+    svc = new ThermalService();
     CHECK(svc->init() == true);
     CHECK(svc->start(&provider) == true);
-    CHECK(piano_thermal_stage() == DRV_STAGE_INIT);
+    CHECK(thermal_stage() == DRV_STAGE_INIT);
     CHECK(svc->hwAdapter()->adcEe0Owned() == FALSE);
     CHECK(gSpmiChnls[QCOM_SPMI_CH_CMD >> 2] == 0u);
     CHECK(svc->callPlatformFunction(CROSS_PFN_THERMAL_PROFILE, false, &prof, 0, 0, 0) ==
@@ -227,7 +227,7 @@ static void testXnuStage3ControlAndFailure(void)
     TelemetrySnapshot tsnap = {};
     UINT32 prof = 0u;
     OSSymbol *sym = nullptr;
-    PianoThermalService *svc;
+    ThermalService *svc;
 
     resetFakeWindows(350);
     telemetryReset();
@@ -235,30 +235,30 @@ static void testXnuStage3ControlAndFailure(void)
     CHECK(bootArgsStoreInit("piano-thermal=3 piano-thermal-poll=1000", "") == TRUE);
     addTsensWindows(&provider); /* optional SPMI/SCMI omitted */
 
-    svc = new PianoThermalService();
+    svc = new ThermalService();
     CHECK(svc->init() == true);
     CHECK(svc->start(&provider) == true);
     CHECK(provider.mockMapCount() == 8u);
-    CHECK(piano_thermal_stage() == DRV_STAGE_ACTIVE);
+    CHECK(thermal_stage() == DRV_STAGE_ACTIVE);
 
     /* Ramp 35 -> 82 (MODERATE) -> 92 (HEAVY) -> 101 (CRITICAL) -> 70 (NORMAL). */
     gTm[0][(QCOM_TSENS_STATUS_BASE + 4u * 1u) >> 2] = tsensWord(820);
     CHECK(svc->pollOnce(1000000ULL) == true);
     CHECK(propU32(svc, CROSS_PROP_THERMAL_STATE, &found) ==
           (UINT32)THERMAL_PRESSURE_MODERATE && found == TRUE);
-    CHECK(propU32(svc, PIANO_PROP_THERMAL_GPU_CEILING, &found) == 734000u && found == TRUE);
+    CHECK(propU32(svc, PROP_THERMAL_GPU_CEILING, &found) == 734000u && found == TRUE);
 
     gTm[2][(QCOM_TSENS_STATUS_BASE + 4u * 1u) >> 2] = tsensWord(920);
     CHECK(svc->pollOnce(2000000ULL) == true);
     CHECK(propU32(svc, CROSS_PROP_THERMAL_STATE, &found) ==
           (UINT32)THERMAL_PRESSURE_HEAVY && found == TRUE);
-    CHECK(propU32(svc, PIANO_PROP_THERMAL_GPU_CEILING, &found) == 450000u && found == TRUE);
+    CHECK(propU32(svc, PROP_THERMAL_GPU_CEILING, &found) == 450000u && found == TRUE);
 
     gTm[1][(QCOM_TSENS_STATUS_BASE + 4u * 1u) >> 2] = tsensWord(1010);
     CHECK(svc->pollOnce(3000000ULL) == true);
     CHECK(propU32(svc, CROSS_PROP_THERMAL_STATE, &found) ==
           (UINT32)THERMAL_PRESSURE_CRITICAL && found == TRUE);
-    CHECK(propU32(svc, PIANO_PROP_THERMAL_GPU_CEILING, &found) == 160000u && found == TRUE);
+    CHECK(propU32(svc, PROP_THERMAL_GPU_CEILING, &found) == 160000u && found == TRUE);
 
     for (UINT32 c = 0u; c < QCOM_SOC_TSENS_COUNT; ++c) {
         for (UINT32 s = 0u; s < QCOM_TSENS_MAX_SENSORS; ++s) {
@@ -273,16 +273,16 @@ static void testXnuStage3ControlAndFailure(void)
     prof = (UINT32)THERMAL_PROFILE_POWER_SAVER;
     CHECK(svc->callPlatformFunction(CROSS_PFN_THERMAL_PROFILE, false, &prof, 0, 0, 0) ==
           kIOReturnSuccess);
-    CHECK(propU32(svc, PIANO_PROP_THERMAL_PROFILE, &found) ==
+    CHECK(propU32(svc, PROP_THERMAL_PROFILE, &found) ==
           (UINT32)THERMAL_PROFILE_POWER_SAVER && found == TRUE);
-    CHECK(propU32(svc, PIANO_PROP_THERMAL_GPU_CEILING, &found) == 650000u && found == TRUE);
+    CHECK(propU32(svc, PROP_THERMAL_GPU_CEILING, &found) == 650000u && found == TRUE);
 
     sym = OSSymbol::withCString(CROSS_PFN_THERMAL_PROFILE);
     CHECK(sym != nullptr);
     prof = (UINT32)THERMAL_PROFILE_PERFORMANCE;
     CHECK(svc->callPlatformFunction(sym, false, &prof, 0, 0, 0) == kIOReturnSuccess);
     sym->release();
-    CHECK(propU32(svc, PIANO_PROP_THERMAL_GPU_CEILING, &found) == 1100000u && found == TRUE);
+    CHECK(propU32(svc, PROP_THERMAL_GPU_CEILING, &found) == 1100000u && found == TRUE);
 
     prof = 9u;
     CHECK(svc->callPlatformFunction(CROSS_PFN_THERMAL_PROFILE, false, &prof, 0, 0, 0) ==
@@ -297,13 +297,13 @@ static void testXnuStage3ControlAndFailure(void)
         gTm[0][(QCOM_TSENS_STATUS_BASE + 4u * s) >> 2] = 0xFFFFFFFFu;
     }
     CHECK(svc->pollOnce(9000000ULL) == true);
-    CHECK((propU32(svc, PIANO_PROP_THERMAL_VALID_MASK, &found) & PIANO_THERMAL_VALID_EACC) ==
+    CHECK((propU32(svc, PROP_THERMAL_VALID_MASK, &found) & THERMAL_VALID_EACC) ==
           0u && found == TRUE);
     CHECK(telemetryReadSnapshot(&tsnap) == TRUE);
     CHECK(tsnap.hasEaccTemp == FALSE);
 
     svc->stop(&provider);
-    CHECK(piano_thermal_stage() == DRV_STAGE_INERT);
+    CHECK(thermal_stage() == DRV_STAGE_INERT);
     CHECK(telemetryReadSnapshot(&tsnap) == TRUE);
     CHECK(tsnap.hasPaccTemp == FALSE && tsnap.hasGpuTemp == FALSE);
     prof = (UINT32)THERMAL_PROFILE_BALANCED;
@@ -318,7 +318,7 @@ static void testXnuStage3ControlAndFailure(void)
     CHECK(bootArgsStoreInit("piano-thermal=1", "") == TRUE);
     static UINT32 tiny[16];
     addWindow(&badProvider, 0u, tiny, sizeof(tiny), QCOM_SOC_TSENS0_TM_BASE);
-    svc = new PianoThermalService();
+    svc = new ThermalService();
     CHECK(svc->init() == true);
     badProvider.mockResetMapCount();
     CHECK(svc->start(&badProvider) == false);

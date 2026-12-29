@@ -23,15 +23,15 @@
  * Pure freestanding C++20: zero heap, zero float, zero static constructors, zero IOKit.
  */
 #pragma once
-#ifndef PIANO_SC8541_SAFETY_H
-#define PIANO_SC8541_SAFETY_H
+#ifndef SC8541_SAFETY_H
+#define SC8541_SAFETY_H
 
 #include "types.h"
 #include "PowerBatteryDriver.h"
 #include "Board/BusMap.h"
 #include "Board/PinMap.h"
 
-namespace pianopower {
+namespace powerbattery {
 
 constexpr UINT8  kSc8541I2cAddr            = BOARD_I2C_ADDR_SC8541;     /* 0x6A */
 constexpr UINT32 kSc8541IntGpio            = BOARD_PIN_SC8541_INT_GPIO; /* 68 */
@@ -50,7 +50,7 @@ constexpr UINT8  kScRegCtrl2               = 0x0Fu; /* bit4 CHG_EN, bit3 EN_BYPA
 constexpr UINT8  kScRegCtrl3               = 0x10u; /* [4:2] watchdog */
 constexpr UINT8  kScRegProtCtrl            = 0x12u;
 constexpr UINT8  kScRegStatFirst           = 0x13u; /* 0x13..0x17 status, 0x18..0x1C flags */
-constexpr UINT32 kScStatBytes              = PIANO_POWER_SC8541_STAT_BYTES; /* 10 */
+constexpr UINT32 kScStatBytes              = POWER_SC8541_STAT_BYTES; /* 10 */
 constexpr UINT8  kScRegDeviceId            = 0x22u;
 constexpr UINT8  kScDeviceIdValue          = 0x41u;
 constexpr UINT8  kScRegAdcCtrl1            = 0x23u; /* bit7 ADC_EN */
@@ -400,6 +400,6 @@ inline VOID evaluateSafety(const PowerBatteryAggregate &batt,
                             out->dieTempHot) ? TRUE : FALSE;
 }
 
-} /* namespace pianopower */
+} /* namespace powerbattery */
 
-#endif /* PIANO_SC8541_SAFETY_H */
+#endif /* SC8541_SAFETY_H */

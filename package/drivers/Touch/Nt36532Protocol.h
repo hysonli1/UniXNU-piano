@@ -26,15 +26,15 @@
  * static constructors.  The caller owns every buffer (tx/rx and the image records).
  */
 #pragma once
-#ifndef PIANO_TOUCH_NT36532_PROTOCOL_H
-#define PIANO_TOUCH_NT36532_PROTOCOL_H
+#ifndef TOUCH_NT36532_PROTOCOL_H
+#define TOUCH_NT36532_PROTOCOL_H
 
 #include "types.h"
 #include "BoardIdentity.h"
 #include "BusMap.h"
 #include "PinMap.h"
 
-namespace piano_touch {
+namespace touch {
 
 /* Board wiring reused from the authoritative Board truth tables. */
 constexpr UINT32 kTouchSpiSeBase     = (UINT32)BOARD_BUS_SE2_SPI_BASE; /* 0x00A88000 */
@@ -929,6 +929,6 @@ inline TouchPacketFields ntPacketFields(const UINT8 *p)
     return f;
 }
 
-} /* namespace piano_touch */
+} /* namespace touch */
 
-#endif /* PIANO_TOUCH_NT36532_PROTOCOL_H */
+#endif /* TOUCH_NT36532_PROTOCOL_H */

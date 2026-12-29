@@ -7,11 +7,11 @@
 #include "types.h"
 #include "KeyboardHwAdapter.h"
 
-namespace pianokeyboard {
+namespace keyboard {
 
 namespace {
 
-constexpr UINT32 kSurveyGpios[PIANO_KEYBOARD_SURVEY_PIN_COUNT] = {
+constexpr UINT32 kSurveyGpios[KEYBOARD_SURVEY_PIN_COUNT] = {
     BOARD_PIN_SE6_I2C_SDA_GPIO,      /* 56 */
     BOARD_PIN_SE6_I2C_SCL_GPIO,      /* 57 */
     BOARD_PIN_NANOSIC_STATUS_GPIO,   /* 95 */
@@ -387,7 +387,7 @@ BOOL HwAdapter::SurveyReadOnlyCb(VOID *ctx, KeyboardSurveySnapshot *out)
     }
     *out = {};
     /* Strictly read-only: TLMM CFG/IO reads + cmd-db parse + RSC ID probe only. */
-    for (UINT32 i = 0u; i < PIANO_KEYBOARD_SURVEY_PIN_COUNT; ++i) {
+    for (UINT32 i = 0u; i < KEYBOARD_SURVEY_PIN_COUNT; ++i) {
         const UINT32 gpio = kSurveyGpios[i];
         UINT32 cfg = 0u;
         BOOL inLevel = FALSE;
@@ -663,4 +663,4 @@ VOID HwAdapter::RpmhDelayUsTrampoline(VOID *ctx, UINT32 us)
     }
 }
 
-} /* namespace pianokeyboard */
+} /* namespace keyboard */

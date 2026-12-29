@@ -55,13 +55,13 @@ static VOID xnuSeedSpmi(UINT32 version, UINT8 ponByte, UINT8 gpioByte)
     gXnuCore[0] = version;
     gXnuCore[1] = 0x80000000u | 256u;
     gXnuCore[(QCOM_SPMI_APID_MAP_OFF / 4u) + 4u] =
-        (1u << 31) | ((UINT32)piano_buttons::kPonPpid << 8);
+        (1u << 31) | ((UINT32)buttons::kPonPpid << 8);
     gXnuCnfg[4u] = 3u;
     gXnuCore[(QCOM_SPMI_APID_MAP_OFF / 4u) + kPonApid] =
-        (1u << 31) | ((UINT32)piano_buttons::kPonPpid << 8);
+        (1u << 31) | ((UINT32)buttons::kPonPpid << 8);
     gXnuCnfg[kPonApid] = 0u;
     gXnuCore[(QCOM_SPMI_APID_MAP_OFF / 4u) + kGpioApid] =
-        (1u << 31) | ((UINT32)piano_buttons::kVolUpGpioPpid << 8);
+        (1u << 31) | ((UINT32)buttons::kVolUpGpioPpid << 8);
     gXnuCnfg[kGpioApid] = 0u;
 
     gXnuObsrvr[((kPonApid * QCOM_SPMI_OBS_STRIDE) + QCOM_SPMI_OBS_STATUS) >> 2] =
@@ -149,14 +149,14 @@ static VOID verifyReadOnlyWindows(VOID)
 static VOID testStage0(VOID)
 {
     IOService provider;
-    PianoButtonsService *svc;
+    ButtonsService *svc;
     SInt32 score = 999;
 
     xnuSeedSpmi(0x70010000u, 0x00u, 0x01u);
     xnuAddWindows(&provider, TRUE);
     bootArgsStoreReset();
 
-    svc = new PianoButtonsService();
+    svc = new ButtonsService();
     CHECK(svc->init() == true);
     svc->setArbiter(&gXnuArbiter);
     provider.mockResetMapCount();
@@ -166,7 +166,7 @@ static VOID testStage0(VOID)
     CHECK(svc->start(&provider) == false);
     CHECK(provider.mockMapCount() == 0u);
     CHECK(svc->mockRegistered() == false);
-    CHECK(piano_buttons_stage() == DRV_STAGE_INERT);
+    CHECK(buttons_stage() == DRV_STAGE_INERT);
     CHECK(svc->pollOnce(0u) == FALSE);
 
     svc->release();
@@ -184,7 +184,7 @@ static VOID testStage1WindowsAndMetadata(VOID)
         xnuAddWindows(&provider, TRUE);
         CHECK(bootArgsStoreInit("piano-buttons=1", "") == TRUE);
 
-        PianoButtonsService *svc = new PianoButtonsService();
+        ButtonsService *svc = new ButtonsService();
         CHECK(svc->init() == true);
         svc->setArbiter(&gXnuArbiter);
         SInt32 score = 0;
@@ -193,28 +193,28 @@ static VOID testStage1WindowsAndMetadata(VOID)
         CHECK(svc->hasIntrWindow() == TRUE);
         CHECK(provider.mockMapCount() == 4u);
         CHECK(svc->mockRegistered() == true);
-        CHECK(piano_buttons_stage() == DRV_STAGE_SURVEY);
+        CHECK(buttons_stage() == DRV_STAGE_SURVEY);
         CHECK(svc->pollOnce(0u) == FALSE);
 
-        OSData *desc = OSDynamicCast(OSData, svc->getProperty(PIANO_PROP_BUTTONS_HID_DESC));
-        CHECK(desc != nullptr && desc->getLength() == PIANO_BUTTONS_HID_DESC_BYTES);
+        OSData *desc = OSDynamicCast(OSData, svc->getProperty(PROP_BUTTONS_HID_DESC));
+        CHECK(desc != nullptr && desc->getLength() == BUTTONS_HID_DESC_BYTES);
         if (desc != nullptr) {
-            CHECK(std::memcmp(desc->getBytesNoCopy(), piano_buttons::kButtonsHidDescriptor,
-                              PIANO_BUTTONS_HID_DESC_BYTES) == 0);
+            CHECK(std::memcmp(desc->getBytesNoCopy(), buttons::kButtonsHidDescriptor,
+                              BUTTONS_HID_DESC_BYTES) == 0);
         }
-        CHECK(propU32(svc, "VendorID", &found) == piano_buttons::kHidVendorId && found);
-        CHECK(propU32(svc, "ProductID", &found) == piano_buttons::kHidProductId && found);
+        CHECK(propU32(svc, "VendorID", &found) == buttons::kHidVendorId && found);
+        CHECK(propU32(svc, "ProductID", &found) == buttons::kHidProductId && found);
         CHECK(propU32(svc, "PrimaryUsagePage", &found) == 0x0Cu && found);
         CHECK(propU32(svc, "PrimaryUsage", &found) == 0x01u && found);
-        CHECK(propU32(svc, PIANO_PROP_BUTTONS_SURVEY_VALID, &found) == 1u && found);
-        CHECK(propU32(svc, PIANO_PROP_BUTTONS_PON_APID, &found) == kPonApid && found);
-        CHECK(propU32(svc, PIANO_PROP_BUTTONS_GPIO_APID, &found) == kGpioApid && found);
-        CHECK(propU32(svc, PIANO_PROP_BUTTONS_IDLE_MS, &found) == 40u && found);
-        CHECK(propU32(svc, PIANO_PROP_BUTTONS_STAGE, &found) == 1u && found);
+        CHECK(propU32(svc, PROP_BUTTONS_SURVEY_VALID, &found) == 1u && found);
+        CHECK(propU32(svc, PROP_BUTTONS_PON_APID, &found) == kPonApid && found);
+        CHECK(propU32(svc, PROP_BUTTONS_GPIO_APID, &found) == kGpioApid && found);
+        CHECK(propU32(svc, PROP_BUTTONS_IDLE_MS, &found) == 40u && found);
+        CHECK(propU32(svc, PROP_BUTTONS_STAGE, &found) == 1u && found);
         verifyReadOnlyWindows();
 
         svc->stop(&provider);
-        CHECK(piano_buttons_stage() == DRV_STAGE_INERT);
+        CHECK(buttons_stage() == DRV_STAGE_INERT);
         svc->release();
         provider.free();
     }
@@ -226,7 +226,7 @@ static VOID testStage1WindowsAndMetadata(VOID)
         xnuAddWindows(&provider, FALSE);
         CHECK(bootArgsStoreInit("piano-buttons=1", "") == TRUE);
 
-        PianoButtonsService *svc = new PianoButtonsService();
+        ButtonsService *svc = new ButtonsService();
         CHECK(svc->init() == true);
         svc->setArbiter(&gXnuArbiter);
         CHECK(svc->start(&provider) == true);
@@ -250,12 +250,12 @@ static VOID testStage2Failures(VOID)
         xnuAddWindows(&provider, TRUE);
         CHECK(bootArgsStoreInit("piano-buttons=2", "") == TRUE);
 
-        PianoButtonsService *svc = new PianoButtonsService();
+        ButtonsService *svc = new ButtonsService();
         CHECK(svc->init() == true);
         svc->setArbiter(&gXnuArbiter);
         CHECK(svc->start(&provider) == false);
         CHECK(svc->mockRegistered() == false);
-        CHECK(piano_buttons_stage() == DRV_STAGE_INERT);
+        CHECK(buttons_stage() == DRV_STAGE_INERT);
         svc->release();
         provider.free();
     }
@@ -268,12 +268,12 @@ static VOID testStage2Failures(VOID)
         xnuAddWindows(&provider, TRUE);
         CHECK(bootArgsStoreInit("piano-buttons=2", "") == TRUE);
 
-        PianoButtonsService *svc = new PianoButtonsService();
+        ButtonsService *svc = new ButtonsService();
         CHECK(svc->init() == true);
         svc->setArbiter(&gXnuArbiter);
         CHECK(svc->start(&provider) == false);
         CHECK(svc->mockRegistered() == false);
-        CHECK(piano_buttons_stage() == DRV_STAGE_INERT);
+        CHECK(buttons_stage() == DRV_STAGE_INERT);
         svc->release();
         provider.free();
     }
@@ -291,7 +291,7 @@ static VOID testStage2Failures(VOID)
         mem->release();
         CHECK(bootArgsStoreInit("piano-buttons=2", "") == TRUE);
 
-        PianoButtonsService *svc = new PianoButtonsService();
+        ButtonsService *svc = new ButtonsService();
         CHECK(svc->init() == true);
         svc->setArbiter(&gXnuArbiter);
         provider.mockResetMapCount();
@@ -319,7 +319,7 @@ static VOID testStage2Failures(VOID)
         mem->release();
         CHECK(bootArgsStoreInit("piano-buttons=2", "") == TRUE);
 
-        PianoButtonsService *svc = new PianoButtonsService();
+        ButtonsService *svc = new ButtonsService();
         CHECK(svc->init() == true);
         svc->setArbiter(&gXnuArbiter);
         provider.mockResetMapCount();
@@ -343,11 +343,11 @@ static VOID testStage3EndToEnd(VOID)
     xnuAddWindows(&provider, TRUE);
     CHECK(bootArgsStoreInit("piano-buttons=3 piano-buttons-idle=80", "") == TRUE);
 
-    PianoButtonsService *svc = new PianoButtonsService();
+    ButtonsService *svc = new ButtonsService();
     CHECK(svc->init() == true);
     svc->setArbiter(&gXnuArbiter);
     CHECK(svc->start(&provider) == true);
-    CHECK(piano_buttons_stage() == DRV_STAGE_ACTIVE);
+    CHECK(buttons_stage() == DRV_STAGE_ACTIVE);
 
     /* Held Power at boot settles without being reported. */
     CHECK(svc->pollOnce(0u) == TRUE && svc->latestKeyMask() == 0u);
@@ -360,26 +360,26 @@ static VOID testStage3EndToEnd(VOID)
     CHECK(svc->nextPollMs() == 10u);
     CHECK(svc->pollOnce(1099u) == TRUE && svc->nextPollMs() == 10u);
     CHECK(svc->pollOnce(1100u) == TRUE && svc->nextPollMs() == 80u);
-    CHECK(propU32(svc, PIANO_PROP_BUTTONS_NEXT_POLL_MS, &found) == 80u && found);
+    CHECK(propU32(svc, PROP_BUTTONS_NEXT_POLL_MS, &found) == 80u && found);
 
     /* Power press & property refresh. */
     xnuSetRtBytes(0x80u, 0x01u);
     CHECK(svc->pollOnce(1200u) == TRUE && svc->latestKeyMask() == 0u);
-    CHECK(svc->pollOnce(1232u) == TRUE && svc->latestKeyMask() == PIANO_BTN_POWER);
+    CHECK(svc->pollOnce(1232u) == TRUE && svc->latestKeyMask() == BTN_POWER);
     rep = svc->latestHidReport(&repLen);
-    CHECK(rep != nullptr && repLen == 1u && rep[0] == PIANO_BTN_POWER);
-    CHECK(propU32(svc, PIANO_PROP_BUTTONS_KEY_MASK, &found) == PIANO_BTN_POWER && found);
-    OSData *repProp = OSDynamicCast(OSData, svc->getProperty(PIANO_PROP_BUTTONS_REPORT));
+    CHECK(rep != nullptr && repLen == 1u && rep[0] == BTN_POWER);
+    CHECK(propU32(svc, PROP_BUTTONS_KEY_MASK, &found) == BTN_POWER && found);
+    OSData *repProp = OSDynamicCast(OSData, svc->getProperty(PROP_BUTTONS_REPORT));
     CHECK(repProp != nullptr && repProp->getLength() == 1u);
     if (repProp != nullptr) {
-        CHECK(*static_cast<const UINT8 *>(repProp->getBytesNoCopy()) == PIANO_BTN_POWER);
+        CHECK(*static_cast<const UINT8 *>(repProp->getBytesNoCopy()) == BTN_POWER);
     }
 
     /* Bus fault longer than 32 ms releases stuck Power key. */
     gXnuObsrvr[((kPonApid * QCOM_SPMI_OBS_STRIDE) + QCOM_SPMI_OBS_STATUS) >> 2] =
         QCOM_SPMI_STATUS_FAILURE;
     CHECK(svc->pollOnce(1300u) == TRUE && svc->lastPollResult()->busValid == FALSE);
-    CHECK(svc->latestKeyMask() == PIANO_BTN_POWER);
+    CHECK(svc->latestKeyMask() == BTN_POWER);
     CHECK(svc->pollOnce(1332u) == TRUE && svc->latestKeyMask() == 0u);
     gXnuObsrvr[((kPonApid * QCOM_SPMI_OBS_STRIDE) + QCOM_SPMI_OBS_STATUS) >> 2] =
         QCOM_SPMI_STATUS_DONE;
@@ -388,13 +388,13 @@ static VOID testStage3EndToEnd(VOID)
     xnuSetRtBytes(0x40u, 0x00u);
     CHECK(svc->pollOnce(1400u) == TRUE && svc->latestKeyMask() == 0u);
     CHECK(svc->pollOnce(1432u) == TRUE &&
-          svc->latestKeyMask() == (PIANO_BTN_VOLUME_DOWN | PIANO_BTN_VOLUME_UP));
+          svc->latestKeyMask() == (BTN_VOLUME_DOWN | BTN_VOLUME_UP));
 
     verifyReadOnlyWindows();
     CHECK(gXnuArbiter.spmiLock.ownerTag == 0u);
 
     svc->stop(&provider);
-    CHECK(piano_buttons_stage() == DRV_STAGE_INERT);
+    CHECK(buttons_stage() == DRV_STAGE_INERT);
     CHECK(svc->latestHidReport(&repLen) == nullptr && repLen == 0u);
     svc->release();
     provider.free();

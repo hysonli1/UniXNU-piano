@@ -127,9 +127,9 @@ Feature switches from `FeatureSwitches.def`:
 - `build.mk` — module definition (`DEPS := Common Contracts Qcom Board`, 21 `EXPORTS`)
 - `Wn8030Protocol.h` — framing, checksums, command builders, vendor & Hall polarity helpers
 - `KeyboardHid.h` — HID descriptors, keyboard/consumer encoders, 3-slot touchpad/clickpad decoder
-- `KeyboardDriver.{h,cpp}` — portable C++20 controller and `piano_keyboard_*` C ABI
+- `KeyboardDriver.{h,cpp}` — portable C++20 controller and `keyboard_*` C ABI
 - `KeyboardHwAdapter.{h,cpp}` — L1 `QcomBitI2c` + `QcomTlmm` + `QcomRpmh` + `QcomBusArbiter` adapter
-- `xnu/KeyboardXnu.{h,cpp}` — `PianoKeyboardService : IOService` wrapper matching `"xiaomi,piano-keyboard"`
+- `xnu/KeyboardXnu.{h,cpp}` — `KeyboardService : IOService` wrapper matching `"xiaomi,piano-keyboard"`
 - `tests/keyboard_test.cpp`, `tests/keyboard_xnu_test.cpp`, `tests/run-host-tests.sh` — ASan/UBSan host tests via `scripts/piano/host-test-common.sh`
 
 ## Verification

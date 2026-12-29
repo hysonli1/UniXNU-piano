@@ -9,22 +9,22 @@
  *   [13]    CPUCP TX mailbox (optional)
  *
  * probe() declines at stage 0 with zero mapDeviceMemoryWithIndex() calls. start()
- * refuses stage 0, maps windows, initializes ThermalHwAdapter and piano_thermal_init(),
+ * refuses stage 0, maps windows, initializes ThermalHwAdapter and thermal_init(),
  * publishes thermal properties, and handles CROSS_PFN_THERMAL_PROFILE via
  * callPlatformFunction(). stop()/free() reset the driver, unbind ops, and release all
  * IOMemoryMaps cleanly.
  */
 #pragma once
-#ifndef PIANO_THERMAL_XNU_H
-#define PIANO_THERMAL_XNU_H
+#ifndef THERMAL_XNU_H
+#define THERMAL_XNU_H
 
 #include <IOKit/IOService.h>
 #include <IOKit/IOMemoryDescriptor.h>
 #include <libkern/c++/OSObject.h>
 #include "../ThermalHwAdapter.h"
 
-class PianoThermalService : public IOService {
-    OSDeclareDefaultStructors(PianoThermalService)
+class ThermalService : public IOService {
+    OSDeclareDefaultStructors(ThermalService)
 
 public:
     static constexpr unsigned int kWindowCount = 14u;
@@ -45,7 +45,7 @@ public:
                                   void *param1, void *param2, void *param3,
                                   void *param4) override;
 
-    const pianothermal::HwAdapter *hwAdapter() const { return &adapter_; }
+    const thermal::HwAdapter *hwAdapter() const { return &adapter_; }
 
 private:
     bool mapWindow(IOService *provider, unsigned int index, UINT32 minSize,
@@ -55,8 +55,8 @@ private:
     void publishState();
 
     IOMemoryMap *maps_[kWindowCount];
-    pianothermal::HwAdapter adapter_;
+    thermal::HwAdapter adapter_;
     bool started_;
 };
 
-#endif /* PIANO_THERMAL_XNU_H */
+#endif /* THERMAL_XNU_H */

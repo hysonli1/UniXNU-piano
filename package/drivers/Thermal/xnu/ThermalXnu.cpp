@@ -6,9 +6,9 @@
  *   start()  stage 1..3    -> map mandatory TSENS TM [0..3] + SROT [4..7], optional
  *                             SPMI0 [8..11] (CORE, CNFG0, OBSRVR, CHNLS), optional
  *                             SCMI shmem TX [12] + CPUCP TX [13]; bind ThermalHwAdapter;
- *                             piano_thermal_init(); publish state; registerService().
- *   pollOnce(nowUs)        -> piano_thermal_poll(nowUs) + refresh published properties.
- *   stop()/free()          -> piano_thermal_reset(), unbind ops, reset adapter, release
+ *                             thermal_init(); publish state; registerService().
+ *   pollOnce(nowUs)        -> thermal_poll(nowUs) + refresh published properties.
+ *   stop()/free()          -> thermal_reset(), unbind ops, reset adapter, release
  *                             every IOMemoryMap.
  *
  * Runtime control (callPlatformFunction, ACTIVE stage 3 only):
@@ -34,7 +34,7 @@
 #include "../ThermalHwAdapter.h"
 #include "ThermalXnu.h"
 
-OSDefineMetaClassAndStructors(PianoThermalService, IOService)
+OSDefineMetaClassAndStructors(ThermalService, IOService)
 
 namespace {
 
@@ -89,7 +89,7 @@ VOID ThermalDelayUs(VOID *ctx, UINT32 us)
 
 } /* namespace */
 
-bool PianoThermalService::init(OSDictionary *dictionary)
+bool ThermalService::init(OSDictionary *dictionary)
 {
     if (!IOService::init(dictionary)) {
         return false;
@@ -102,17 +102,17 @@ bool PianoThermalService::init(OSDictionary *dictionary)
     return true;
 }
 
-void PianoThermalService::free()
+void ThermalService::free()
 {
-    piano_thermal_reset();
-    piano_thermal_bind_ops(nullptr);
+    thermal_reset();
+    thermal_bind_ops(nullptr);
     adapter_.reset();
     releaseMaps();
     started_ = false;
     IOService::free();
 }
 
-IOService *PianoThermalService::probe(IOService *provider, SInt32 *score)
+IOService *ThermalService::probe(IOService *provider, SInt32 *score)
 {
     if (provider == nullptr) {
         return nullptr;
@@ -126,7 +126,7 @@ IOService *PianoThermalService::probe(IOService *provider, SInt32 *score)
     return this;
 }
 
-bool PianoThermalService::mapWindow(IOService *provider, unsigned int index,
+bool ThermalService::mapWindow(IOService *provider, unsigned int index,
                                     UINT32 minSize, IOMemoryMap **outMap)
 {
     if (provider == nullptr || outMap == nullptr || index >= kWindowCount) {
@@ -148,7 +148,7 @@ bool PianoThermalService::mapWindow(IOService *provider, unsigned int index,
     return true;
 }
 
-void PianoThermalService::releaseMaps()
+void ThermalService::releaseMaps()
 {
     for (unsigned int i = 0u; i < kWindowCount; ++i) {
         if (maps_[i] != nullptr) {
@@ -158,9 +158,9 @@ void PianoThermalService::releaseMaps()
     }
 }
 
-bool PianoThermalService::start(IOService *provider)
+bool ThermalService::start(IOService *provider)
 {
-    pianothermal::HwAdapterConfig config = {};
+    thermal::HwAdapterConfig config = {};
 
     if (provider == nullptr) {
         return false;
@@ -272,8 +272,8 @@ bool PianoThermalService::start(IOService *provider)
         stop(provider);
         return false;
     }
-    piano_thermal_bind_ops(adapter_.thermalOps());
-    if (piano_thermal_init() == FALSE) {
+    thermal_bind_ops(adapter_.thermalOps());
+    if (thermal_init() == FALSE) {
         stop(provider);
         return false;
     }
@@ -284,27 +284,27 @@ bool PianoThermalService::start(IOService *provider)
     return true;
 }
 
-void PianoThermalService::stop(IOService *provider)
+void ThermalService::stop(IOService *provider)
 {
-    piano_thermal_reset();
-    piano_thermal_bind_ops(nullptr);
+    thermal_reset();
+    thermal_bind_ops(nullptr);
     adapter_.reset();
     releaseMaps();
     started_ = false;
     IOService::stop(provider);
 }
 
-bool PianoThermalService::pollOnce(UINT64 nowUs)
+bool ThermalService::pollOnce(UINT64 nowUs)
 {
     if (!started_) {
         return false;
     }
-    const bool ok = (piano_thermal_poll(nowUs) != FALSE);
+    const bool ok = (thermal_poll(nowUs) != FALSE);
     publishState();
     return ok;
 }
 
-bool PianoThermalService::publishNumber(const char *key, UINT32 value)
+bool ThermalService::publishNumber(const char *key, UINT32 value)
 {
     if (key == nullptr) {
         return false;
@@ -318,39 +318,39 @@ bool PianoThermalService::publishNumber(const char *key, UINT32 value)
     return ok;
 }
 
-void PianoThermalService::publishState()
+void ThermalService::publishState()
 {
     ThermalSnapshot snap = {};
-    if (piano_thermal_snapshot(&snap) == FALSE) {
+    if (thermal_snapshot(&snap) == FALSE) {
         return;
     }
 
     UINT32 validMask = 0u;
     if (snap.hasEacc != FALSE) {
-        validMask |= PIANO_THERMAL_VALID_EACC;
-        (void)publishNumber(PIANO_PROP_THERMAL_TEMP_EACC, (UINT32)snap.eaccMc);
+        validMask |= THERMAL_VALID_EACC;
+        (void)publishNumber(PROP_THERMAL_TEMP_EACC, (UINT32)snap.eaccMc);
     }
     if (snap.hasPacc != FALSE) {
-        validMask |= PIANO_THERMAL_VALID_PACC;
-        (void)publishNumber(PIANO_PROP_THERMAL_TEMP_PACC, (UINT32)snap.paccMc);
+        validMask |= THERMAL_VALID_PACC;
+        (void)publishNumber(PROP_THERMAL_TEMP_PACC, (UINT32)snap.paccMc);
     }
     if (snap.hasGpu != FALSE) {
-        validMask |= PIANO_THERMAL_VALID_GPU;
-        (void)publishNumber(PIANO_PROP_THERMAL_TEMP_GPU, (UINT32)snap.gpuMc);
+        validMask |= THERMAL_VALID_GPU;
+        (void)publishNumber(PROP_THERMAL_TEMP_GPU, (UINT32)snap.gpuMc);
     }
     if (snap.hasBatt != FALSE) {
-        validMask |= PIANO_THERMAL_VALID_BATT;
-        (void)publishNumber(PIANO_PROP_THERMAL_TEMP_BATT, (UINT32)snap.battMc);
+        validMask |= THERMAL_VALID_BATT;
+        (void)publishNumber(PROP_THERMAL_TEMP_BATT, (UINT32)snap.battMc);
     }
 
     (void)publishNumber(CROSS_PROP_THERMAL_STATE, (UINT32)snap.pressure);
-    (void)publishNumber(PIANO_PROP_THERMAL_PROFILE, (UINT32)snap.profile);
-    (void)publishNumber(PIANO_PROP_THERMAL_GPU_CEILING, snap.gpuCeilingKhz);
-    (void)publishNumber(PIANO_PROP_THERMAL_POLL_MS, snap.pollPeriodMs);
-    (void)publishNumber(PIANO_PROP_THERMAL_VALID_MASK, validMask);
+    (void)publishNumber(PROP_THERMAL_PROFILE, (UINT32)snap.profile);
+    (void)publishNumber(PROP_THERMAL_GPU_CEILING, snap.gpuCeilingKhz);
+    (void)publishNumber(PROP_THERMAL_POLL_MS, snap.pollPeriodMs);
+    (void)publishNumber(PROP_THERMAL_VALID_MASK, validMask);
 }
 
-IOReturn PianoThermalService::callPlatformFunction(const OSSymbol *functionName,
+IOReturn ThermalService::callPlatformFunction(const OSSymbol *functionName,
                                                    bool waitForFunction, void *param1,
                                                    void *param2, void *param3,
                                                    void *param4)
@@ -362,7 +362,7 @@ IOReturn PianoThermalService::callPlatformFunction(const OSSymbol *functionName,
                                 param2, param3, param4);
 }
 
-IOReturn PianoThermalService::callPlatformFunction(const char *functionName,
+IOReturn ThermalService::callPlatformFunction(const char *functionName,
                                                    bool waitForFunction, void *param1,
                                                    void *param2, void *param3,
                                                    void *param4)
@@ -371,7 +371,7 @@ IOReturn PianoThermalService::callPlatformFunction(const char *functionName,
         return IOService::callPlatformFunction(functionName, waitForFunction, param1, param2,
                                                param3, param4);
     }
-    if (!started_ || piano_thermal_stage() != DRV_STAGE_ACTIVE) {
+    if (!started_ || thermal_stage() != DRV_STAGE_ACTIVE) {
         return kIOReturnNotReady;
     }
     if (param1 == nullptr) {
@@ -381,7 +381,7 @@ IOReturn PianoThermalService::callPlatformFunction(const char *functionName,
     if (rawProfile > (UINT32)THERMAL_PROFILE_PERFORMANCE) {
         return kIOReturnBadArgument;
     }
-    if (piano_thermal_set_profile((ThermalProfile)rawProfile) == FALSE) {
+    if (thermal_set_profile((ThermalProfile)rawProfile) == FALSE) {
         return kIOReturnError;
     }
     publishState();

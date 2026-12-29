@@ -15,8 +15,8 @@
  * or zero-initialized .bss. Only "types.h" is included.
  */
 #pragma once
-#ifndef PIANO_UFS_ASYNC_ENGINE_H
-#define PIANO_UFS_ASYNC_ENGINE_H
+#ifndef UFS_ASYNC_ENGINE_H
+#define UFS_ASYNC_ENGINE_H
 
 #include "types.h"
 
@@ -27,7 +27,7 @@
 #define FALSE ((BOOL)0)
 #endif
 
-namespace piano {
+namespace ufsstorage {
 namespace ufs {
 
 /* ---------------------------------------------------------------------------------------
@@ -516,6 +516,6 @@ inline UINT32 UfsAsyncEngine::completeMask(UINT32 doneMask, INT32 status, UINT32
 }
 
 } /* namespace ufs */
-} /* namespace piano */
+} /* namespace ufsstorage */
 
-#endif /* PIANO_UFS_ASYNC_ENGINE_H */
+#endif /* UFS_ASYNC_ENGINE_H */

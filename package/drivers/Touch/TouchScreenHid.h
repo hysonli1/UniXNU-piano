@@ -16,12 +16,12 @@
  * 'PTS\0'.  Freestanding: types.h only, no libc/STL, no heap, no FP, no static ctors.
  */
 #pragma once
-#ifndef PIANO_TOUCH_SCREEN_HID_H
-#define PIANO_TOUCH_SCREEN_HID_H
+#ifndef TOUCH_SCREEN_HID_H
+#define TOUCH_SCREEN_HID_H
 
 #include "types.h"
 
-namespace piano_touch {
+namespace touch {
 
 constexpr UINT32 kScreenVendorId = 0x1AF4u;
 constexpr UINT32 kScreenProductId = 0x5453u;
@@ -180,6 +180,6 @@ inline UINT32 screenReport(const TouchScreenSlot slots[kScreenSlots],
     return kScreenReportBytes;
 }
 
-} /* namespace piano_touch */
+} /* namespace touch */
 
-#endif /* PIANO_TOUCH_SCREEN_HID_H */
+#endif /* TOUCH_SCREEN_HID_H */

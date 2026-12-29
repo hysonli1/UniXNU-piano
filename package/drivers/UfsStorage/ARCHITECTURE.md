@@ -27,7 +27,7 @@
 | `UfsStorageDriver.cpp` | 阶段机实现、boot-arg 读取、`QcomUfsHc` 调用、`.bss` 状态。 |
 | `tests/ufs_storage_test.cpp` | 宿主回归测试（引擎、GPT/写保护、完整 C ABI 阶段行为、`UfsHwAdapter` MMIO/SID/DMA 校验）。 |
 | `UfsHwAdapter.h` / `UfsHwAdapter.cpp` | 宿主可编译的硬件适配器：绑定已映射 UFSHCI 窗口为 `QcomRegIo`（4 字节对齐 + 窗口边界检查 + 编译器屏障），`qcomArbiterUfsBankAllowed()` SID 0x60 bank 0/1 白名单，`dmaContractSpanValid()` 4 KiB 设备页 DMA span 校验。 |
-| `xnu/UfsStorageXnu.h` / `xnu/UfsStorageXnu.cpp` | XNU `IOService` 包装 `PianoUfsStorageService`：stage 0 probe 零映射，stage 1..3 映射 device memory index 0、发布属性、`checkAndSubmitWrite4k()` 严格走 `piano_ufs_storage_check_write()`。 |
+| `xnu/UfsStorageXnu.h` / `xnu/UfsStorageXnu.cpp` | XNU `IOService` 包装 `UfsStorageService`：stage 0 probe 零映射，stage 1..3 映射 device memory index 0、发布属性、`checkAndSubmitWrite4k()` 严格走 `ufs_storage_check_write()`。 |
 | `tests/ufs_xnu_test.cpp` | 针对 `scripts/piano/mock_xnu` 的 XNU 包装宿主测试（stage 0/1/3、属性、写保护、stop/free）。 |
 
 ## 3. 阶段阶梯（`piano-ufs`，默认 0）
@@ -39,15 +39,15 @@
 | `2 INIT` | probe + `qcomUfsEnable`（写 HCE=1 等就绪）+ list base 编程（`utrBasePa`/`utmrBasePa` 非零时；优先 `setListBase` 回调，否则 `qcomUfsSetListBase`）+ 记录 GIC SPI INTID `297`（SPI `265`，`enableIrq` 回调收到 297）+ 按 `CAP.NUTRS+1` 初始化 31+1 槽池；`check_write` 恒 FALSE。 |
 | `3 ACTIVE` | 在 INIT 之上：记录 `piano-ufs-mode`（`0=RAM_VOLATILE`、`1=OFFICIAL_MULTI_WINDOW`、`2=SINGLE_APFS_CONTAINER`）、从 GPT 注册 macOS 写窗口（按分区名或显式 LBA 区间）、写保护门控 `stage==ACTIVE && piano-ufs-write==1`。 |
 
-`piano-ufs-mode` 只记录发布策略（`piano_ufs_storage_publish_mode()`）；写授权只由
+`piano-ufs-mode` 只记录发布策略（`ufs_storage_publish_mode()`）；写授权只由
 stage 3 + `piano-ufs-write=1` + GPT 窗口/denylist 规则决定，与 mode 无关。
 
-`piano_ufs_storage_reset()` 是纯软件复位：清空运行态并回到 INERT，保留已绑定的 ops，
-不产生任何 MMIO/回调。`piano_ufs_storage_bind_ops(NULL)` 解除绑定。
+`ufs_storage_reset()` 是纯软件复位：清空运行态并回到 INERT，保留已绑定的 ops，
+不产生任何 MMIO/回调。`ufs_storage_bind_ops(NULL)` 解除绑定。
 
-`piano_ufs_storage_init()` 是统一生命周期入口：stage 0 设置 INERT 并返回 TRUE（零 MMIO/回调），
+`ufs_storage_init()` 是统一生命周期入口：stage 0 设置 INERT 并返回 TRUE（零 MMIO/回调），
 stage 1..3 执行阶段机并在 `probeOk` 为 TRUE 时返回 TRUE。`board_ufs_storage_start()` 是
-`(VOID)piano_ufs_storage_init();` 的薄包装，与 `BoardInit.cpp` 的 weak hook 完全兼容。
+`(VOID)ufs_storage_init();` 的薄包装，与 `BoardInit.cpp` 的 weak hook 完全兼容。
 
 ## 4. STORAGE-001 不变量（256-PRDT / 批处理 / Hibern8 / FUA）
 
@@ -80,7 +80,7 @@ stage 1..3 执行阶段机并在 `probeOk` 为 TRUE 时返回 TRUE。`board_ufs_
 
 ## 7. 双启动写保护（Android + macOS only，无 Windows 启动支持）
 
-`UfsWriteGuard` 仅在以下条件全部满足时放行 `piano_ufs_storage_check_write()`：
+`UfsWriteGuard` 仅在以下条件全部满足时放行 `ufs_storage_check_write()`：
 
 1. `lun == 0`；任何 `lun != 0` 一律拒绝。
 2. `stage == DRV_STAGE_ACTIVE (3)` 且 `piano-ufs-write == 1`。
@@ -106,19 +106,19 @@ vbmeta super persist modemst1 modemst2 fsg fsc misc metadata frp cust rescue efs
 ## 8. 导出 ABI（`extern "C"`）
 
 ```c
-BOOL piano_ufs_storage_init(VOID);
+BOOL ufs_storage_init(VOID);
 VOID board_ufs_storage_start(VOID);
-VOID piano_ufs_storage_reset(VOID);
-VOID piano_ufs_storage_bind_ops(const UfsPlatformOps *ops);
-DriverStage piano_ufs_storage_stage(VOID);
-StoragePublishMode piano_ufs_storage_publish_mode(VOID);
-BOOL piano_ufs_storage_write_enabled(VOID);
-BOOL piano_ufs_storage_check_write(UINT32 lun, UINT64 lba, UINT32 blocks);
+VOID ufs_storage_reset(VOID);
+VOID ufs_storage_bind_ops(const UfsPlatformOps *ops);
+DriverStage ufs_storage_stage(VOID);
+StoragePublishMode ufs_storage_publish_mode(VOID);
+BOOL ufs_storage_write_enabled(VOID);
+BOOL ufs_storage_check_write(UINT32 lun, UINT64 lba, UINT32 blocks);
 ```
 
 `board_ufs_storage_start` 与 `package/core/Board/BoardInit.cpp` 的 weak hook 同名同签名。
-`piano_ufs_storage_write_enabled()` 仅表示 `stage == ACTIVE && piano-ufs-write == 1`；
-最终写授权以 `piano_ufs_storage_check_write()` 为准（还需有效 GPT 与已注册窗口）。
+`ufs_storage_write_enabled()` 仅表示 `stage == ACTIVE && piano-ufs-write == 1`；
+最终写授权以 `ufs_storage_check_write()` 为准（还需有效 GPT 与已注册窗口）。
 
 ## 9. 硬件适配器与 XNU `IOService` 包装
 
@@ -132,22 +132,22 @@ BOOL piano_ufs_storage_check_write(UINT32 lun, UINT64 lba, UINT32 blocks);
   窗口边界检查（越界/未对齐读返回 0、写为 no-op），并在 volatile 32 位访问两侧插入
   `__asm__ volatile("" ::: "memory")` 编译器屏障；`bindDma()` 成功后把 UTRL/UTMRL 物理基址填入
   `utrBasePa`/`utmrBasePa`。
-- `ufsHwSidBankAllowed(sid, bankIndex)`：仅 `QCOM_ARBITER_PIANO_UFS_SID`（0x60）在 bank 0/1
+- `ufsHwSidBankAllowed(sid, bankIndex)`：仅 `QCOM_ARBITER_UFS_SID`（0x60）在 bank 0/1
   放行（委托 `qcomArbiterUfsBankAllowed()`），其余 SID/bank 拒绝。
 - `ufsHwDmaSpanAllowed(span)`：经 `dmaContractSpanValid()` 校验 4 KiB 设备页对齐（物理/IOVA/长度），
   与 16 KiB CPU 页无关；`bindDma()` 要求 UTRL/UTMRL 两个 span 同时合法，否则整体拒绝并清零。
 
-`PianoUfsStorageService : public IOService`（`KERNEL_SRCS`，`xnu/UfsStorageXnu.cpp`）：
+`UfsStorageService : public IOService`（`KERNEL_SRCS`，`xnu/UfsStorageXnu.cpp`）：
 
 - `probe()`：`featureGetStage(FEATURE_SW_UFS) == DRV_STAGE_INERT` 时立即返回 `nullptr`，
   不调用 `mapDeviceMemoryWithIndex()`（stage 0 零映射、零 MMIO）。
 - `start()`：映射 device memory index 0，校验非 NULL 且 `getLength() >= QCOM_SOC_UFS_MEM_SIZE`，
-  初始化 `UfsHwAdapter`，经 `piano_ufs_storage_bind_ops()` 绑定 `UfsPlatformOps`，调用
-  `piano_ufs_storage_init()`，发布 `piano-stage` / `piano-ufs-publish-mode`（OSNumber）与
+  初始化 `UfsHwAdapter`，经 `ufs_storage_bind_ops()` 绑定 `UfsPlatformOps`，调用
+  `ufs_storage_init()`，发布 `piano-stage` / `piano-ufs-publish-mode`（OSNumber）与
   `piano-ufs-write-enabled`（OSBoolean），`registerService()` 后返回 `true`。
-- `checkAndSubmitWrite4k(lun, lba, blocks)`：只调用 `piano_ufs_storage_check_write()`，拒绝时返回
+- `checkAndSubmitWrite4k(lun, lba, blocks)`：只调用 `ufs_storage_check_write()`，拒绝时返回
   `kIOReturnNotPermitted`；不触碰 `native_owner_root_accepted`（stage 0..2 恒拒绝）。
-- `stop()` / `free()`：调用 `piano_ufs_storage_reset()`、解除 ops 绑定并 `release()` 释放
+- `stop()` / `free()`：调用 `ufs_storage_reset()`、解除 ops 绑定并 `release()` 释放
   `fMmioMap`，随后调用父类实现。
 
 ## 10. 宿主测试

@@ -23,7 +23,7 @@
 #include <stdio.h>
 #include <string.h>
 
-using namespace piano::ufs;
+using namespace ufsstorage::ufs;
 
 static int gChecks = 0;
 static int gFailures = 0;
@@ -896,8 +896,8 @@ static void setArgs(const char *line)
 static void startDriver(FakePlatform *platform, UfsPlatformOps *ops)
 {
     (void)platform;
-    piano_ufs_storage_reset();
-    piano_ufs_storage_bind_ops(ops);
+    ufs_storage_reset();
+    ufs_storage_bind_ops(ops);
     board_ufs_storage_start();
 }
 
@@ -910,22 +910,22 @@ static void testDriverStage0()
     platformOpsInit(&platform, &ops, TRUE, TRUE, TRUE);
     setArgs("");
     startDriver(&platform, &ops);
-    CHECK(piano_ufs_storage_stage() == DRV_STAGE_INERT);
-    CHECK(piano_ufs_storage_write_enabled() == FALSE);
-    CHECK(piano_ufs_storage_publish_mode() == STORAGE_MODE_RAM_VOLATILE);
+    CHECK(ufs_storage_stage() == DRV_STAGE_INERT);
+    CHECK(ufs_storage_write_enabled() == FALSE);
+    CHECK(ufs_storage_publish_mode() == STORAGE_MODE_RAM_VOLATILE);
     CHECK(platform.regs.reads == 0u);
     CHECK(platform.regs.writes == 0u);
     CHECK(platform.read4kCalls == 0u);
     CHECK(platform.setListBaseCalls == 0u);
     CHECK(platform.enableIrqCalls == 0u);
-    CHECK(piano_ufs_storage_check_write(0u, 300u, 1u) == FALSE);
+    CHECK(ufs_storage_check_write(0u, 300u, 1u) == FALSE);
 
     /* Explicit piano-ufs=0 with every other switch set: still zero MMIO/callbacks. */
     setArgs("piano-ufs=0 piano-ufs-mode=2 piano-ufs-write=1");
     board_ufs_storage_start();
-    CHECK(piano_ufs_storage_stage() == DRV_STAGE_INERT);
-    CHECK(piano_ufs_storage_publish_mode() == STORAGE_MODE_RAM_VOLATILE);
-    CHECK(piano_ufs_storage_write_enabled() == FALSE);
+    CHECK(ufs_storage_stage() == DRV_STAGE_INERT);
+    CHECK(ufs_storage_publish_mode() == STORAGE_MODE_RAM_VOLATILE);
+    CHECK(ufs_storage_write_enabled() == FALSE);
     CHECK(platform.regs.reads == 0u && platform.regs.writes == 0u);
     CHECK(platform.read4kCalls == 0u && platform.setListBaseCalls == 0u &&
           platform.enableIrqCalls == 0u);
@@ -935,7 +935,7 @@ static void testDriverStage0()
     platformOpsInit(&platform, &ops, TRUE, TRUE, TRUE);
     setArgs("piano-ufs=4 piano-ufs-write=1");
     startDriver(&platform, &ops);
-    CHECK(piano_ufs_storage_stage() == DRV_STAGE_INERT);
+    CHECK(ufs_storage_stage() == DRV_STAGE_INERT);
     CHECK(platform.regs.reads == 0u && platform.regs.writes == 0u);
     CHECK(platform.read4kCalls == 0u && platform.enableIrqCalls == 0u);
 }
@@ -949,15 +949,15 @@ static void testDriverStage1()
     platformOpsInit(&platform, &ops, TRUE, TRUE, TRUE);
     setArgs("piano-ufs=1");
     startDriver(&platform, &ops);
-    CHECK(piano_ufs_storage_stage() == DRV_STAGE_SURVEY);
+    CHECK(ufs_storage_stage() == DRV_STAGE_SURVEY);
     CHECK(platform.regs.reads > 0u);
     CHECK(platform.regs.writes == 0u); /* read-only survey */
     CHECK(platform.read4kCalls >= 2u);  /* GPT header + entries */
     CHECK(platform.setListBaseCalls == 0u);
     CHECK(platform.enableIrqCalls == 0u);
-    CHECK(piano_ufs_storage_write_enabled() == FALSE);
-    CHECK(piano_ufs_storage_check_write(0u, 300u, 1u) == FALSE);
-    CHECK(piano_ufs_storage_check_write(0u, 10u, 1u) == FALSE);
+    CHECK(ufs_storage_write_enabled() == FALSE);
+    CHECK(ufs_storage_check_write(0u, 300u, 1u) == FALSE);
+    CHECK(ufs_storage_check_write(0u, 10u, 1u) == FALSE);
 
     const UfsDriverState *st = ufsStorageStateForTest();
     CHECK(st->probeOk == TRUE);
@@ -979,16 +979,16 @@ static void testDriverStage2()
     platformOpsInit(&platform, &ops, TRUE, TRUE, TRUE);
     setArgs("piano-ufs=2");
     startDriver(&platform, &ops);
-    CHECK(piano_ufs_storage_stage() == DRV_STAGE_INIT);
+    CHECK(ufs_storage_stage() == DRV_STAGE_INIT);
     CHECK(platform.regs.writes > 0u); /* HCE enable */
     CHECK(platform.setListBaseCalls == 1u);
     CHECK(platform.lastUtrBase == 0x80000000ULL);
     CHECK(platform.lastUtmrBase == 0x80010000ULL);
     CHECK(platform.enableIrqCalls == 1u);
     CHECK(platform.lastIntid == 297u);
-    CHECK(piano_ufs_storage_write_enabled() == FALSE);
-    CHECK(piano_ufs_storage_check_write(0u, 300u, 1u) == FALSE);
-    CHECK(piano_ufs_storage_check_write(0u, 10u, 1u) == FALSE);
+    CHECK(ufs_storage_write_enabled() == FALSE);
+    CHECK(ufs_storage_check_write(0u, 300u, 1u) == FALSE);
+    CHECK(ufs_storage_check_write(0u, 10u, 1u) == FALSE);
 
     const UfsDriverState *st = ufsStorageStateForTest();
     CHECK(st->gicIntid == 297u);
@@ -1006,7 +1006,7 @@ static void testDriverStage2()
     platformOpsInit(&platform, &ops, TRUE, FALSE, FALSE);
     setArgs("piano-ufs=2");
     startDriver(&platform, &ops);
-    CHECK(piano_ufs_storage_stage() == DRV_STAGE_INIT);
+    CHECK(ufs_storage_stage() == DRV_STAGE_INIT);
     CHECK(platform.regs.regs[QCOM_UFS_REG_HCE >> 2] == 1u);
     CHECK(platform.regs.regs[QCOM_UFS_REG_UTRLBA >> 2] == 0x80000000u);
     CHECK(platform.regs.regs[QCOM_UFS_REG_UTRLBAU >> 2] == 0u);
@@ -1020,7 +1020,7 @@ static void testDriverStage2()
     ops.utmrBasePa = 0u;
     setArgs("piano-ufs=2");
     startDriver(&platform, &ops);
-    CHECK(piano_ufs_storage_stage() == DRV_STAGE_INIT);
+    CHECK(ufs_storage_stage() == DRV_STAGE_INIT);
     CHECK(platform.setListBaseCalls == 0u);
     CHECK(platform.regs.regs[QCOM_UFS_REG_UTRLBA >> 2] == 0u);
     CHECK(platform.regs.regs[QCOM_UFS_REG_UTMRLBA >> 2] == 0u);
@@ -1039,9 +1039,9 @@ static void testDriverStage3()
         snprintf(args, sizeof(args), "piano-ufs=3 piano-ufs-mode=%u piano-ufs-write=1", mode);
         setArgs(args);
         startDriver(&platform, &ops);
-        CHECK(piano_ufs_storage_stage() == DRV_STAGE_ACTIVE);
-        CHECK(piano_ufs_storage_publish_mode() == (StoragePublishMode)mode);
-        CHECK(piano_ufs_storage_write_enabled() == TRUE);
+        CHECK(ufs_storage_stage() == DRV_STAGE_ACTIVE);
+        CHECK(ufs_storage_publish_mode() == (StoragePublishMode)mode);
+        CHECK(ufs_storage_write_enabled() == TRUE);
 
         const UfsDriverState *st = ufsStorageStateForTest();
         CHECK(st->windowOk == TRUE);
@@ -1053,36 +1053,36 @@ static void testDriverStage3()
         CHECK(platform.regs.writes > 0u);
 
         /* Strictly inside macos_apfs [200, 599] succeeds. */
-        CHECK(piano_ufs_storage_check_write(0u, 200u, 1u) == TRUE);
-        CHECK(piano_ufs_storage_check_write(0u, 200u, 400u) == TRUE);
-        CHECK(piano_ufs_storage_check_write(0u, 599u, 1u) == TRUE);
-        CHECK(piano_ufs_storage_check_write(0u, 300u, 1u) == TRUE);
+        CHECK(ufs_storage_check_write(0u, 200u, 1u) == TRUE);
+        CHECK(ufs_storage_check_write(0u, 200u, 400u) == TRUE);
+        CHECK(ufs_storage_check_write(0u, 599u, 1u) == TRUE);
+        CHECK(ufs_storage_check_write(0u, 300u, 1u) == TRUE);
 
         /* Boundaries and outside. */
-        CHECK(piano_ufs_storage_check_write(0u, 199u, 1u) == FALSE);
-        CHECK(piano_ufs_storage_check_write(0u, 199u, 2u) == FALSE);
-        CHECK(piano_ufs_storage_check_write(0u, 599u, 2u) == FALSE);
-        CHECK(piano_ufs_storage_check_write(0u, 600u, 1u) == FALSE);
-        CHECK(piano_ufs_storage_check_write(0u, 200u, 401u) == FALSE);
+        CHECK(ufs_storage_check_write(0u, 199u, 1u) == FALSE);
+        CHECK(ufs_storage_check_write(0u, 199u, 2u) == FALSE);
+        CHECK(ufs_storage_check_write(0u, 599u, 2u) == FALSE);
+        CHECK(ufs_storage_check_write(0u, 600u, 1u) == FALSE);
+        CHECK(ufs_storage_check_write(0u, 200u, 401u) == FALSE);
 
         /* Denylisted partitions and LUN != 0. */
-        CHECK(piano_ufs_storage_check_write(0u, 10u, 1u) == FALSE);
-        CHECK(piano_ufs_storage_check_write(0u, 30u, 1u) == FALSE);
-        CHECK(piano_ufs_storage_check_write(0u, 100u, 1u) == FALSE);
-        CHECK(piano_ufs_storage_check_write(0u, 130u, 1u) == FALSE);
-        CHECK(piano_ufs_storage_check_write(1u, 300u, 1u) == FALSE);
+        CHECK(ufs_storage_check_write(0u, 10u, 1u) == FALSE);
+        CHECK(ufs_storage_check_write(0u, 30u, 1u) == FALSE);
+        CHECK(ufs_storage_check_write(0u, 100u, 1u) == FALSE);
+        CHECK(ufs_storage_check_write(0u, 130u, 1u) == FALSE);
+        CHECK(ufs_storage_check_write(1u, 300u, 1u) == FALSE);
 
         /* Primary GPT, backup GPT, empty and overflowing ranges. */
-        CHECK(piano_ufs_storage_check_write(0u, 0u, 1u) == FALSE);
-        CHECK(piano_ufs_storage_check_write(0u, 1u, 1u) == FALSE);
-        CHECK(piano_ufs_storage_check_write(0u, 2u, 1u) == FALSE);
-        CHECK(piano_ufs_storage_check_write(0u, 0u, 6u) == FALSE);
-        CHECK(piano_ufs_storage_check_write(0u, 5u, 2u) == FALSE);
-        CHECK(piano_ufs_storage_check_write(0u, 2039u, 5u) == FALSE);
-        CHECK(piano_ufs_storage_check_write(0u, 2047u, 1u) == FALSE);
-        CHECK(piano_ufs_storage_check_write(0u, 300u, 0u) == FALSE);
-        CHECK(piano_ufs_storage_check_write(0u, 0xFFFFFFFFFFFFFFFFULL, 1u) == FALSE);
-        CHECK(piano_ufs_storage_check_write(0u, 0xFFFFFFFFFFFFFFFFULL, 2u) == FALSE);
+        CHECK(ufs_storage_check_write(0u, 0u, 1u) == FALSE);
+        CHECK(ufs_storage_check_write(0u, 1u, 1u) == FALSE);
+        CHECK(ufs_storage_check_write(0u, 2u, 1u) == FALSE);
+        CHECK(ufs_storage_check_write(0u, 0u, 6u) == FALSE);
+        CHECK(ufs_storage_check_write(0u, 5u, 2u) == FALSE);
+        CHECK(ufs_storage_check_write(0u, 2039u, 5u) == FALSE);
+        CHECK(ufs_storage_check_write(0u, 2047u, 1u) == FALSE);
+        CHECK(ufs_storage_check_write(0u, 300u, 0u) == FALSE);
+        CHECK(ufs_storage_check_write(0u, 0xFFFFFFFFFFFFFFFFULL, 1u) == FALSE);
+        CHECK(ufs_storage_check_write(0u, 0xFFFFFFFFFFFFFFFFULL, 2u) == FALSE);
     }
 
     /* Stage 3 with piano-ufs-write=0 (or absent): window registers, writes denied. */
@@ -1090,16 +1090,16 @@ static void testDriverStage3()
     platformOpsInit(&platform, &ops, TRUE, TRUE, TRUE);
     setArgs("piano-ufs=3 piano-ufs-write=0");
     startDriver(&platform, &ops);
-    CHECK(piano_ufs_storage_stage() == DRV_STAGE_ACTIVE);
-    CHECK(piano_ufs_storage_write_enabled() == FALSE);
+    CHECK(ufs_storage_stage() == DRV_STAGE_ACTIVE);
+    CHECK(ufs_storage_write_enabled() == FALSE);
     CHECK(ufsStorageStateForTest()->windowOk == TRUE);
-    CHECK(piano_ufs_storage_check_write(0u, 300u, 1u) == FALSE);
+    CHECK(ufs_storage_check_write(0u, 300u, 1u) == FALSE);
 
     setArgs("piano-ufs=3");
     startDriver(&platform, &ops);
-    CHECK(piano_ufs_storage_stage() == DRV_STAGE_ACTIVE);
-    CHECK(piano_ufs_storage_write_enabled() == FALSE);
-    CHECK(piano_ufs_storage_check_write(0u, 300u, 1u) == FALSE);
+    CHECK(ufs_storage_stage() == DRV_STAGE_ACTIVE);
+    CHECK(ufs_storage_write_enabled() == FALSE);
+    CHECK(ufs_storage_check_write(0u, 300u, 1u) == FALSE);
 
     /* Explicit manifest window inside userdata [650, 700]. */
     platformInit(&platform, kParts, 6u);
@@ -1109,13 +1109,13 @@ static void testDriverStage3()
     ops.macosWindowLastLba = 700u;
     setArgs("piano-ufs=3 piano-ufs-mode=1 piano-ufs-write=1");
     startDriver(&platform, &ops);
-    CHECK(piano_ufs_storage_stage() == DRV_STAGE_ACTIVE);
+    CHECK(ufs_storage_stage() == DRV_STAGE_ACTIVE);
     CHECK(ufsStorageStateForTest()->windowOk == TRUE);
-    CHECK(piano_ufs_storage_check_write(0u, 650u, 1u) == TRUE);
-    CHECK(piano_ufs_storage_check_write(0u, 650u, 51u) == TRUE);
-    CHECK(piano_ufs_storage_check_write(0u, 649u, 1u) == FALSE);
-    CHECK(piano_ufs_storage_check_write(0u, 700u, 2u) == FALSE);
-    CHECK(piano_ufs_storage_check_write(0u, 600u, 1u) == FALSE);
+    CHECK(ufs_storage_check_write(0u, 650u, 1u) == TRUE);
+    CHECK(ufs_storage_check_write(0u, 650u, 51u) == TRUE);
+    CHECK(ufs_storage_check_write(0u, 649u, 1u) == FALSE);
+    CHECK(ufs_storage_check_write(0u, 700u, 2u) == FALSE);
+    CHECK(ufs_storage_check_write(0u, 600u, 1u) == FALSE);
 
     /* Explicit window overlapping a denylisted partition: registration refused. */
     platformInit(&platform, kParts, 6u);
@@ -1125,12 +1125,12 @@ static void testDriverStage3()
     ops.macosWindowLastLba = 40u;
     setArgs("piano-ufs=3 piano-ufs-write=1");
     startDriver(&platform, &ops);
-    CHECK(piano_ufs_storage_stage() == DRV_STAGE_ACTIVE);
-    CHECK(piano_ufs_storage_write_enabled() == TRUE);
+    CHECK(ufs_storage_stage() == DRV_STAGE_ACTIVE);
+    CHECK(ufs_storage_write_enabled() == TRUE);
     CHECK(ufsStorageStateForTest()->windowOk == FALSE);
     CHECK(ufsStorageStateForTest()->guard.windowCount == 0u);
-    CHECK(piano_ufs_storage_check_write(0u, 25u, 1u) == FALSE);
-    CHECK(piano_ufs_storage_check_write(0u, 35u, 1u) == FALSE);
+    CHECK(ufs_storage_check_write(0u, 25u, 1u) == FALSE);
+    CHECK(ufs_storage_check_write(0u, 35u, 1u) == FALSE);
 
     /* Explicit window inside the denylisted boot_a partition: refused. */
     platformInit(&platform, kParts, 6u);
@@ -1140,9 +1140,9 @@ static void testDriverStage3()
     ops.macosWindowLastLba = 29u;
     setArgs("piano-ufs=3 piano-ufs-write=1");
     startDriver(&platform, &ops);
-    CHECK(piano_ufs_storage_stage() == DRV_STAGE_ACTIVE);
+    CHECK(ufs_storage_stage() == DRV_STAGE_ACTIVE);
     CHECK(ufsStorageStateForTest()->windowOk == FALSE);
-    CHECK(piano_ufs_storage_check_write(0u, 10u, 1u) == FALSE);
+    CHECK(ufs_storage_check_write(0u, 10u, 1u) == FALSE);
 
     /* Default window name is denylisted (boot_a): refused. */
     platformInit(&platform, kParts, 6u);
@@ -1150,29 +1150,29 @@ static void testDriverStage3()
     ops.macosWindowName = "boot_a";
     setArgs("piano-ufs=3 piano-ufs-write=1");
     startDriver(&platform, &ops);
-    CHECK(piano_ufs_storage_stage() == DRV_STAGE_ACTIVE);
+    CHECK(ufs_storage_stage() == DRV_STAGE_ACTIVE);
     CHECK(ufsStorageStateForTest()->windowOk == FALSE);
-    CHECK(piano_ufs_storage_check_write(0u, 10u, 1u) == FALSE);
+    CHECK(ufs_storage_check_write(0u, 10u, 1u) == FALSE);
 
     /* GPT without macos_apfs: no window, all writes denied. */
     platformInit(&platform, kPartsNoMac, 5u);
     platformOpsInit(&platform, &ops, TRUE, TRUE, TRUE);
     setArgs("piano-ufs=3 piano-ufs-write=1");
     startDriver(&platform, &ops);
-    CHECK(piano_ufs_storage_stage() == DRV_STAGE_ACTIVE);
+    CHECK(ufs_storage_stage() == DRV_STAGE_ACTIVE);
     CHECK(ufsStorageStateForTest()->gptOk == TRUE);
     CHECK(ufsStorageStateForTest()->windowOk == FALSE);
-    CHECK(piano_ufs_storage_check_write(0u, 200u, 1u) == FALSE);
+    CHECK(ufs_storage_check_write(0u, 200u, 1u) == FALSE);
 
     /* No read4k: no GPT, no window, all writes denied. */
     platformInit(&platform, kParts, 6u);
     platformOpsInit(&platform, &ops, FALSE, TRUE, TRUE);
     setArgs("piano-ufs=3 piano-ufs-write=1");
     startDriver(&platform, &ops);
-    CHECK(piano_ufs_storage_stage() == DRV_STAGE_ACTIVE);
+    CHECK(ufs_storage_stage() == DRV_STAGE_ACTIVE);
     CHECK(ufsStorageStateForTest()->gptOk == FALSE);
     CHECK(ufsStorageStateForTest()->windowOk == FALSE);
-    CHECK(piano_ufs_storage_check_write(0u, 300u, 1u) == FALSE);
+    CHECK(ufs_storage_check_write(0u, 300u, 1u) == FALSE);
 
     /* Corrupted GPT at stage 3: fail closed. */
     platformInit(&platform, kParts, 6u);
@@ -1180,27 +1180,27 @@ static void testDriverStage3()
     platformOpsInit(&platform, &ops, TRUE, TRUE, TRUE);
     setArgs("piano-ufs=3 piano-ufs-write=1");
     startDriver(&platform, &ops);
-    CHECK(piano_ufs_storage_stage() == DRV_STAGE_ACTIVE);
+    CHECK(ufs_storage_stage() == DRV_STAGE_ACTIVE);
     CHECK(ufsStorageStateForTest()->gptOk == FALSE);
     CHECK(ufsStorageStateForTest()->windowOk == FALSE);
-    CHECK(piano_ufs_storage_check_write(0u, 300u, 1u) == FALSE);
+    CHECK(ufs_storage_check_write(0u, 300u, 1u) == FALSE);
 
     /* Reset is software-only: back to INERT, zero new MMIO/callback traffic. */
     platformInit(&platform, kParts, 6u);
     platformOpsInit(&platform, &ops, TRUE, TRUE, TRUE);
     setArgs("piano-ufs=3 piano-ufs-write=1");
     startDriver(&platform, &ops);
-    CHECK(piano_ufs_storage_check_write(0u, 300u, 1u) == TRUE);
+    CHECK(ufs_storage_check_write(0u, 300u, 1u) == TRUE);
     const UINT32 writesBefore = platform.regs.writes;
     const UINT32 readsBefore = platform.regs.reads;
     const UINT32 read4kBefore = platform.read4kCalls;
     const UINT32 listBaseBefore = platform.setListBaseCalls;
     const UINT32 irqBefore = platform.enableIrqCalls;
-    piano_ufs_storage_reset();
-    CHECK(piano_ufs_storage_stage() == DRV_STAGE_INERT);
-    CHECK(piano_ufs_storage_write_enabled() == FALSE);
-    CHECK(piano_ufs_storage_publish_mode() == STORAGE_MODE_RAM_VOLATILE);
-    CHECK(piano_ufs_storage_check_write(0u, 300u, 1u) == FALSE);
+    ufs_storage_reset();
+    CHECK(ufs_storage_stage() == DRV_STAGE_INERT);
+    CHECK(ufs_storage_write_enabled() == FALSE);
+    CHECK(ufs_storage_publish_mode() == STORAGE_MODE_RAM_VOLATILE);
+    CHECK(ufs_storage_check_write(0u, 300u, 1u) == FALSE);
     CHECK(platform.regs.writes == writesBefore);
     CHECK(platform.regs.reads == readsBefore);
     CHECK(platform.read4kCalls == read4kBefore);
@@ -1208,10 +1208,10 @@ static void testDriverStage3()
     CHECK(platform.enableIrqCalls == irqBefore);
 
     /* bind_ops(NULL) then start: no platform access, SURVEY still reports the stage. */
-    piano_ufs_storage_bind_ops(0);
+    ufs_storage_bind_ops(0);
     setArgs("piano-ufs=1");
     board_ufs_storage_start();
-    CHECK(piano_ufs_storage_stage() == DRV_STAGE_SURVEY);
+    CHECK(ufs_storage_stage() == DRV_STAGE_SURVEY);
     CHECK(ufsStorageStateForTest()->probeOk == FALSE);
     CHECK(ufsStorageStateForTest()->gptOk == FALSE);
     CHECK(platform.regs.writes == writesBefore);
@@ -1292,17 +1292,17 @@ static void testHwAdapter()
     CHECK(hceRaw == hceBefore);
 
     /* SMMU SID 0x60 is allowed on banks 0/1 only; every other SID/bank is refused. */
-    CHECK(qcomArbiterUfsBankAllowed(QCOM_ARBITER_PIANO_UFS_SID,
-                                    QCOM_ARBITER_PIANO_UFS_BANK_0) == TRUE);
-    CHECK(qcomArbiterUfsBankAllowed(QCOM_ARBITER_PIANO_UFS_SID,
-                                    QCOM_ARBITER_PIANO_UFS_BANK_1) == TRUE);
-    CHECK(qcomArbiterUfsBankAllowed(QCOM_ARBITER_PIANO_UFS_SID, 2u) == FALSE);
-    CHECK(qcomArbiterUfsBankAllowed(0x61u, QCOM_ARBITER_PIANO_UFS_BANK_0) == FALSE);
-    CHECK(ufsHwSidBankAllowed(QCOM_ARBITER_PIANO_UFS_SID, 0u) == TRUE);
-    CHECK(ufsHwSidBankAllowed(QCOM_ARBITER_PIANO_UFS_SID, 1u) == TRUE);
-    CHECK(ufsHwSidBankAllowed(QCOM_ARBITER_PIANO_UFS_SID, 2u) == FALSE);
+    CHECK(qcomArbiterUfsBankAllowed(QCOM_ARBITER_UFS_SID,
+                                    QCOM_ARBITER_UFS_BANK_0) == TRUE);
+    CHECK(qcomArbiterUfsBankAllowed(QCOM_ARBITER_UFS_SID,
+                                    QCOM_ARBITER_UFS_BANK_1) == TRUE);
+    CHECK(qcomArbiterUfsBankAllowed(QCOM_ARBITER_UFS_SID, 2u) == FALSE);
+    CHECK(qcomArbiterUfsBankAllowed(0x61u, QCOM_ARBITER_UFS_BANK_0) == FALSE);
+    CHECK(ufsHwSidBankAllowed(QCOM_ARBITER_UFS_SID, 0u) == TRUE);
+    CHECK(ufsHwSidBankAllowed(QCOM_ARBITER_UFS_SID, 1u) == TRUE);
+    CHECK(ufsHwSidBankAllowed(QCOM_ARBITER_UFS_SID, 2u) == FALSE);
     CHECK(ufsHwSidBankAllowed(0x5Fu, 0u) == FALSE);
-    CHECK(ufsHwSidBankAllowed(QCOM_ARBITER_PIANO_UFS_SID, 0xFFFFFFFFu) == FALSE);
+    CHECK(ufsHwSidBankAllowed(QCOM_ARBITER_UFS_SID, 0xFFFFFFFFu) == FALSE);
 
     /* 4 KiB device-page DMA spans: valid even when not 16 KiB CPU-page aligned. */
     UfsHwDmaSpan utr;
@@ -1353,7 +1353,7 @@ static void testHwAdapter()
 }
 
 
-/* Unified lifecycle ABI: piano_ufs_storage_init() return semantics. */
+/* Unified lifecycle ABI: ufs_storage_init() return semantics. */
 static void testInitAbi()
 {
     FakePlatform platform;
@@ -1363,37 +1363,37 @@ static void testInitAbi()
     platformInit(&platform, kParts, 6u);
     platformOpsInit(&platform, &ops, TRUE, TRUE, TRUE);
     setArgs("");
-    piano_ufs_storage_reset();
-    piano_ufs_storage_bind_ops(&ops);
-    CHECK(piano_ufs_storage_init() == TRUE);
-    CHECK(piano_ufs_storage_stage() == DRV_STAGE_INERT);
+    ufs_storage_reset();
+    ufs_storage_bind_ops(&ops);
+    CHECK(ufs_storage_init() == TRUE);
+    CHECK(ufs_storage_stage() == DRV_STAGE_INERT);
     CHECK(platform.regs.reads == 0u && platform.regs.writes == 0u);
     CHECK(platform.read4kCalls == 0u && platform.setListBaseCalls == 0u &&
           platform.enableIrqCalls == 0u);
 
     /* Stage 1 with a valid register window: TRUE when probeOk. */
     setArgs("piano-ufs=1");
-    piano_ufs_storage_bind_ops(&ops);
-    CHECK(piano_ufs_storage_init() == TRUE);
-    CHECK(piano_ufs_storage_stage() == DRV_STAGE_SURVEY);
+    ufs_storage_bind_ops(&ops);
+    CHECK(ufs_storage_init() == TRUE);
+    CHECK(ufs_storage_stage() == DRV_STAGE_SURVEY);
     CHECK(ufsStorageStateForTest()->probeOk == TRUE);
     CHECK(platform.regs.reads > 0u && platform.regs.writes == 0u);
 
     /* Stage 1 without bound ops: probe fails, init returns FALSE. */
-    piano_ufs_storage_bind_ops(0);
-    CHECK(piano_ufs_storage_init() == FALSE);
-    CHECK(piano_ufs_storage_stage() == DRV_STAGE_SURVEY);
+    ufs_storage_bind_ops(0);
+    CHECK(ufs_storage_init() == FALSE);
+    CHECK(ufs_storage_stage() == DRV_STAGE_SURVEY);
     CHECK(ufsStorageStateForTest()->probeOk == FALSE);
 
     /* Stage 3 with a valid window: TRUE (probeOk) and the write guard is armed. */
     platformInit(&platform, kParts, 6u);
     platformOpsInit(&platform, &ops, TRUE, TRUE, TRUE);
     setArgs("piano-ufs=3 piano-ufs-write=1");
-    piano_ufs_storage_bind_ops(&ops);
-    CHECK(piano_ufs_storage_init() == TRUE);
-    CHECK(piano_ufs_storage_stage() == DRV_STAGE_ACTIVE);
+    ufs_storage_bind_ops(&ops);
+    CHECK(ufs_storage_init() == TRUE);
+    CHECK(ufs_storage_stage() == DRV_STAGE_ACTIVE);
     CHECK(ufsStorageStateForTest()->probeOk == TRUE);
-    CHECK(piano_ufs_storage_check_write(0u, 300u, 1u) == TRUE);
+    CHECK(ufs_storage_check_write(0u, 300u, 1u) == TRUE);
 }
 
 int main()

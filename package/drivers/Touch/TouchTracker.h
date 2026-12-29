@@ -24,13 +24,13 @@
  * in the caller-owned TouchTracker; no heap, no libc, no FP, no static constructors.
  */
 #pragma once
-#ifndef PIANO_TOUCH_TRACKER_H
-#define PIANO_TOUCH_TRACKER_H
+#ifndef TOUCH_TRACKER_H
+#define TOUCH_TRACKER_H
 
 #include "types.h"
 #include "TouchMatrix.h"
 
-namespace piano_touch {
+namespace touch {
 
 constexpr UINT32 kTrackMaxTracks   = 8u;
 constexpr UINT32 kTrackMaxPalmZones = 4u;
@@ -505,6 +505,6 @@ inline VOID trackerCancel(TouchTracker &tr)
     }
 }
 
-} /* namespace piano_touch */
+} /* namespace touch */
 
-#endif /* PIANO_TOUCH_TRACKER_H */
+#endif /* TOUCH_TRACKER_H */

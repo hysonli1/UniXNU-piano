@@ -11,8 +11,8 @@
  * wrapper in xnu/ owns the mapping and calls this adapter.
  */
 #pragma once
-#ifndef PIANO_UFS_HW_ADAPTER_H
-#define PIANO_UFS_HW_ADAPTER_H
+#ifndef UFS_HW_ADAPTER_H
+#define UFS_HW_ADAPTER_H
 
 #include "types.h"
 #include "QcomSocConfig.h"
@@ -27,7 +27,7 @@
 #define QCOM_SOC_UFS_MEM_SIZE QCOM_SOC_UFS_HC_SIZE
 #endif
 
-namespace piano {
+namespace ufsstorage {
 namespace ufs {
 
 /* A mapped UFSHCI register window (the 0x3000 UFS_HC range). */
@@ -67,6 +67,6 @@ BOOL ufsHwSidBankAllowed(UINT16 sid, UINT32 bankIndex);
 BOOL ufsHwDmaSpanAllowed(const UfsHwDmaSpan *span);
 
 } /* namespace ufs */
-} /* namespace piano */
+} /* namespace ufsstorage */
 
-#endif /* PIANO_UFS_HW_ADAPTER_H */
+#endif /* UFS_HW_ADAPTER_H */

@@ -14,7 +14,7 @@ read -r -d '' HOST_TEST_C11_PROBE <<'PROBE' || true
 #include "TouchHwAdapter.h"
 _Static_assert(sizeof(TouchPlatformOps) > 0, "ops struct");
 _Static_assert(sizeof(TouchHwAdapter) > 0, "hw adapter struct");
-int piano_touch_c11_probe(void) { return (int)FEATURE_SW_TOUCH; }
+int touch_c11_probe(void) { return (int)FEATURE_SW_TOUCH; }
 PROBE
 read -r -d '' HOST_TEST_CXX_PROBE <<'PROBE' || true
 #include "types.h"
@@ -24,10 +24,10 @@ read -r -d '' HOST_TEST_CXX_PROBE <<'PROBE' || true
 #include "TouchScreenHid.h"
 #include "TouchDriver.h"
 #include "TouchHwAdapter.h"
-static_assert(piano_touch::kTouchTransportBytes == 257u && piano_touch::kScreenReportBytes == 49u &&
-              piano_touch::kScreenVendorId == 0x1AF4u && piano_touch::kTouchScreenDescriptor.length > 0u,
+static_assert(touch::kTouchTransportBytes == 257u && touch::kScreenReportBytes == 49u &&
+              touch::kScreenVendorId == 0x1AF4u && touch::kTouchScreenDescriptor.length > 0u,
               "transport block / report / non-Apple vendor / descriptor");
-int piano_touch_cxx_probe(void) { return 0; }
+int touch_cxx_probe(void) { return 0; }
 PROBE
 HOST_TEST_BINS=(
     "touch_test:touch_test.cpp:kernel"

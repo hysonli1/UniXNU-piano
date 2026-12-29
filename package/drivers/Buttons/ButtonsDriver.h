@@ -14,8 +14,8 @@
  *   3 ACTIVE : validated survey + runtime debounced polling and HID Consumer Control reports.
  */
 #pragma once
-#ifndef PIANO_BUTTONS_DRIVER_H
-#define PIANO_BUTTONS_DRIVER_H
+#ifndef BUTTONS_DRIVER_H
+#define BUTTONS_DRIVER_H
 
 #include "types.h"
 #include "BootArgsContract.h"
@@ -29,42 +29,42 @@
 #endif
 
 /* Reported button bitmask (matches HID Consumer Control byte 0 bits 0..2). */
-#define PIANO_BTN_POWER        ((UINT8)0x01u)
-#define PIANO_BTN_VOLUME_UP    ((UINT8)0x02u)
-#define PIANO_BTN_VOLUME_DOWN  ((UINT8)0x04u)
-#define PIANO_BTN_ALL_MASK     ((UINT8)0x07u)
+#define BTN_POWER        ((UINT8)0x01u)
+#define BTN_VOLUME_UP    ((UINT8)0x02u)
+#define BTN_VOLUME_DOWN  ((UINT8)0x04u)
+#define BTN_ALL_MASK     ((UINT8)0x07u)
 
 /* HID Consumer Control descriptor and report sizes. */
-#define PIANO_BUTTONS_HID_REPORT_BYTES  1u
-#define PIANO_BUTTONS_HID_DESC_BYTES    27u
+#define BUTTONS_HID_REPORT_BYTES  1u
+#define BUTTONS_HID_DESC_BYTES    27u
 
 /* Survey register presence bits in ButtonsSurvey.readMask. */
-#define PIANO_BTN_SURVEY_PON_TYPE      ((UINT8)0x01u)
-#define PIANO_BTN_SURVEY_PON_SUBTYPE   ((UINT8)0x02u)
-#define PIANO_BTN_SURVEY_PON_RT        ((UINT8)0x04u)
-#define PIANO_BTN_SURVEY_GPIO_TYPE     ((UINT8)0x08u)
-#define PIANO_BTN_SURVEY_GPIO_SUBTYPE  ((UINT8)0x10u)
-#define PIANO_BTN_SURVEY_GPIO_RT       ((UINT8)0x20u)
-#define PIANO_BTN_SURVEY_GPIO_MODE     ((UINT8)0x40u)
-#define PIANO_BTN_SURVEY_GPIO_ENABLE   ((UINT8)0x80u)
-#define PIANO_BTN_SURVEY_ALL_REGS      ((UINT8)0xFFu)
+#define BTN_SURVEY_PON_TYPE      ((UINT8)0x01u)
+#define BTN_SURVEY_PON_SUBTYPE   ((UINT8)0x02u)
+#define BTN_SURVEY_PON_RT        ((UINT8)0x04u)
+#define BTN_SURVEY_GPIO_TYPE     ((UINT8)0x08u)
+#define BTN_SURVEY_GPIO_SUBTYPE  ((UINT8)0x10u)
+#define BTN_SURVEY_GPIO_RT       ((UINT8)0x20u)
+#define BTN_SURVEY_GPIO_MODE     ((UINT8)0x40u)
+#define BTN_SURVEY_GPIO_ENABLE   ((UINT8)0x80u)
+#define BTN_SURVEY_ALL_REGS      ((UINT8)0xFFu)
 
-/* IORegistry property keys published by PianoButtonsService (xnu/ButtonsXnu.cpp). */
-#define PIANO_PROP_BUTTONS_HID_DESC      "HIDDescriptor"
-#define PIANO_PROP_BUTTONS_STAGE         "piano-buttons-stage"
-#define PIANO_PROP_BUTTONS_IDLE_MS       "piano-buttons-idle-ms"
-#define PIANO_PROP_BUTTONS_NEXT_POLL_MS  "piano-buttons-next-poll-ms"
-#define PIANO_PROP_BUTTONS_KEY_MASK      "piano-buttons-key-mask"
-#define PIANO_PROP_BUTTONS_REPORT        "piano-buttons-report"
-#define PIANO_PROP_BUTTONS_SURVEY_VALID  "piano-buttons-survey-valid"
-#define PIANO_PROP_BUTTONS_PON_APID      "piano-buttons-pon-apid"
-#define PIANO_PROP_BUTTONS_GPIO_APID     "piano-buttons-gpio-apid"
-#define PIANO_PROP_BUTTONS_PON_TYPE      "piano-buttons-pon-type"
-#define PIANO_PROP_BUTTONS_PON_SUBTYPE   "piano-buttons-pon-subtype"
-#define PIANO_PROP_BUTTONS_GPIO_TYPE     "piano-buttons-gpio-type"
-#define PIANO_PROP_BUTTONS_GPIO_SUBTYPE  "piano-buttons-gpio-subtype"
-#define PIANO_PROP_BUTTONS_GPIO_MODE     "piano-buttons-gpio-mode"
-#define PIANO_PROP_BUTTONS_GPIO_ENABLE   "piano-buttons-gpio-enable"
+/* IORegistry property keys published by ButtonsService (xnu/ButtonsXnu.cpp). */
+#define PROP_BUTTONS_HID_DESC      "HIDDescriptor"
+#define PROP_BUTTONS_STAGE         "piano-buttons-stage"
+#define PROP_BUTTONS_IDLE_MS       "piano-buttons-idle-ms"
+#define PROP_BUTTONS_NEXT_POLL_MS  "piano-buttons-next-poll-ms"
+#define PROP_BUTTONS_KEY_MASK      "piano-buttons-key-mask"
+#define PROP_BUTTONS_REPORT        "piano-buttons-report"
+#define PROP_BUTTONS_SURVEY_VALID  "piano-buttons-survey-valid"
+#define PROP_BUTTONS_PON_APID      "piano-buttons-pon-apid"
+#define PROP_BUTTONS_GPIO_APID     "piano-buttons-gpio-apid"
+#define PROP_BUTTONS_PON_TYPE      "piano-buttons-pon-type"
+#define PROP_BUTTONS_PON_SUBTYPE   "piano-buttons-pon-subtype"
+#define PROP_BUTTONS_GPIO_TYPE     "piano-buttons-gpio-type"
+#define PROP_BUTTONS_GPIO_SUBTYPE  "piano-buttons-gpio-subtype"
+#define PROP_BUTTONS_GPIO_MODE     "piano-buttons-gpio-mode"
+#define PROP_BUTTONS_GPIO_ENABLE   "piano-buttons-gpio-enable"
 
 #ifdef __cplusplus
 extern "C" {
@@ -110,7 +110,7 @@ typedef struct ButtonsPollResult {
     UINT8  rawGpioRtSts;
     UINT8  rawKeyMask;
     UINT8  reportedKeyMask;
-    UINT8  hidReport[PIANO_BUTTONS_HID_REPORT_BYTES];
+    UINT8  hidReport[BUTTONS_HID_REPORT_BYTES];
     UINT32 nextPollMs;
     BOOL   busValid;
     BOOL   reportChanged;
@@ -118,34 +118,34 @@ typedef struct ButtonsPollResult {
 } ButtonsPollResult;
 
 /* Init / reset / bind.
- * piano_buttons_init():
+ * buttons_init():
  *   - Stage 0 (INERT): returns TRUE with zero bus calls.
  *   - Stage 1 (SURVEY): runs read-only survey and returns TRUE if ops->readReg is bound.
  *   - Stage 2/3 (INIT/ACTIVE): returns TRUE only when the survey is valid. On failure,
  *     stage reverts to DRV_STAGE_INERT while leaving the failed survey queryable. */
-BOOL piano_buttons_init(VOID);
+BOOL buttons_init(VOID);
 /* Clears runtime state and returns to INERT (leaves bound ops intact). No bus access. */
-VOID piano_buttons_reset(VOID);
+VOID buttons_reset(VOID);
 /* Binds read-only bus ops (may be NULL) and resets runtime state to INERT. */
-VOID piano_buttons_bind_ops(const ButtonsBusOps *ops);
+VOID buttons_bind_ops(const ButtonsBusOps *ops);
 
 /* Current stage, configured idle interval (10..200 ms, default 40 ms), and survey access. */
-DriverStage piano_buttons_stage(VOID);
-UINT32 piano_buttons_idle_ms(VOID);
-BOOL piano_buttons_survey_valid(VOID);
-BOOL piano_buttons_get_survey(ButtonsSurvey *outSurvey);
+DriverStage buttons_stage(VOID);
+UINT32 buttons_idle_ms(VOID);
+BOOL buttons_survey_valid(VOID);
+BOOL buttons_get_survey(ButtonsSurvey *outSurvey);
 
 /* Runtime polling (stage 3 ACTIVE only; FALSE otherwise). */
-BOOL piano_buttons_poll(UINT64 nowMs, ButtonsPollResult *outResult);
-UINT8 piano_buttons_key_mask(VOID);
-UINT32 piano_buttons_next_poll_ms(VOID);
+BOOL buttons_poll(UINT64 nowMs, ButtonsPollResult *outResult);
+UINT8 buttons_key_mask(VOID);
+UINT32 buttons_next_poll_ms(VOID);
 
 /* HID Consumer Control descriptor (27 bytes) and latest 1-byte report. */
-const UINT8 *piano_buttons_hid_descriptor(UINT32 *outLen);
-BOOL piano_buttons_latest_hid_report(UINT8 outReport[PIANO_BUTTONS_HID_REPORT_BYTES],
+const UINT8 *buttons_hid_descriptor(UINT32 *outLen);
+BOOL buttons_latest_hid_report(UINT8 outReport[BUTTONS_HID_REPORT_BYTES],
                                      UINT32 *outLen);
 
 #ifdef __cplusplus
 }
 #endif
-#endif /* PIANO_BUTTONS_DRIVER_H */
+#endif /* BUTTONS_DRIVER_H */

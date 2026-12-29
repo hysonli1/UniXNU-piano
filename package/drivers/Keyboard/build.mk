@@ -13,25 +13,25 @@ INCS        := . core/Common core/Contracts core/Board soc/Qcom
 IQUOTES     := .
 SRCS        := KeyboardDriver.cpp KeyboardHwAdapter.cpp
 KERNEL_SRCS := xnu/KeyboardXnu.cpp
-EXPORTS := piano_keyboard_init \
-           piano_keyboard_reset \
-           piano_keyboard_bind_ops \
-           piano_keyboard_stage \
-           piano_keyboard_attached \
-           piano_keyboard_hall_state \
-           piano_keyboard_is_suppressed \
-           piano_keyboard_is_sleeping \
-           piano_keyboard_backlight_level \
-           piano_keyboard_backlight_active \
-           piano_keyboard_caps_led \
-           piano_keyboard_set_backlight \
-           piano_keyboard_set_caps_led \
-           piano_keyboard_set_sleep \
-           piano_keyboard_handle_frame \
-           piano_keyboard_poll_once \
-           piano_keyboard_shutdown \
-           piano_keyboard_latest_keyboard_report \
-           piano_keyboard_latest_consumer_report \
-           piano_keyboard_latest_pointer_report \
-           piano_keyboard_stats
+EXPORTS := keyboard_init \
+           keyboard_reset \
+           keyboard_bind_ops \
+           keyboard_stage \
+           keyboard_attached \
+           keyboard_hall_state \
+           keyboard_is_suppressed \
+           keyboard_is_sleeping \
+           keyboard_backlight_level \
+           keyboard_backlight_active \
+           keyboard_caps_led \
+           keyboard_set_backlight \
+           keyboard_set_caps_led \
+           keyboard_set_sleep \
+           keyboard_handle_frame \
+           keyboard_poll_once \
+           keyboard_shutdown \
+           keyboard_latest_keyboard_report \
+           keyboard_latest_consumer_report \
+           keyboard_latest_pointer_report \
+           keyboard_stats
 include $(BUILD_MODULE)

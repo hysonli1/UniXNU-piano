@@ -14,16 +14,16 @@ INCS        := . core/Common core/Contracts core/Board soc/Qcom
 IQUOTES     := .
 SRCS        := ButtonsDriver.cpp ButtonsHwAdapter.cpp
 KERNEL_SRCS := xnu/ButtonsXnu.cpp
-EXPORTS := piano_buttons_init \
-           piano_buttons_reset \
-           piano_buttons_bind_ops \
-           piano_buttons_stage \
-           piano_buttons_idle_ms \
-           piano_buttons_survey_valid \
-           piano_buttons_get_survey \
-           piano_buttons_poll \
-           piano_buttons_key_mask \
-           piano_buttons_next_poll_ms \
-           piano_buttons_hid_descriptor \
-           piano_buttons_latest_hid_report
+EXPORTS := buttons_init \
+           buttons_reset \
+           buttons_bind_ops \
+           buttons_stage \
+           buttons_idle_ms \
+           buttons_survey_valid \
+           buttons_get_survey \
+           buttons_poll \
+           buttons_key_mask \
+           buttons_next_poll_ms \
+           buttons_hid_descriptor \
+           buttons_latest_hid_report
 include $(BUILD_MODULE)

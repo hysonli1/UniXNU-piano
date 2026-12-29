@@ -5,12 +5,12 @@
  *   probe()  stage 0 INERT -> nullptr with ZERO mapDeviceMemoryWithIndex calls.
  *   start()  stage 1..3    -> map SE window 0 (hub i2c3, 0x0098C000), SE window 1
  *                             (se8 i2c, 0x00880000), optional TLMM window 2; bind
- *                             BacklightHwAdapter; piano_backlight_init(); publish
- *                             PIANO_PROP_DISPLAY_POWER / code / panel; registerService().
- *   stop()/free()          -> piano_backlight_reset(), unbind, release all IOMemoryMaps.
+ *                             BacklightHwAdapter; backlight_init(); publish
+ *                             PROP_DISPLAY_POWER / code / panel; registerService().
+ *   stop()/free()          -> backlight_reset(), unbind, release all IOMemoryMaps.
  *
  * Runtime control (callPlatformFunction, ACTIVE stage 3 only):
- *   PIANO_PFN_BACKLIGHT_SET_PERCENT / _SET_CODE / _SET_POWER take param1 = pointer to a
+ *   PFN_BACKLIGHT_SET_PERCENT / _SET_CODE / _SET_POWER take param1 = pointer to a
  *   UINT32 value and return kIOReturnSuccess, kIOReturnBadArgument, kIOReturnNotReady
  *   (service not active) or kIOReturnError (setter refused, e.g. write fault latch).
  *   Unknown function names fall through to IOService (kIOReturnUnsupported).
@@ -35,7 +35,7 @@
 #include "../BacklightHwAdapter.h"
 #include "BacklightXnu.h"
 
-OSDefineMetaClassAndStructors(PianoBacklightService, IOService)
+OSDefineMetaClassAndStructors(BacklightService, IOService)
 
 namespace {
 
@@ -75,7 +75,7 @@ UINT32 BacklightWindowSize(IOByteCount length)
 
 } /* namespace */
 
-bool PianoBacklightService::init(OSDictionary *dictionary)
+bool BacklightService::init(OSDictionary *dictionary)
 {
     if (!IOService::init(dictionary)) {
         return false;
@@ -88,17 +88,17 @@ bool PianoBacklightService::init(OSDictionary *dictionary)
     return true;
 }
 
-void PianoBacklightService::free()
+void BacklightService::free()
 {
-    piano_backlight_reset();
-    piano_backlight_bind_ops(nullptr);
+    backlight_reset();
+    backlight_bind_ops(nullptr);
     adapter_.reset();
     releaseMaps();
     started_ = false;
     IOService::free();
 }
 
-IOService *PianoBacklightService::probe(IOService *provider, SInt32 *score)
+IOService *BacklightService::probe(IOService *provider, SInt32 *score)
 {
     if (provider == nullptr) {
         return nullptr;
@@ -111,7 +111,7 @@ IOService *PianoBacklightService::probe(IOService *provider, SInt32 *score)
     }
     return this;
 }
-bool PianoBacklightService::mapWindow(IOService *provider, unsigned int index,
+bool BacklightService::mapWindow(IOService *provider, unsigned int index,
                                       UINT32 minSize, IOMemoryMap **outMap)
 {
     IODeviceMemory *memory;
@@ -137,7 +137,7 @@ bool PianoBacklightService::mapWindow(IOService *provider, unsigned int index,
     return true;
 }
 
-void PianoBacklightService::releaseMaps()
+void BacklightService::releaseMaps()
 {
     for (UINT32 i = 0u; i < kMapCount; ++i) {
         if (maps_[i] != nullptr) {
@@ -147,9 +147,9 @@ void PianoBacklightService::releaseMaps()
     }
 }
 
-bool PianoBacklightService::start(IOService *provider)
+bool BacklightService::start(IOService *provider)
 {
-    pianobacklight::HwAdapterConfig config = {};
+    backlight::HwAdapterConfig config = {};
 
     if (provider == nullptr) {
         return false;
@@ -203,8 +203,8 @@ bool PianoBacklightService::start(IOService *provider)
         stop(provider);
         return false;
     }
-    piano_backlight_bind_ops(adapter_.busOps());
-    if (piano_backlight_init() == FALSE) {
+    backlight_bind_ops(adapter_.busOps());
+    if (backlight_init() == FALSE) {
         stop(provider);
         return false;
     }
@@ -215,17 +215,17 @@ bool PianoBacklightService::start(IOService *provider)
     return true;
 }
 
-void PianoBacklightService::stop(IOService *provider)
+void BacklightService::stop(IOService *provider)
 {
-    piano_backlight_reset();
-    piano_backlight_bind_ops(nullptr);
+    backlight_reset();
+    backlight_bind_ops(nullptr);
     adapter_.reset();
     releaseMaps();
     started_ = false;
     IOService::stop(provider);
 }
 
-bool PianoBacklightService::publishNumber(const char *key, UINT32 value)
+bool BacklightService::publishNumber(const char *key, UINT32 value)
 {
     OSNumber *number;
     bool ok;
@@ -242,16 +242,16 @@ bool PianoBacklightService::publishNumber(const char *key, UINT32 value)
     return ok;
 }
 
-void PianoBacklightService::publishState()
+void BacklightService::publishState()
 {
     (void)publishNumber(CROSS_PROP_DISPLAY_POWER,
-                        (piano_backlight_is_lit() != FALSE) ? 1u : 0u);
-    (void)publishNumber(PIANO_PROP_BACKLIGHT_CODE, (UINT32)piano_backlight_get_code());
-    (void)publishNumber(PIANO_PROP_BACKLIGHT_PANEL,
-                        (UINT32)piano_backlight_panel_variant());
+                        (backlight_is_lit() != FALSE) ? 1u : 0u);
+    (void)publishNumber(PROP_BACKLIGHT_CODE, (UINT32)backlight_get_code());
+    (void)publishNumber(PROP_BACKLIGHT_PANEL,
+                        (UINT32)backlight_panel_variant());
 }
 
-IOReturn PianoBacklightService::callPlatformFunction(const OSSymbol *functionName,
+IOReturn BacklightService::callPlatformFunction(const OSSymbol *functionName,
                                                      bool waitForFunction, void *param1,
                                                      void *param2, void *param3,
                                                      void *param4)
@@ -263,14 +263,14 @@ IOReturn PianoBacklightService::callPlatformFunction(const OSSymbol *functionNam
                                 param2, param3, param4);
 }
 
-IOReturn PianoBacklightService::callPlatformFunction(const char *functionName,
+IOReturn BacklightService::callPlatformFunction(const char *functionName,
                                                      bool waitForFunction, void *param1,
                                                      void *param2, void *param3,
                                                      void *param4)
 {
-    const BOOL isPercent = BacklightStrEq(functionName, PIANO_PFN_BACKLIGHT_SET_PERCENT);
-    const BOOL isCode = BacklightStrEq(functionName, PIANO_PFN_BACKLIGHT_SET_CODE);
-    const BOOL isPower = BacklightStrEq(functionName, PIANO_PFN_BACKLIGHT_SET_POWER);
+    const BOOL isPercent = BacklightStrEq(functionName, PFN_BACKLIGHT_SET_PERCENT);
+    const BOOL isCode = BacklightStrEq(functionName, PFN_BACKLIGHT_SET_CODE);
+    const BOOL isPower = BacklightStrEq(functionName, PFN_BACKLIGHT_SET_POWER);
     UINT32 value;
     BOOL ok;
 
@@ -278,7 +278,7 @@ IOReturn PianoBacklightService::callPlatformFunction(const char *functionName,
         return IOService::callPlatformFunction(functionName, waitForFunction, param1, param2,
                                                param3, param4);
     }
-    if (started_ == false || piano_backlight_stage() != DRV_STAGE_ACTIVE) {
+    if (started_ == false || backlight_stage() != DRV_STAGE_ACTIVE) {
         return kIOReturnNotReady;
     }
     if (param1 == nullptr) {
@@ -286,11 +286,11 @@ IOReturn PianoBacklightService::callPlatformFunction(const char *functionName,
     }
     value = *reinterpret_cast<const UINT32 *>(param1);
     if (isPercent != FALSE) {
-        ok = piano_backlight_set_percent(value);
+        ok = backlight_set_percent(value);
     } else if (isCode != FALSE) {
-        ok = piano_backlight_set_code((UINT16)value);
+        ok = backlight_set_code((UINT16)value);
     } else {
-        ok = piano_backlight_set_power((value != 0u) ? TRUE : FALSE);
+        ok = backlight_set_power((value != 0u) ? TRUE : FALSE);
     }
     if (ok == FALSE) {
         return kIOReturnError;

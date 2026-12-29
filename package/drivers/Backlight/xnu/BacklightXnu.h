@@ -10,16 +10,16 @@
  * (scripts/piano/mock_xnu), so only the common IOService surface is used.
  */
 #pragma once
-#ifndef PIANO_BACKLIGHT_XNU_H
-#define PIANO_BACKLIGHT_XNU_H
+#ifndef BACKLIGHT_XNU_H
+#define BACKLIGHT_XNU_H
 
 #include <IOKit/IOService.h>
 #include <IOKit/IOMemoryDescriptor.h>
 #include <libkern/c++/OSObject.h>
 #include "../BacklightHwAdapter.h"
 
-class PianoBacklightService : public IOService {
-    OSDeclareDefaultStructors(PianoBacklightService)
+class BacklightService : public IOService {
+    OSDeclareDefaultStructors(BacklightService)
 
 public:
     bool init(OSDictionary *dictionary = nullptr) override;
@@ -44,8 +44,8 @@ private:
     void publishState();
 
     IOMemoryMap *maps_[3];
-    pianobacklight::HwAdapter adapter_;
+    backlight::HwAdapter adapter_;
     bool started_;
 };
 
-#endif /* PIANO_BACKLIGHT_XNU_H */
+#endif /* BACKLIGHT_XNU_H */

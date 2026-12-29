@@ -8,8 +8,8 @@
  * Zero IOKit, zero heap, zero static constructors, zero floating point.
  */
 #pragma once
-#ifndef PIANO_THERMAL_HW_ADAPTER_H
-#define PIANO_THERMAL_HW_ADAPTER_H
+#ifndef THERMAL_HW_ADAPTER_H
+#define THERMAL_HW_ADAPTER_H
 
 #include "types.h"
 #include "ThermalDriver.h"
@@ -22,7 +22,7 @@
 #include "tsens/QcomTsens.h"
 #include "scmi/QcomScmiPerf.h"
 
-namespace pianothermal {
+namespace thermal {
 
 constexpr UINT32 kThermalArbiterTag = QCOM_ARBITER_TAG('T', 'H', 'R', 'M');
 constexpr UINT32 kCpucpDoorbellOffset =
@@ -194,6 +194,6 @@ private:
     UINT32          scmiDoorbells_;
 };
 
-} /* namespace pianothermal */
+} /* namespace thermal */
 
-#endif /* PIANO_THERMAL_HW_ADAPTER_H */
+#endif /* THERMAL_HW_ADAPTER_H */

@@ -13,7 +13,7 @@
 #include <cstdio>
 #include <cstring>
 
-using namespace piano_buttons;
+using namespace buttons;
 
 static int gChecks = 0;
 static int gFailures = 0;
@@ -317,17 +317,17 @@ static QcomBusArbiter gTestArbiter;
 static VOID testDecodeKeys(VOID)
 {
     CHECK(decodeKeys(0x00u, 0x01u) == 0u);
-    CHECK(decodeKeys(0x80u, 0x01u) == PIANO_BTN_POWER);
-    CHECK(decodeKeys(0x40u, 0x01u) == PIANO_BTN_VOLUME_DOWN); /* RESIN is Vol- on piano */
-    CHECK(decodeKeys(0x00u, 0x00u) == PIANO_BTN_VOLUME_UP);   /* GPIO6 active low */
-    CHECK(decodeKeys(0xC0u, 0x01u) == (PIANO_BTN_POWER | PIANO_BTN_VOLUME_DOWN));
-    CHECK(decodeKeys(0x80u, 0x00u) == (PIANO_BTN_POWER | PIANO_BTN_VOLUME_UP));
-    CHECK(decodeKeys(0x40u, 0x00u) == (PIANO_BTN_VOLUME_DOWN | PIANO_BTN_VOLUME_UP));
-    CHECK(decodeKeys(0xFFu, 0xFEu) == PIANO_BTN_ALL_MASK);
+    CHECK(decodeKeys(0x80u, 0x01u) == BTN_POWER);
+    CHECK(decodeKeys(0x40u, 0x01u) == BTN_VOLUME_DOWN); /* RESIN is Vol- on piano */
+    CHECK(decodeKeys(0x00u, 0x00u) == BTN_VOLUME_UP);   /* GPIO6 active low */
+    CHECK(decodeKeys(0xC0u, 0x01u) == (BTN_POWER | BTN_VOLUME_DOWN));
+    CHECK(decodeKeys(0x80u, 0x00u) == (BTN_POWER | BTN_VOLUME_UP));
+    CHECK(decodeKeys(0x40u, 0x00u) == (BTN_VOLUME_DOWN | BTN_VOLUME_UP));
+    CHECK(decodeKeys(0xFFu, 0xFEu) == BTN_ALL_MASK);
     CHECK(decodeKeys(0x3Fu, 0xFFu) == 0u);
-    CHECK(std::strcmp(keyName(PIANO_BTN_POWER), "power") == 0);
-    CHECK(std::strcmp(keyName(PIANO_BTN_VOLUME_UP), "vol+") == 0);
-    CHECK(std::strcmp(keyName(PIANO_BTN_VOLUME_DOWN), "vol-") == 0);
+    CHECK(std::strcmp(keyName(BTN_POWER), "power") == 0);
+    CHECK(std::strcmp(keyName(BTN_VOLUME_UP), "vol+") == 0);
+    CHECK(std::strcmp(keyName(BTN_VOLUME_DOWN), "vol-") == 0);
     CHECK(std::strcmp(keyName(0x80u), "?") == 0);
 }
 
@@ -350,10 +350,10 @@ static VOID testHidDescriptorAndCodec(VOID)
     UINT32 appPage = 0u;
     UINT32 appUsage = 0u;
     UINT32 descLen = 0u;
-    const UINT8 *desc = piano_buttons_hid_descriptor(&descLen);
+    const UINT8 *desc = buttons_hid_descriptor(&descLen);
 
     CHECK(desc == kButtonsHidDescriptor);
-    CHECK(descLen == PIANO_BUTTONS_HID_DESC_BYTES);
+    CHECK(descLen == BUTTONS_HID_DESC_BYTES);
     CHECK(descLen == 27u);
 
     UINT32 pos = 0u;
@@ -416,7 +416,7 @@ static VOID testHidDescriptorAndCodec(VOID)
 
     CHECK(depth == 0u);
     CHECK(appPage == 0x0Cu && appUsage == 0x01u);
-    CHECK(bitCount == 8u * PIANO_BUTTONS_HID_REPORT_BYTES);
+    CHECK(bitCount == 8u * BUTTONS_HID_REPORT_BYTES);
     CHECK(bits[0].constant == FALSE && bits[0].page == 0x0Cu && bits[0].usage == 0x30u);
     CHECK(bits[1].constant == FALSE && bits[1].page == 0x0Cu && bits[1].usage == 0xE9u);
     CHECK(bits[2].constant == FALSE && bits[2].page == 0x0Cu && bits[2].usage == 0xEAu);
@@ -424,13 +424,13 @@ static VOID testHidDescriptorAndCodec(VOID)
         CHECK(bits[i].constant == TRUE);
     }
 
-    UINT8 rep[PIANO_BUTTONS_HID_REPORT_BYTES] = { 0xFFu };
+    UINT8 rep[BUTTONS_HID_REPORT_BYTES] = { 0xFFu };
     encodeHidReport(0xFFu, rep);
-    CHECK(rep[0] == PIANO_BTN_ALL_MASK);
-    CHECK(decodeHidReport(rep) == PIANO_BTN_ALL_MASK);
-    encodeHidReport(PIANO_BTN_POWER | PIANO_BTN_VOLUME_DOWN, rep);
+    CHECK(rep[0] == BTN_ALL_MASK);
+    CHECK(decodeHidReport(rep) == BTN_ALL_MASK);
+    encodeHidReport(BTN_POWER | BTN_VOLUME_DOWN, rep);
     CHECK(rep[0] == 0x05u);
-    CHECK(decodeHidReport(rep) == (PIANO_BTN_POWER | PIANO_BTN_VOLUME_DOWN));
+    CHECK(decodeHidReport(rep) == (BTN_POWER | BTN_VOLUME_DOWN));
     encodeHidReport(0x00u, 0);
     CHECK(decodeHidReport(0) == 0u);
 }
@@ -447,26 +447,26 @@ static VOID testDebounce(VOID)
         CHECK(d.busy() == TRUE);
         CHECK(d.update(TRUE, 0u, 32u) == 0u);
         CHECK(d.busy() == FALSE);
-        CHECK(d.armedMask() == PIANO_BTN_ALL_MASK);
+        CHECK(d.armedMask() == BTN_ALL_MASK);
 
         /* 20 ms bounce does not register. */
-        CHECK(d.update(TRUE, PIANO_BTN_POWER, 100u) == 0u);
+        CHECK(d.update(TRUE, BTN_POWER, 100u) == 0u);
         CHECK(d.busy() == TRUE);
-        CHECK(d.update(TRUE, PIANO_BTN_POWER, 120u) == 0u);
+        CHECK(d.update(TRUE, BTN_POWER, 120u) == 0u);
         CHECK(d.update(TRUE, 0u, 121u) == 0u);
         CHECK(d.update(TRUE, 0u, 160u) == 0u);
         CHECK(d.busy() == FALSE);
 
         /* Real press registers at exactly +32 ms. */
-        CHECK(d.update(TRUE, PIANO_BTN_VOLUME_DOWN, 200u) == 0u);
-        CHECK(d.update(TRUE, PIANO_BTN_VOLUME_DOWN, 231u) == 0u);
-        CHECK(d.update(TRUE, PIANO_BTN_VOLUME_DOWN, 232u) == PIANO_BTN_VOLUME_DOWN);
-        CHECK(d.stableMask() == PIANO_BTN_VOLUME_DOWN);
+        CHECK(d.update(TRUE, BTN_VOLUME_DOWN, 200u) == 0u);
+        CHECK(d.update(TRUE, BTN_VOLUME_DOWN, 231u) == 0u);
+        CHECK(d.update(TRUE, BTN_VOLUME_DOWN, 232u) == BTN_VOLUME_DOWN);
+        CHECK(d.stableMask() == BTN_VOLUME_DOWN);
         CHECK(d.busy() == TRUE);
 
         /* Release registers at exactly +32 ms. */
-        CHECK(d.update(TRUE, 0u, 300u) == PIANO_BTN_VOLUME_DOWN);
-        CHECK(d.update(TRUE, 0u, 331u) == PIANO_BTN_VOLUME_DOWN);
+        CHECK(d.update(TRUE, 0u, 300u) == BTN_VOLUME_DOWN);
+        CHECK(d.update(TRUE, 0u, 331u) == BTN_VOLUME_DOWN);
         CHECK(d.update(TRUE, 0u, 332u) == 0u);
         CHECK(d.busy() == FALSE);
     }
@@ -474,31 +474,31 @@ static VOID testDebounce(VOID)
     /* First-release arming: held at boot suppressed until released once. */
     {
         Debounce d = {};
-        CHECK(d.update(TRUE, PIANO_BTN_POWER, 0u) == 0u);
-        CHECK(d.update(TRUE, PIANO_BTN_POWER, 32u) == 0u);
-        CHECK(d.stableMask() == PIANO_BTN_POWER);
-        CHECK((d.armedMask() & PIANO_BTN_POWER) == 0u);
-        CHECK((d.armedMask() & PIANO_BTN_VOLUME_UP) != 0u);
-        CHECK((d.armedMask() & PIANO_BTN_VOLUME_DOWN) != 0u);
-        CHECK(d.update(TRUE, PIANO_BTN_POWER, 500u) == 0u);
+        CHECK(d.update(TRUE, BTN_POWER, 0u) == 0u);
+        CHECK(d.update(TRUE, BTN_POWER, 32u) == 0u);
+        CHECK(d.stableMask() == BTN_POWER);
+        CHECK((d.armedMask() & BTN_POWER) == 0u);
+        CHECK((d.armedMask() & BTN_VOLUME_UP) != 0u);
+        CHECK((d.armedMask() & BTN_VOLUME_DOWN) != 0u);
+        CHECK(d.update(TRUE, BTN_POWER, 500u) == 0u);
 
         /* Release arms Power; next press reports it. */
         CHECK(d.update(TRUE, 0u, 600u) == 0u);
         CHECK(d.update(TRUE, 0u, 632u) == 0u);
-        CHECK(d.armedMask() == PIANO_BTN_ALL_MASK);
-        CHECK(d.update(TRUE, PIANO_BTN_POWER, 700u) == 0u);
-        CHECK(d.update(TRUE, PIANO_BTN_POWER, 732u) == PIANO_BTN_POWER);
+        CHECK(d.armedMask() == BTN_ALL_MASK);
+        CHECK(d.update(TRUE, BTN_POWER, 700u) == 0u);
+        CHECK(d.update(TRUE, BTN_POWER, 732u) == BTN_POWER);
     }
 
     /* Independent chording: Vol+ held at boot does not block Power press/release. */
     {
         Debounce d = {};
-        CHECK(d.update(TRUE, PIANO_BTN_VOLUME_UP, 0u) == 0u);
-        CHECK(d.update(TRUE, PIANO_BTN_VOLUME_UP, 32u) == 0u);
-        CHECK(d.update(TRUE, PIANO_BTN_VOLUME_UP | PIANO_BTN_POWER, 50u) == 0u);
-        CHECK(d.update(TRUE, PIANO_BTN_VOLUME_UP | PIANO_BTN_POWER, 82u) == PIANO_BTN_POWER);
-        CHECK(d.update(TRUE, PIANO_BTN_VOLUME_UP, 100u) == PIANO_BTN_POWER);
-        CHECK(d.update(TRUE, PIANO_BTN_VOLUME_UP, 132u) == 0u);
+        CHECK(d.update(TRUE, BTN_VOLUME_UP, 0u) == 0u);
+        CHECK(d.update(TRUE, BTN_VOLUME_UP, 32u) == 0u);
+        CHECK(d.update(TRUE, BTN_VOLUME_UP | BTN_POWER, 50u) == 0u);
+        CHECK(d.update(TRUE, BTN_VOLUME_UP | BTN_POWER, 82u) == BTN_POWER);
+        CHECK(d.update(TRUE, BTN_VOLUME_UP, 100u) == BTN_POWER);
+        CHECK(d.update(TRUE, BTN_VOLUME_UP, 132u) == 0u);
     }
 
     /* Bus-fault release: < 32 ms keeps key held; >= 32 ms releases stuck key. */
@@ -506,18 +506,18 @@ static VOID testDebounce(VOID)
         Debounce d = {};
         CHECK(d.update(TRUE, 0u, 0u) == 0u);
         CHECK(d.update(TRUE, 0u, 32u) == 0u);
-        CHECK(d.update(TRUE, PIANO_BTN_POWER, 100u) == 0u);
-        CHECK(d.update(TRUE, PIANO_BTN_POWER, 132u) == PIANO_BTN_POWER);
+        CHECK(d.update(TRUE, BTN_POWER, 100u) == 0u);
+        CHECK(d.update(TRUE, BTN_POWER, 132u) == BTN_POWER);
 
         /* Transient fault of 20 ms does not drop Power. */
-        CHECK(d.update(FALSE, PIANO_BTN_POWER, 200u) == PIANO_BTN_POWER);
-        CHECK(d.update(FALSE, PIANO_BTN_POWER, 220u) == PIANO_BTN_POWER);
-        CHECK(d.update(TRUE, PIANO_BTN_POWER, 225u) == PIANO_BTN_POWER);
+        CHECK(d.update(FALSE, BTN_POWER, 200u) == BTN_POWER);
+        CHECK(d.update(FALSE, BTN_POWER, 220u) == BTN_POWER);
+        CHECK(d.update(TRUE, BTN_POWER, 225u) == BTN_POWER);
 
         /* Sustained fault of 32 ms releases Power cleanly. */
-        CHECK(d.update(FALSE, PIANO_BTN_POWER, 300u) == PIANO_BTN_POWER);
-        CHECK(d.update(FALSE, PIANO_BTN_POWER, 331u) == PIANO_BTN_POWER);
-        CHECK(d.update(FALSE, PIANO_BTN_POWER, 332u) == 0u);
+        CHECK(d.update(FALSE, BTN_POWER, 300u) == BTN_POWER);
+        CHECK(d.update(FALSE, BTN_POWER, 331u) == BTN_POWER);
+        CHECK(d.update(FALSE, BTN_POWER, 332u) == 0u);
     }
 
     /* Backwards timestamp restarts candidate timer without underflow. */
@@ -525,10 +525,10 @@ static VOID testDebounce(VOID)
         Debounce d = {};
         CHECK(d.update(TRUE, 0u, 100u) == 0u);
         CHECK(d.update(TRUE, 0u, 132u) == 0u);
-        CHECK(d.update(TRUE, PIANO_BTN_VOLUME_UP, 500u) == 0u);
-        CHECK(d.update(TRUE, PIANO_BTN_VOLUME_UP, 400u) == 0u);
-        CHECK(d.update(TRUE, PIANO_BTN_VOLUME_UP, 431u) == 0u);
-        CHECK(d.update(TRUE, PIANO_BTN_VOLUME_UP, 432u) == PIANO_BTN_VOLUME_UP);
+        CHECK(d.update(TRUE, BTN_VOLUME_UP, 500u) == 0u);
+        CHECK(d.update(TRUE, BTN_VOLUME_UP, 400u) == 0u);
+        CHECK(d.update(TRUE, BTN_VOLUME_UP, 431u) == 0u);
+        CHECK(d.update(TRUE, BTN_VOLUME_UP, 432u) == BTN_VOLUME_UP);
     }
 }
 
@@ -569,122 +569,122 @@ static VOID testStageLadder(VOID)
 {
     ButtonsSurvey survey = {};
     ButtonsPollResult res = {};
-    UINT8 rep[PIANO_BUTTONS_HID_REPORT_BYTES] = { 0xAAu };
+    UINT8 rep[BUTTONS_HID_REPORT_BYTES] = { 0xAAu };
     UINT32 repLen = 99u;
 
     /* Stage 0: INERT, zero bus calls. */
     gMockBus.reset();
     const ButtonsBusOps ops = gMockBus.ops();
     bootArgsStoreReset();
-    piano_buttons_bind_ops(&ops);
-    CHECK(piano_buttons_init() == TRUE);
-    CHECK(piano_buttons_stage() == DRV_STAGE_INERT);
-    CHECK(piano_buttons_idle_ms() == 40u);
+    buttons_bind_ops(&ops);
+    CHECK(buttons_init() == TRUE);
+    CHECK(buttons_stage() == DRV_STAGE_INERT);
+    CHECK(buttons_idle_ms() == 40u);
     CHECK(gMockBus.probeCalls == 0u && gMockBus.findCalls == 0u && gMockBus.readCalls == 0u);
-    CHECK(piano_buttons_get_survey(&survey) == FALSE);
-    CHECK(piano_buttons_poll(0u, &res) == FALSE);
-    CHECK(piano_buttons_latest_hid_report(rep, &repLen) == FALSE && repLen == 0u);
+    CHECK(buttons_get_survey(&survey) == FALSE);
+    CHECK(buttons_poll(0u, &res) == FALSE);
+    CHECK(buttons_latest_hid_report(rep, &repLen) == FALSE && repLen == 0u);
 
     /* Stage 1: SURVEY reads all 8 registers, refuses polling. */
     gMockBus.reset();
     gMockBus.ponRt = 0x80u;
     gMockBus.gpioRt = 0x00u;
     CHECK(bootArgsStoreInit("piano-buttons=1", "") == TRUE);
-    CHECK(piano_buttons_init() == TRUE);
-    CHECK(piano_buttons_stage() == DRV_STAGE_SURVEY);
+    CHECK(buttons_init() == TRUE);
+    CHECK(buttons_stage() == DRV_STAGE_SURVEY);
     CHECK(gMockBus.probeCalls == 1u && gMockBus.findCalls == 2u && gMockBus.readCalls == 8u);
-    CHECK(piano_buttons_survey_valid() == TRUE);
-    CHECK(piano_buttons_get_survey(&survey) == TRUE);
-    CHECK(survey.readMask == PIANO_BTN_SURVEY_ALL_REGS);
+    CHECK(buttons_survey_valid() == TRUE);
+    CHECK(buttons_get_survey(&survey) == TRUE);
+    CHECK(survey.readMask == BTN_SURVEY_ALL_REGS);
     CHECK(survey.ponType == kPonTypeExpected && survey.ponSubtype == kPonSubtypeGen3Hlos);
     CHECK(survey.gpioType == kGpioTypeExpected && survey.gpioMode == 0x00u);
     CHECK(survey.gpioEnable == kGpioEnMasterBit);
     CHECK(survey.ponApid == 9u && survey.gpioApid == 200u);
-    CHECK(survey.initialRawKeys == (PIANO_BTN_POWER | PIANO_BTN_VOLUME_UP));
-    CHECK(piano_buttons_poll(0u, &res) == FALSE);
+    CHECK(survey.initialRawKeys == (BTN_POWER | BTN_VOLUME_UP));
+    CHECK(buttons_poll(0u, &res) == FALSE);
 
     /* Stage 1 with missing PPID still returns TRUE, survey_valid is FALSE. */
     gMockBus.reset();
     gMockBus.gpioFound = FALSE;
-    CHECK(piano_buttons_init() == TRUE);
-    CHECK(piano_buttons_stage() == DRV_STAGE_SURVEY);
-    CHECK(piano_buttons_survey_valid() == FALSE);
+    CHECK(buttons_init() == TRUE);
+    CHECK(buttons_stage() == DRV_STAGE_SURVEY);
+    CHECK(buttons_survey_valid() == FALSE);
 
     /* Stage 2: INIT validates survey, refuses polling; rejects bad arbiter / missing PPID / bad RT_STS. */
     gMockBus.reset();
     CHECK(bootArgsStoreInit("piano-buttons=2", "") == TRUE);
-    CHECK(piano_buttons_init() == TRUE);
-    CHECK(piano_buttons_stage() == DRV_STAGE_INIT);
-    CHECK(piano_buttons_survey_valid() == TRUE);
-    CHECK(piano_buttons_poll(0u, &res) == FALSE);
+    CHECK(buttons_init() == TRUE);
+    CHECK(buttons_stage() == DRV_STAGE_INIT);
+    CHECK(buttons_survey_valid() == TRUE);
+    CHECK(buttons_poll(0u, &res) == FALSE);
 
     gMockBus.reset();
     gMockBus.arbiterV7 = FALSE;
-    CHECK(piano_buttons_init() == FALSE);
-    CHECK(piano_buttons_stage() == DRV_STAGE_INERT);
-    CHECK(piano_buttons_get_survey(&survey) == TRUE && survey.valid == FALSE);
+    CHECK(buttons_init() == FALSE);
+    CHECK(buttons_stage() == DRV_STAGE_INERT);
+    CHECK(buttons_get_survey(&survey) == TRUE && survey.valid == FALSE);
     CHECK(gMockBus.readCalls == 0u);
 
     gMockBus.reset();
     gMockBus.failPonRt = TRUE;
-    CHECK(piano_buttons_init() == FALSE);
-    CHECK(piano_buttons_stage() == DRV_STAGE_INERT);
-    CHECK(piano_buttons_survey_valid() == FALSE);
+    CHECK(buttons_init() == FALSE);
+    CHECK(buttons_stage() == DRV_STAGE_INERT);
+    CHECK(buttons_survey_valid() == FALSE);
 
     gMockBus.reset();
     gMockBus.failGpioRt = TRUE;
-    CHECK(piano_buttons_init() == FALSE);
-    CHECK(piano_buttons_stage() == DRV_STAGE_INERT);
+    CHECK(buttons_init() == FALSE);
+    CHECK(buttons_stage() == DRV_STAGE_INERT);
 
     /* Stage 3: boot-arg idle validation (10..200, invalid -> 40 default). */
     gMockBus.reset();
     CHECK(bootArgsStoreInit("piano-buttons=3 piano-buttons-idle=9", "") == TRUE);
-    CHECK(piano_buttons_init() == TRUE && piano_buttons_idle_ms() == 40u);
+    CHECK(buttons_init() == TRUE && buttons_idle_ms() == 40u);
     CHECK(bootArgsStoreInit("piano-buttons=3 piano-buttons-idle=201", "") == TRUE);
-    CHECK(piano_buttons_init() == TRUE && piano_buttons_idle_ms() == 40u);
+    CHECK(buttons_init() == TRUE && buttons_idle_ms() == 40u);
     CHECK(bootArgsStoreInit("piano-buttons=3 piano-buttons-idle=10", "") == TRUE);
-    CHECK(piano_buttons_init() == TRUE && piano_buttons_idle_ms() == 10u);
+    CHECK(buttons_init() == TRUE && buttons_idle_ms() == 10u);
     CHECK(bootArgsStoreInit("piano-buttons=3 piano-buttons-idle=200", "") == TRUE);
-    CHECK(piano_buttons_init() == TRUE && piano_buttons_idle_ms() == 200u);
+    CHECK(buttons_init() == TRUE && buttons_idle_ms() == 200u);
 
     /* Stage 3: ACTIVE full polling + report + reset. */
     gMockBus.reset();
     CHECK(bootArgsStoreInit("piano-buttons=3 piano-buttons-idle=80", "") == TRUE);
-    CHECK(piano_buttons_init() == TRUE);
-    CHECK(piano_buttons_stage() == DRV_STAGE_ACTIVE);
-    CHECK(piano_buttons_idle_ms() == 80u);
-    CHECK(piano_buttons_poll(0u, &res) == TRUE && res.busValid == TRUE && res.reportedKeyMask == 0u);
-    CHECK(piano_buttons_poll(32u, &res) == TRUE && res.reportedKeyMask == 0u && res.busy == FALSE);
+    CHECK(buttons_init() == TRUE);
+    CHECK(buttons_stage() == DRV_STAGE_ACTIVE);
+    CHECK(buttons_idle_ms() == 80u);
+    CHECK(buttons_poll(0u, &res) == TRUE && res.busValid == TRUE && res.reportedKeyMask == 0u);
+    CHECK(buttons_poll(32u, &res) == TRUE && res.reportedKeyMask == 0u && res.busy == FALSE);
     gMockBus.ponRt = 0x80u;
-    CHECK(piano_buttons_poll(100u, &res) == TRUE && res.reportedKeyMask == 0u && res.busy == TRUE);
+    CHECK(buttons_poll(100u, &res) == TRUE && res.reportedKeyMask == 0u && res.busy == TRUE);
     CHECK(res.nextPollMs == 10u);
-    CHECK(piano_buttons_poll(132u, &res) == TRUE && res.reportedKeyMask == PIANO_BTN_POWER);
-    CHECK(res.reportChanged == TRUE && res.hidReport[0] == PIANO_BTN_POWER);
-    CHECK(piano_buttons_key_mask() == PIANO_BTN_POWER);
-    CHECK(piano_buttons_latest_hid_report(rep, &repLen) == TRUE);
-    CHECK(repLen == 1u && rep[0] == PIANO_BTN_POWER);
+    CHECK(buttons_poll(132u, &res) == TRUE && res.reportedKeyMask == BTN_POWER);
+    CHECK(res.reportChanged == TRUE && res.hidReport[0] == BTN_POWER);
+    CHECK(buttons_key_mask() == BTN_POWER);
+    CHECK(buttons_latest_hid_report(rep, &repLen) == TRUE);
+    CHECK(repLen == 1u && rep[0] == BTN_POWER);
 
     /* Reset returns to INERT while keeping ops bound. */
-    piano_buttons_reset();
-    CHECK(piano_buttons_stage() == DRV_STAGE_INERT);
-    CHECK(piano_buttons_key_mask() == 0u);
-    CHECK(piano_buttons_poll(200u, &res) == FALSE);
-    CHECK(piano_buttons_init() == TRUE && piano_buttons_stage() == DRV_STAGE_ACTIVE);
+    buttons_reset();
+    CHECK(buttons_stage() == DRV_STAGE_INERT);
+    CHECK(buttons_key_mask() == 0u);
+    CHECK(buttons_poll(200u, &res) == FALSE);
+    CHECK(buttons_init() == TRUE && buttons_stage() == DRV_STAGE_ACTIVE);
 
     /* Null ops and readReg-only ops (optional probeArbiter/findPpid omitted). */
-    piano_buttons_bind_ops(0);
-    CHECK(piano_buttons_init() == FALSE);
+    buttons_bind_ops(0);
+    CHECK(buttons_init() == FALSE);
     ButtonsBusOps minimalOps = {};
     minimalOps.ctx = &gMockBus;
     minimalOps.readReg = &MockButtonsBus::readReg;
     gMockBus.reset();
-    piano_buttons_bind_ops(&minimalOps);
-    CHECK(piano_buttons_init() == TRUE);
-    CHECK(piano_buttons_survey_valid() == TRUE);
-    CHECK(piano_buttons_poll(0u, &res) == TRUE && res.busValid == TRUE);
+    buttons_bind_ops(&minimalOps);
+    CHECK(buttons_init() == TRUE);
+    CHECK(buttons_survey_valid() == TRUE);
+    CHECK(buttons_poll(0u, &res) == TRUE && res.busValid == TRUE);
 
-    piano_buttons_reset();
-    piano_buttons_bind_ops(0);
+    buttons_reset();
+    buttons_bind_ops(0);
 }
 
 /* ---- 6. HwAdapter + QcomSpmiV7 + QcomBusArbiter ---------------------------------------- */
@@ -709,9 +709,9 @@ static VOID testHwAdapterAndArbiter(VOID)
     CHECK(adapter.arbiter() == &gTestArbiter);
 
     CHECK(bootArgsStoreInit("piano-buttons=3 piano-buttons-idle=60", "") == TRUE);
-    piano_buttons_bind_ops(adapter.busOps());
-    CHECK(piano_buttons_init() == TRUE);
-    CHECK(piano_buttons_get_survey(&survey) == TRUE);
+    buttons_bind_ops(adapter.busOps());
+    CHECK(buttons_init() == TRUE);
+    CHECK(buttons_get_survey(&survey) == TRUE);
     CHECK(survey.valid == TRUE);
     CHECK(survey.ponApid == FakeSpmiArb::kPonApidEe0); /* EE0 preferred over EE3 */
     CHECK(survey.ponOwner == 0u);
@@ -728,27 +728,27 @@ static VOID testHwAdapterAndArbiter(VOID)
     gFakeArb.glitchCount = 1u;
     gFakeArb.glitchValue = 0x80u;
     gFakeArb.readAttempt = 0u;
-    CHECK(piano_buttons_poll(0u, &res) == TRUE);
+    CHECK(buttons_poll(0u, &res) == TRUE);
     CHECK(res.busValid == TRUE && res.rawPonRtSts == 0x00u);
     gFakeArb.glitchCount = 0u;
 
     /* ReadStable disagree: alternating 0x00 / 0x80 never agrees -> bus fault. */
     gFakeArb.alternating = TRUE;
     gFakeArb.readAttempt = 0u;
-    CHECK(piano_buttons_poll(10u, &res) == TRUE && res.busValid == FALSE);
+    CHECK(buttons_poll(10u, &res) == TRUE && res.busValid == FALSE);
     CHECK(adapter.lastSpmiRc() == QCOM_ERR_IO);
     gFakeArb.alternating = FALSE;
 
     /* Denied status -> QCOM_ERR_PERM. */
     gFakeArb.failStatus = QCOM_SPMI_STATUS_DENIED;
-    CHECK(piano_buttons_poll(20u, &res) == TRUE && res.busValid == FALSE);
+    CHECK(buttons_poll(20u, &res) == TRUE && res.busValid == FALSE);
     CHECK(adapter.lastSpmiRc() == QCOM_ERR_PERM);
     CHECK((adapter.lastSpmiStatus() & QCOM_SPMI_STATUS_DENIED) != 0u);
     gFakeArb.failStatus = 0u;
 
     /* Hang -> QCOM_ERR_TIMEOUT. */
     gFakeArb.hang = TRUE;
-    CHECK(piano_buttons_poll(30u, &res) == TRUE && res.busValid == FALSE);
+    CHECK(buttons_poll(30u, &res) == TRUE && res.busValid == FALSE);
     CHECK(adapter.lastSpmiRc() == QCOM_ERR_TIMEOUT);
     gFakeArb.hang = FALSE;
 
@@ -871,8 +871,8 @@ static VOID testHwAdapterAndArbiter(VOID)
         qcomBusArbiterReset(qcomBusArbiterGlobal());
     }
 
-    piano_buttons_reset();
-    piano_buttons_bind_ops(0);
+    buttons_reset();
+    buttons_bind_ops(0);
 }
 
 int main(void)

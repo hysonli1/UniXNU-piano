@@ -2,11 +2,11 @@
 /* Ktz8866.h — portable dual-KTZ8866 backlight controller logic for piano.
  *
  * Two Kinetic KTZ8866 ICs at 7-bit address 0x11, driven with the same brightness:
- *   primary   IC #0 on qupv3_hub_i2c3 @ 0x0098C000 (PIANO_BOARD_BUS_HUB_I2C3_BASE)
- *   secondary IC #1 on qupv3_se8_i2c  @ 0x00880000 (PIANO_BOARD_BUS_SE8_I2C_BASE)
+ *   primary   IC #0 on qupv3_hub_i2c3 @ 0x0098C000 (BOARD_BUS_HUB_I2C3_BASE)
+ *   secondary IC #1 on qupv3_se8_i2c  @ 0x00880000 (BOARD_BUS_SE8_I2C_BASE)
  * Board wiring is read straight from Board/BusMap.h + Board/PinMap.h. The
- * hardware enable GPIO (PIANO_BOARD_PIN_BL_HWEN_GPIO = 2) is a read-only fact and is
- * never touched here; the panel strap (PIANO_BOARD_PIN_LCD_ID_GPIO = 100) is read-only
+ * hardware enable GPIO (BOARD_PIN_BL_HWEN_GPIO = 2) is a read-only fact and is
+ * never touched here; the panel strap (BOARD_PIN_LCD_ID_GPIO = 100) is read-only
  * through the injected ops->readGpio100.
  *
  * Register facts (KTZ8866 datasheet; same table as the reference PianoBacklight driver):
@@ -34,8 +34,8 @@
  * zero static constructors (no default member initialisers; state is zero-initialised).
  */
 #pragma once
-#ifndef PIANO_BACKLIGHT_KTZ8866_H
-#define PIANO_BACKLIGHT_KTZ8866_H
+#ifndef BACKLIGHT_KTZ8866_H
+#define BACKLIGHT_KTZ8866_H
 
 #include "types.h"
 #include "BacklightDriver.h"
@@ -43,7 +43,7 @@
 #include "Board/PinMap.h"
 #include "Contracts/CrossDriverContract.h"
 
-namespace pianobacklight {
+namespace backlight {
 
 /* ---- board wiring (single source of truth: Board/BusMap.h + PinMap.h) ---- */
 constexpr UINT8  kAddress          = BOARD_I2C_ADDR_KTZ8866;          /* 0x11 */
@@ -527,6 +527,6 @@ private:
     UINT32 writes_;
 };
 
-} /* namespace pianobacklight */
+} /* namespace backlight */
 
-#endif /* PIANO_BACKLIGHT_KTZ8866_H */
+#endif /* BACKLIGHT_KTZ8866_H */

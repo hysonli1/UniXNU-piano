@@ -184,9 +184,9 @@ static BOOL boot(const char *args, BOOL expectInit)
 {
     BOOL rc;
     CHECK(bootArgsStoreInit(args, "") == TRUE);
-    piano_backlight_reset();
-    piano_backlight_bind_ops(&gOps);
-    rc = piano_backlight_init();
+    backlight_reset();
+    backlight_bind_ops(&gOps);
+    rc = backlight_init();
     CHECK(rc == expectInit);
     return rc;
 }
@@ -204,7 +204,7 @@ static BOOL isWrite(UINT32 idx, UINT32 ic, UINT8 reg, UINT8 val)
 
 static void testHelpers(void)
 {
-    using namespace pianobacklight;
+    using namespace backlight;
 
     /* Board wiring comes straight from Board/BusMap.h + PinMap.h. */
     CHECK(kAddress == 0x11u);
@@ -271,36 +271,36 @@ static void testInert(void)
 {
     mockInit(0x08u, 0x7Fu, 0x5Fu, 400u);
     CHECK(bootArgsStoreInit("piano-backlight=0", "") == TRUE);
-    piano_backlight_reset();
-    piano_backlight_bind_ops(&gOps);
-    CHECK(piano_backlight_init() == TRUE);
+    backlight_reset();
+    backlight_bind_ops(&gOps);
+    CHECK(backlight_init() == TRUE);
     CHECK(gMock.reads == 0u);
     CHECK(gMock.writes == 0u);
     CHECK(gMock.gpioReads == 0u);
     CHECK(gMock.doneCalls == 0u);
-    CHECK(piano_backlight_stage() == DRV_STAGE_INERT);
-    CHECK(piano_backlight_set_percent(50u) == FALSE);
-    CHECK(piano_backlight_set_code(2047u) == FALSE);
-    CHECK(piano_backlight_set_power(TRUE) == FALSE);
-    CHECK(piano_backlight_set_power(FALSE) == FALSE);
+    CHECK(backlight_stage() == DRV_STAGE_INERT);
+    CHECK(backlight_set_percent(50u) == FALSE);
+    CHECK(backlight_set_code(2047u) == FALSE);
+    CHECK(backlight_set_power(TRUE) == FALSE);
+    CHECK(backlight_set_power(FALSE) == FALSE);
     CHECK(gMock.reads == 0u && gMock.writes == 0u && gMock.gpioReads == 0u);
-    CHECK(piano_backlight_get_code() == 0u);
-    CHECK(piano_backlight_is_lit() == FALSE);
-    CHECK(piano_backlight_panel_variant() == PANEL_VARIANT_UNKNOWN);
+    CHECK(backlight_get_code() == 0u);
+    CHECK(backlight_is_lit() == FALSE);
+    CHECK(backlight_panel_variant() == PANEL_VARIANT_UNKNOWN);
 
     /* No bootargs at all: the default stage is INERT as well. */
     mockInit(0x08u, 0x7Fu, 0x5Fu, 400u);
     bootArgsStoreReset();
-    piano_backlight_reset();
-    piano_backlight_bind_ops(&gOps);
-    CHECK(piano_backlight_init() == TRUE);
+    backlight_reset();
+    backlight_bind_ops(&gOps);
+    CHECK(backlight_init() == TRUE);
     CHECK(gMock.reads == 0u && gMock.writes == 0u && gMock.gpioReads == 0u);
-    CHECK(piano_backlight_stage() == DRV_STAGE_INERT);
+    CHECK(backlight_stage() == DRV_STAGE_INERT);
 
     /* reset() itself touches no bus and clears the cached state. */
-    CHECK(piano_backlight_get_code() == 0u);
-    piano_backlight_reset();
-    CHECK(piano_backlight_stage() == DRV_STAGE_INERT);
+    CHECK(backlight_get_code() == 0u);
+    backlight_reset();
+    CHECK(backlight_stage() == DRV_STAGE_INERT);
     CHECK(gMock.reads == 0u && gMock.writes == 0u && gMock.gpioReads == 0u);
 }
 
@@ -309,7 +309,7 @@ static void testSurvey(void)
     /* flags=0: FLAG (0x0F) is NOT read, so the latched faults stay set. */
     mockInit(0x08u, 0x7Fu, 0x5Fu, 400u);
     boot("piano-backlight=1", TRUE);
-    CHECK(piano_backlight_stage() == DRV_STAGE_SURVEY);
+    CHECK(backlight_stage() == DRV_STAGE_SURVEY);
     CHECK(gMock.reads == 36u); /* 18 safe registers per IC */
     CHECK(gMock.writes == 0u);
     CHECK(gMock.gpioReads == 1u);
@@ -325,12 +325,12 @@ static void testSurvey(void)
         }
         CHECK(sawFlag == FALSE);
     }
-    CHECK(piano_backlight_get_code() == 400u);
-    CHECK(piano_backlight_is_lit() == TRUE);
-    CHECK(piano_backlight_panel_variant() == PANEL_VARIANT_BOE_NT36532E);
-    CHECK(piano_backlight_set_percent(50u) == FALSE);
-    CHECK(piano_backlight_set_code(100u) == FALSE);
-    CHECK(piano_backlight_set_power(FALSE) == FALSE);
+    CHECK(backlight_get_code() == 400u);
+    CHECK(backlight_is_lit() == TRUE);
+    CHECK(backlight_panel_variant() == PANEL_VARIANT_BOE_NT36532E);
+    CHECK(backlight_set_percent(50u) == FALSE);
+    CHECK(backlight_set_code(100u) == FALSE);
+    CHECK(backlight_set_power(FALSE) == FALSE);
     CHECK(gMock.writes == 0u);
 
     /* flags=1: FLAG is read on both ICs and the latched faults clear. */
@@ -362,7 +362,7 @@ static void testSurvey(void)
             gMock.panelLevel = levels[i];
             boot("piano-backlight=1", TRUE);
             CHECK(gMock.gpioReads == 1u);
-            CHECK(piano_backlight_panel_variant() == expected[i]);
+            CHECK(backlight_panel_variant() == expected[i]);
         }
     }
 
@@ -372,11 +372,11 @@ static void testSurvey(void)
         BacklightBusOps noGpio = gOps;
         noGpio.readGpio100 = 0;
         CHECK(bootArgsStoreInit("piano-backlight=1", "") == TRUE);
-        piano_backlight_reset();
-        piano_backlight_bind_ops(&noGpio);
-        CHECK(piano_backlight_init() == TRUE);
+        backlight_reset();
+        backlight_bind_ops(&noGpio);
+        CHECK(backlight_init() == TRUE);
         CHECK(gMock.gpioReads == 0u);
-        CHECK(piano_backlight_panel_variant() == PANEL_VARIANT_UNKNOWN);
+        CHECK(backlight_panel_variant() == PANEL_VARIANT_UNKNOWN);
         CHECK(gMock.writes == 0u);
     }
 }
@@ -385,30 +385,30 @@ static void testInitStage(void)
 {
     mockInit(0x08u, 0x7Fu, 0x5Fu, 400u);
     boot("piano-backlight=2", TRUE);
-    CHECK(piano_backlight_stage() == DRV_STAGE_INIT);
+    CHECK(backlight_stage() == DRV_STAGE_INIT);
     CHECK(gMock.reads == 36u);
     CHECK(gMock.writes == 0u);
     CHECK(gMock.gpioReads == 1u);
-    CHECK(piano_backlight_get_code() == 400u);
-    CHECK(piano_backlight_is_lit() == TRUE);
-    CHECK(piano_backlight_set_percent(50u) == FALSE);
-    CHECK(piano_backlight_set_code(2047u) == FALSE);
-    CHECK(piano_backlight_set_power(FALSE) == FALSE);
+    CHECK(backlight_get_code() == 400u);
+    CHECK(backlight_is_lit() == TRUE);
+    CHECK(backlight_set_percent(50u) == FALSE);
+    CHECK(backlight_set_code(2047u) == FALSE);
+    CHECK(backlight_set_power(FALSE) == FALSE);
     CHECK(gMock.writes == 0u);
 
     /* Found off: the code is cached, lit state is FALSE, still zero writes. */
     mockInit(0x08u, 0x3Fu, 0x1Fu, 123u);
     boot("piano-backlight=2", TRUE);
     CHECK(gMock.writes == 0u);
-    CHECK(piano_backlight_get_code() == 123u);
-    CHECK(piano_backlight_is_lit() == FALSE);
+    CHECK(backlight_get_code() == 123u);
+    CHECK(backlight_is_lit() == FALSE);
 
     /* piano-backlight-boot=50 is NOT applied in stage 2 (no brightness write during init). */
     mockInit(0x08u, 0x7Fu, 0x5Fu, 400u);
     boot("piano-backlight=2 piano-backlight-boot=50", TRUE);
     CHECK(gMock.writes == 0u);
-    CHECK(piano_backlight_get_code() == 400u);
-    CHECK(piano_backlight_is_lit() == TRUE);
+    CHECK(backlight_get_code() == 400u);
+    CHECK(backlight_is_lit() == TRUE);
 }
 
 static void testSingleIcFailure(void)
@@ -417,22 +417,22 @@ static void testSingleIcFailure(void)
     mockInit(0x08u, 0x7Fu, 0x5Fu, 400u);
     gMock.chip[1].present = FALSE;
     CHECK(boot("piano-backlight=3", FALSE) == FALSE);
-    CHECK(piano_backlight_stage() == DRV_STAGE_ACTIVE);
+    CHECK(backlight_stage() == DRV_STAGE_ACTIVE);
     CHECK(gMock.writes == 0u);
-    CHECK(piano_backlight_set_percent(50u) == FALSE);
-    CHECK(piano_backlight_set_code(2047u) == FALSE);
-    CHECK(piano_backlight_set_power(TRUE) == FALSE);
-    CHECK(piano_backlight_set_power(FALSE) == FALSE);
+    CHECK(backlight_set_percent(50u) == FALSE);
+    CHECK(backlight_set_code(2047u) == FALSE);
+    CHECK(backlight_set_power(TRUE) == FALSE);
+    CHECK(backlight_set_power(FALSE) == FALSE);
     CHECK(gMock.writes == 0u);
-    CHECK(piano_backlight_get_code() == 400u); /* primary's surveyed code */
-    CHECK(piano_backlight_is_lit() == FALSE);
+    CHECK(backlight_get_code() == 400u); /* primary's surveyed code */
+    CHECK(backlight_is_lit() == FALSE);
 
     /* Secondary answers but with a bad device ID; boot=50 must not write either. */
     mockInit(0x08u, 0x7Fu, 0x5Fu, 400u);
     gMock.chip[1].reg[0x01] = 0x40u;
     CHECK(boot("piano-backlight=3 piano-backlight-boot=50", FALSE) == FALSE);
     CHECK(gMock.writes == 0u);
-    CHECK(piano_backlight_set_percent(100u) == FALSE);
+    CHECK(backlight_set_percent(100u) == FALSE);
     CHECK(gMock.writes == 0u);
 
     /* Primary bad device ID. */
@@ -440,7 +440,7 @@ static void testSingleIcFailure(void)
     gMock.chip[0].reg[0x01] = 0x28u;
     CHECK(boot("piano-backlight=3", FALSE) == FALSE);
     CHECK(gMock.writes == 0u);
-    CHECK(piano_backlight_set_code(1000u) == FALSE);
+    CHECK(backlight_set_code(1000u) == FALSE);
     CHECK(gMock.writes == 0u);
 
     /* Primary NAKs. */
@@ -448,7 +448,7 @@ static void testSingleIcFailure(void)
     gMock.chip[0].present = FALSE;
     CHECK(boot("piano-backlight=3 piano-backlight-boot=50", FALSE) == FALSE);
     CHECK(gMock.writes == 0u);
-    CHECK(piano_backlight_set_percent(50u) == FALSE);
+    CHECK(backlight_set_percent(50u) == FALSE);
     CHECK(gMock.writes == 0u);
 
     /* Stage 2 also refuses takeover when an IC is missing. */
@@ -456,15 +456,15 @@ static void testSingleIcFailure(void)
     gMock.chip[1].present = FALSE;
     CHECK(boot("piano-backlight=2", FALSE) == FALSE);
     CHECK(gMock.writes == 0u);
-    CHECK(piano_backlight_set_percent(50u) == FALSE);
+    CHECK(backlight_set_percent(50u) == FALSE);
 
     /* No ops bound: stage 3 init fails cleanly with zero bus access. */
     mockInit(0x08u, 0x7Fu, 0x5Fu, 400u);
     CHECK(bootArgsStoreInit("piano-backlight=3", "") == TRUE);
-    piano_backlight_reset();
-    piano_backlight_bind_ops(0);
-    CHECK(piano_backlight_init() == FALSE);
-    CHECK(piano_backlight_set_percent(50u) == FALSE);
+    backlight_reset();
+    backlight_bind_ops(0);
+    CHECK(backlight_init() == FALSE);
+    CHECK(backlight_set_percent(50u) == FALSE);
     CHECK(gMock.reads == 0u && gMock.writes == 0u);
 }
 
@@ -475,47 +475,47 @@ static void testWriteOrderAndPower(void)
     mockInit(0x08u, 0x7Fu, 0x5Fu, 400u); /* lit, code 400, sinks 0x3F / 0x1F */
     CHECK(boot("piano-backlight=3", TRUE) == TRUE);
     CHECK(gMock.writes == 0u); /* boot=0 preserves the found state */
-    CHECK(piano_backlight_get_code() == 400u);
-    CHECK(piano_backlight_is_lit() == TRUE);
+    CHECK(backlight_get_code() == 400u);
+    CHECK(backlight_is_lit() == TRUE);
 
     /* set_code(2047): primary first, LSB before MSB, per IC. */
     base = gMock.writes;
-    CHECK(piano_backlight_set_code(2047u) == TRUE);
+    CHECK(backlight_set_code(2047u) == TRUE);
     CHECK(gMock.writes == base + 4u);
     CHECK(isWrite(base + 0u, 0u, 0x04u, 0x07u));
     CHECK(isWrite(base + 1u, 0u, 0x05u, 0xFFu));
     CHECK(isWrite(base + 2u, 1u, 0x04u, 0x07u));
     CHECK(isWrite(base + 3u, 1u, 0x05u, 0xFFu));
-    CHECK(piano_backlight_get_code() == 2047u);
+    CHECK(backlight_get_code() == 2047u);
     CHECK(gMock.chip[0].reg[0x04] == 0x07u && gMock.chip[0].reg[0x05] == 0xFFu);
     CHECK(gMock.chip[1].reg[0x04] == 0x07u && gMock.chip[1].reg[0x05] == 0xFFu);
-    CHECK(piano_backlight_is_lit() == TRUE);
+    CHECK(backlight_is_lit() == TRUE);
 
     /* set_percent(50) -> 1024 (0x400): LSB 0, MSB 0x80. */
     base = gMock.writes;
-    CHECK(piano_backlight_set_percent(50u) == TRUE);
+    CHECK(backlight_set_percent(50u) == TRUE);
     CHECK(gMock.writes == base + 4u);
     CHECK(isWrite(base + 0u, 0u, 0x04u, 0x00u));
     CHECK(isWrite(base + 1u, 0u, 0x05u, 0x80u));
     CHECK(isWrite(base + 2u, 1u, 0x04u, 0x00u));
     CHECK(isWrite(base + 3u, 1u, 0x05u, 0x80u));
-    CHECK(piano_backlight_get_code() == 1024u);
+    CHECK(backlight_get_code() == 1024u);
 
     /* set_power(FALSE): only BL_EN, bit 6 cleared, asymmetric sinks kept, bit 7 clear. */
     base = gMock.writes;
-    CHECK(piano_backlight_set_power(FALSE) == TRUE);
+    CHECK(backlight_set_power(FALSE) == TRUE);
     CHECK(gMock.writes == base + 2u);
     CHECK(isWrite(base + 0u, 0u, 0x08u, 0x3Fu)); /* 0x7F -> 0x3F */
     CHECK(isWrite(base + 1u, 1u, 0x08u, 0x1Fu)); /* 0x5F -> 0x1F */
-    CHECK(piano_backlight_is_lit() == FALSE);
-    CHECK(piano_backlight_get_code() == 1024u); /* the code stays */
+    CHECK(backlight_is_lit() == FALSE);
+    CHECK(backlight_get_code() == 1024u); /* the code stays */
     /* Power off again: already dark, no writes. */
-    CHECK(piano_backlight_set_power(FALSE) == TRUE);
+    CHECK(backlight_set_power(FALSE) == TRUE);
     CHECK(gMock.writes == base + 2u);
 
     /* set_power(TRUE): code first (primary then secondary), then BL_EN bit 6 on both. */
     base = gMock.writes;
-    CHECK(piano_backlight_set_power(TRUE) == TRUE);
+    CHECK(backlight_set_power(TRUE) == TRUE);
     CHECK(gMock.writes == base + 6u);
     CHECK(isWrite(base + 0u, 0u, 0x04u, 0x00u));
     CHECK(isWrite(base + 1u, 0u, 0x05u, 0x80u));
@@ -523,7 +523,7 @@ static void testWriteOrderAndPower(void)
     CHECK(isWrite(base + 3u, 1u, 0x05u, 0x80u));
     CHECK(isWrite(base + 4u, 0u, 0x08u, 0x7Fu)); /* bit 6 set, sinks 0x3F, bit 7 0 */
     CHECK(isWrite(base + 5u, 1u, 0x08u, 0x5Fu)); /* bit 6 set, sinks 0x1F, bit 7 0 */
-    CHECK(piano_backlight_is_lit() == TRUE);
+    CHECK(backlight_is_lit() == TRUE);
     /* Every code write precedes the BL_EN writes. */
     for (UINT32 i = base; i < base + 4u; ++i) {
         CHECK(gMock.writeLog[i].reg == 0x04u || gMock.writeLog[i].reg == 0x05u);
@@ -532,7 +532,7 @@ static void testWriteOrderAndPower(void)
         CHECK(gMock.writeLog[i].reg == 0x08u);
     }
     /* set_power(TRUE) while already lit is a no-op. */
-    CHECK(piano_backlight_set_power(TRUE) == TRUE);
+    CHECK(backlight_set_power(TRUE) == TRUE);
     CHECK(gMock.writes == base + 6u);
 }
 
@@ -544,8 +544,8 @@ static void testBootLevels(void)
     mockInit(0x08u, 0x7Fu, 0x5Fu, 400u);
     CHECK(boot("piano-backlight=3 piano-backlight-boot=0", TRUE) == TRUE);
     CHECK(gMock.writes == 0u);
-    CHECK(piano_backlight_get_code() == 400u);
-    CHECK(piano_backlight_is_lit() == TRUE);
+    CHECK(backlight_get_code() == 400u);
+    CHECK(backlight_is_lit() == TRUE);
 
     /* boot=50 applies 1024 once; the panel was lit so only the code is written. */
     mockInit(0x08u, 0x7Fu, 0x5Fu, 400u);
@@ -555,8 +555,8 @@ static void testBootLevels(void)
     CHECK(isWrite(1u, 0u, 0x05u, 0x80u));
     CHECK(isWrite(2u, 1u, 0x04u, 0x00u));
     CHECK(isWrite(3u, 1u, 0x05u, 0x80u));
-    CHECK(piano_backlight_get_code() == 1024u);
-    CHECK(piano_backlight_is_lit() == TRUE);
+    CHECK(backlight_get_code() == 1024u);
+    CHECK(backlight_is_lit() == TRUE);
 
     /* boot=50 with the panel found dark: code first, then BL_EN bit 6 on both. */
     mockInit(0x08u, 0x3Fu, 0x1Fu, 400u);
@@ -568,8 +568,8 @@ static void testBootLevels(void)
     CHECK(isWrite(3u, 1u, 0x05u, 0x80u));
     CHECK(isWrite(4u, 0u, 0x08u, 0x7Fu));
     CHECK(isWrite(5u, 1u, 0x08u, 0x5Fu));
-    CHECK(piano_backlight_get_code() == 1024u);
-    CHECK(piano_backlight_is_lit() == TRUE);
+    CHECK(backlight_get_code() == 1024u);
+    CHECK(backlight_is_lit() == TRUE);
 
     /* boot=100 reaches 2047 on the linear map. */
     mockInit(0x08u, 0x7Fu, 0x5Fu, 400u);
@@ -579,7 +579,7 @@ static void testBootLevels(void)
     CHECK(isWrite(1u, 0u, 0x05u, 0xFFu));
     CHECK(isWrite(2u, 1u, 0x04u, 0x07u));
     CHECK(isWrite(3u, 1u, 0x05u, 0xFFu));
-    CHECK(piano_backlight_get_code() == 2047u);
+    CHECK(backlight_get_code() == 2047u);
 
     /* boot=100 reaches 2047 on the exponential map (BL_CFG1 bit 3 clear) too. */
     mockInit(0x00u, 0x7Fu, 0x5Fu, 400u);
@@ -589,15 +589,15 @@ static void testBootLevels(void)
     CHECK(isWrite(1u, 0u, 0x05u, 0xFFu));
     CHECK(isWrite(2u, 1u, 0x04u, 0x07u));
     CHECK(isWrite(3u, 1u, 0x05u, 0xFFu));
-    CHECK(piano_backlight_get_code() == 2047u);
+    CHECK(backlight_get_code() == 2047u);
 
     /* boot=0, found dark: preserved until a setter lights it (code then BL_EN). */
     mockInit(0x08u, 0x3Fu, 0x1Fu, 400u);
     CHECK(boot("piano-backlight=3", TRUE) == TRUE);
     CHECK(gMock.writes == 0u);
-    CHECK(piano_backlight_is_lit() == FALSE);
+    CHECK(backlight_is_lit() == FALSE);
     base = gMock.writes;
-    CHECK(piano_backlight_set_percent(100u) == TRUE);
+    CHECK(backlight_set_percent(100u) == TRUE);
     CHECK(gMock.writes == base + 6u);
     CHECK(isWrite(base + 0u, 0u, 0x04u, 0x07u));
     CHECK(isWrite(base + 1u, 0u, 0x05u, 0xFFu));
@@ -605,8 +605,8 @@ static void testBootLevels(void)
     CHECK(isWrite(base + 3u, 1u, 0x05u, 0xFFu));
     CHECK(isWrite(base + 4u, 0u, 0x08u, 0x7Fu));
     CHECK(isWrite(base + 5u, 1u, 0x08u, 0x5Fu));
-    CHECK(piano_backlight_is_lit() == TRUE);
-    CHECK(piano_backlight_get_code() == 2047u);
+    CHECK(backlight_is_lit() == TRUE);
+    CHECK(backlight_get_code() == 2047u);
 }
 
 static void testFloor(void)
@@ -617,59 +617,59 @@ static void testFloor(void)
     mockInit(0x08u, 0x7Fu, 0x5Fu, 400u);
     CHECK(boot("piano-backlight=3", TRUE) == TRUE);
     base = gMock.writes;
-    CHECK(piano_backlight_set_code(1u) == TRUE);
+    CHECK(backlight_set_code(1u) == TRUE);
     CHECK(gMock.writes == base + 4u);
     CHECK(isWrite(base + 0u, 0u, 0x04u, 0x00u));
     CHECK(isWrite(base + 1u, 0u, 0x05u, 0x04u)); /* 32 = 0x20 -> LSB 0, MSB 4 */
     CHECK(isWrite(base + 2u, 1u, 0x04u, 0x00u));
     CHECK(isWrite(base + 3u, 1u, 0x05u, 0x04u));
-    CHECK(piano_backlight_get_code() == 32u);
+    CHECK(backlight_get_code() == 32u);
     /* set_code(0) and set_percent(0/1) are clamped to the floor too. */
-    CHECK(piano_backlight_set_code(0u) == TRUE);
-    CHECK(piano_backlight_get_code() == 32u);
-    CHECK(piano_backlight_set_percent(0u) == TRUE);
-    CHECK(piano_backlight_get_code() == 32u);
-    CHECK(piano_backlight_set_percent(1u) == TRUE);
-    CHECK(piano_backlight_get_code() == 32u);
+    CHECK(backlight_set_code(0u) == TRUE);
+    CHECK(backlight_get_code() == 32u);
+    CHECK(backlight_set_percent(0u) == TRUE);
+    CHECK(backlight_get_code() == 32u);
+    CHECK(backlight_set_percent(1u) == TRUE);
+    CHECK(backlight_get_code() == 32u);
     /* percent > 100 clamps to 100 -> 2047. */
-    CHECK(piano_backlight_set_percent(150u) == TRUE);
-    CHECK(piano_backlight_get_code() == 2047u);
+    CHECK(backlight_set_percent(150u) == TRUE);
+    CHECK(backlight_get_code() == 2047u);
     /* set_code > 2047 clamps to 2047. */
-    CHECK(piano_backlight_set_code(0xFFFFu) == TRUE);
-    CHECK(piano_backlight_get_code() == 2047u);
+    CHECK(backlight_set_code(0xFFFFu) == TRUE);
+    CHECK(backlight_get_code() == 2047u);
 
     /* Custom floor 64. */
     mockInit(0x08u, 0x7Fu, 0x5Fu, 400u);
     CHECK(boot("piano-backlight=3 piano-backlight-min=64", TRUE) == TRUE);
-    CHECK(piano_backlight_set_percent(1u) == TRUE);
-    CHECK(piano_backlight_get_code() == 64u);
-    CHECK(piano_backlight_set_code(63u) == TRUE);
-    CHECK(piano_backlight_get_code() == 64u);
-    CHECK(piano_backlight_set_code(65u) == TRUE);
-    CHECK(piano_backlight_get_code() == 65u);
+    CHECK(backlight_set_percent(1u) == TRUE);
+    CHECK(backlight_get_code() == 64u);
+    CHECK(backlight_set_code(63u) == TRUE);
+    CHECK(backlight_get_code() == 64u);
+    CHECK(backlight_set_code(65u) == TRUE);
+    CHECK(backlight_get_code() == 65u);
 
     /* Custom floor 512: 10 % = 205 -> 512; 50 % = 1024 stays. */
     mockInit(0x08u, 0x7Fu, 0x5Fu, 400u);
     CHECK(boot("piano-backlight=3 piano-backlight-min=512", TRUE) == TRUE);
-    CHECK(piano_backlight_set_percent(10u) == TRUE);
-    CHECK(piano_backlight_get_code() == 512u);
-    CHECK(piano_backlight_set_percent(50u) == TRUE);
-    CHECK(piano_backlight_get_code() == 1024u);
+    CHECK(backlight_set_percent(10u) == TRUE);
+    CHECK(backlight_get_code() == 512u);
+    CHECK(backlight_set_percent(50u) == TRUE);
+    CHECK(backlight_get_code() == 1024u);
 
     /* Out-of-range floor (0 / 2048) falls back to the .def default 32. */
     mockInit(0x08u, 0x7Fu, 0x5Fu, 400u);
     CHECK(boot("piano-backlight=3 piano-backlight-min=0", TRUE) == TRUE);
-    CHECK(piano_backlight_set_percent(1u) == TRUE);
-    CHECK(piano_backlight_get_code() == 32u);
+    CHECK(backlight_set_percent(1u) == TRUE);
+    CHECK(backlight_get_code() == 32u);
     mockInit(0x08u, 0x7Fu, 0x5Fu, 400u);
     CHECK(boot("piano-backlight=3 piano-backlight-min=2048", TRUE) == TRUE);
-    CHECK(piano_backlight_set_percent(1u) == TRUE);
-    CHECK(piano_backlight_get_code() == 32u);
+    CHECK(backlight_set_percent(1u) == TRUE);
+    CHECK(backlight_get_code() == 32u);
 }
 
 static void testFullRange(void)
 {
-    using namespace pianobacklight;
+    using namespace backlight;
 
     /* DISPLAY-003: 100 % reaches the exact 11-bit endpoint 2047 on both maps. */
     CHECK(codeForPercent(100u, 32u, FALSE) == 2047u);
@@ -708,14 +708,14 @@ static void testFullRange(void)
     /* Controller: 100 % reaches 2047 on both maps and set_code(2047) is exact. */
     mockInit(0x08u, 0x7Fu, 0x5Fu, 400u);
     CHECK(boot("piano-backlight=3", TRUE) == TRUE);
-    CHECK(piano_backlight_set_percent(100u) == TRUE);
-    CHECK(piano_backlight_get_code() == 2047u);
+    CHECK(backlight_set_percent(100u) == TRUE);
+    CHECK(backlight_get_code() == 2047u);
     CHECK(gMock.chip[0].reg[0x04] == 0x07u && gMock.chip[0].reg[0x05] == 0xFFu);
     CHECK(gMock.chip[1].reg[0x04] == 0x07u && gMock.chip[1].reg[0x05] == 0xFFu);
     mockInit(0x00u, 0x7Fu, 0x5Fu, 400u);
     CHECK(boot("piano-backlight=3", TRUE) == TRUE);
-    CHECK(piano_backlight_set_percent(100u) == TRUE);
-    CHECK(piano_backlight_get_code() == 2047u);
+    CHECK(backlight_set_percent(100u) == TRUE);
+    CHECK(backlight_get_code() == 2047u);
     CHECK(gMock.chip[0].reg[0x04] == 0x07u && gMock.chip[0].reg[0x05] == 0xFFu);
     CHECK(gMock.chip[1].reg[0x04] == 0x07u && gMock.chip[1].reg[0x05] == 0xFFu);
 }
@@ -733,27 +733,27 @@ static void testFaultIsolation(void)
     gMock.chip[1].failWrites = TRUE;
     base = gMock.writes;
     for (UINT32 i = 0u; i < 7u; ++i) {
-        CHECK(piano_backlight_set_percent(50u) == FALSE);
+        CHECK(backlight_set_percent(50u) == FALSE);
     }
     CHECK(gMock.writes == base + 7u);
     gMock.chip[0].failWrites = FALSE;
     gMock.chip[1].failWrites = FALSE;
-    CHECK(piano_backlight_set_percent(50u) == TRUE);
+    CHECK(backlight_set_percent(50u) == TRUE);
     CHECK(gMock.writes == base + 11u);
-    CHECK(piano_backlight_get_code() == 1024u);
+    CHECK(backlight_get_code() == 1024u);
 
     /* 7 more failures after the success: still not latched. */
     gMock.chip[0].failWrites = TRUE;
     gMock.chip[1].failWrites = TRUE;
     base = gMock.writes;
     for (UINT32 i = 0u; i < 7u; ++i) {
-        CHECK(piano_backlight_set_code(2047u) == FALSE);
+        CHECK(backlight_set_code(2047u) == FALSE);
     }
     CHECK(gMock.writes == base + 7u);
     gMock.chip[0].failWrites = FALSE;
     gMock.chip[1].failWrites = FALSE;
-    CHECK(piano_backlight_set_code(2047u) == TRUE);
-    CHECK(piano_backlight_get_code() == 2047u);
+    CHECK(backlight_set_code(2047u) == TRUE);
+    CHECK(backlight_get_code() == 2047u);
     CHECK(gMock.writes == base + 11u);
 
     /* 8 consecutive failed writes latch writes disabled. */
@@ -761,31 +761,31 @@ static void testFaultIsolation(void)
     gMock.chip[1].failWrites = TRUE;
     base = gMock.writes;
     for (UINT32 i = 0u; i < 8u; ++i) {
-        CHECK(piano_backlight_set_percent(50u) == FALSE);
+        CHECK(backlight_set_percent(50u) == FALSE);
     }
     CHECK(gMock.writes == base + 8u);
     /* The bus recovers, but the latch holds: no more writes and every setter fails. */
     gMock.chip[0].failWrites = FALSE;
     gMock.chip[1].failWrites = FALSE;
-    CHECK(piano_backlight_set_percent(50u) == FALSE);
-    CHECK(piano_backlight_set_code(1000u) == FALSE);
-    CHECK(piano_backlight_set_power(FALSE) == FALSE);
-    CHECK(piano_backlight_set_power(TRUE) == FALSE);
+    CHECK(backlight_set_percent(50u) == FALSE);
+    CHECK(backlight_set_code(1000u) == FALSE);
+    CHECK(backlight_set_power(FALSE) == FALSE);
+    CHECK(backlight_set_power(TRUE) == FALSE);
     CHECK(gMock.writes == base + 8u);
-    CHECK(piano_backlight_get_code() == 2047u); /* last good code, not corrupted */
+    CHECK(backlight_get_code() == 2047u); /* last good code, not corrupted */
 
     /* A fresh init re-surveys and clears the latch (boot=0, zero writes). */
     CHECK(bootArgsStoreInit("piano-backlight=3", "") == TRUE);
-    CHECK(piano_backlight_init() == TRUE);
+    CHECK(backlight_init() == TRUE);
     CHECK(gMock.writes == base + 8u);
-    CHECK(piano_backlight_set_percent(50u) == TRUE);
+    CHECK(backlight_set_percent(50u) == TRUE);
     CHECK(gMock.writes == base + 12u);
-    CHECK(piano_backlight_get_code() == 1024u);
+    CHECK(backlight_get_code() == 1024u);
 }
 
 static void testControllerDirect(void)
 {
-    using namespace pianobacklight;
+    using namespace backlight;
     Config cfg;
     cfg.floor = 32u;
     cfg.bootPercent = 0u;
@@ -932,7 +932,7 @@ static BOOL hwLogOnlyAllowed(const FakeKtzChip *chip)
 
 static void testHwAdapterMmio(void)
 {
-    using namespace pianobacklight;
+    using namespace backlight;
     HwAdapter adapter;
     HwAdapterConfig config = {};
     const QcomGeniIo *io;
@@ -1014,7 +1014,7 @@ static void testHwAdapterMmio(void)
 
 static void testHwAdapterTlmm(void)
 {
-    using namespace pianobacklight;
+    using namespace backlight;
     HwAdapter adapter;
     HwAdapterConfig config = {};
     const BacklightBusOps *ops;
@@ -1083,7 +1083,7 @@ static void testHwAdapterTlmm(void)
 
 static void testHwAdapterGeniPath(void)
 {
-    using namespace pianobacklight;
+    using namespace backlight;
     HwAdapter adapter;
     HwAdapterIo io = {};
     const BacklightBusOps *ops;
@@ -1162,10 +1162,10 @@ static void testHwAdapterGeniPath(void)
     fakeGeniInit(&gHwSe1, &gHwChip1, BOARD_I2C_ADDR_KTZ8866);
     CHECK(adapter.bindIo(io) == TRUE);
     CHECK(bootArgsStoreInit("piano-backlight=1", "") == TRUE);
-    piano_backlight_reset();
-    piano_backlight_bind_ops(adapter.busOps());
-    CHECK(piano_backlight_init() == TRUE);
-    CHECK(piano_backlight_stage() == DRV_STAGE_SURVEY);
+    backlight_reset();
+    backlight_bind_ops(adapter.busOps());
+    CHECK(backlight_init() == TRUE);
+    CHECK(backlight_stage() == DRV_STAGE_SURVEY);
     CHECK(gHwChip0.reads == 18u);
     CHECK(gHwChip1.reads == 18u);
     CHECK(gHwChip0.writes == 0u && gHwChip1.writes == 0u);
@@ -1173,9 +1173,9 @@ static void testHwAdapterGeniPath(void)
     CHECK(gHwChip0.biasWrites == 0u && gHwChip1.biasWrites == 0u);
     CHECK(gHwChip0.reg[0x0Fu] == 0x01u && gHwChip1.reg[0x0Fu] == 0x01u);
     CHECK(gHwSe0.addressErrors == 0u && gHwSe1.addressErrors == 0u);
-    CHECK(piano_backlight_get_code() == 400u);
-    CHECK(piano_backlight_is_lit() == TRUE);
-    CHECK(piano_backlight_panel_variant() == PANEL_VARIANT_UNKNOWN);
+    CHECK(backlight_get_code() == 400u);
+    CHECK(backlight_is_lit() == TRUE);
+    CHECK(backlight_panel_variant() == PANEL_VARIANT_UNKNOWN);
 
     /* Stage 3 with boot=50: brightness code writes reach both ICs through GENI. */
     fakeKtzInit(&gHwChip0, 0x08u, 0x7Fu, 400u);
@@ -1184,23 +1184,23 @@ static void testHwAdapterGeniPath(void)
     fakeGeniInit(&gHwSe1, &gHwChip1, BOARD_I2C_ADDR_KTZ8866);
     CHECK(adapter.bindIo(io) == TRUE);
     CHECK(bootArgsStoreInit("piano-backlight=3 piano-backlight-boot=50", "") == TRUE);
-    piano_backlight_reset();
-    piano_backlight_bind_ops(adapter.busOps());
-    CHECK(piano_backlight_init() == TRUE);
-    CHECK(piano_backlight_stage() == DRV_STAGE_ACTIVE);
-    CHECK(piano_backlight_get_code() == 1024u);
+    backlight_reset();
+    backlight_bind_ops(adapter.busOps());
+    CHECK(backlight_init() == TRUE);
+    CHECK(backlight_stage() == DRV_STAGE_ACTIVE);
+    CHECK(backlight_get_code() == 1024u);
     CHECK(gHwChip0.writes == 2u && gHwChip1.writes == 2u);
     CHECK(gHwChip0.reg[0x04] == 0x00u && gHwChip0.reg[0x05] == 0x80u);
     CHECK(gHwChip1.reg[0x04] == 0x00u && gHwChip1.reg[0x05] == 0x80u);
     CHECK(gHwChip0.reg[0x08] == 0x7Fu && gHwChip1.reg[0x08] == 0x5Fu);
 
-    CHECK(piano_backlight_set_power(FALSE) == TRUE);
-    CHECK(piano_backlight_is_lit() == FALSE);
+    CHECK(backlight_set_power(FALSE) == TRUE);
+    CHECK(backlight_is_lit() == FALSE);
     CHECK(gHwChip0.reg[0x08] == 0x3Fu && gHwChip1.reg[0x08] == 0x1Fu);
     CHECK(gHwChip0.writes == 3u && gHwChip1.writes == 3u);
-    CHECK(piano_backlight_set_percent(100u) == TRUE);
-    CHECK(piano_backlight_get_code() == 2047u);
-    CHECK(piano_backlight_is_lit() == TRUE);
+    CHECK(backlight_set_percent(100u) == TRUE);
+    CHECK(backlight_get_code() == 2047u);
+    CHECK(backlight_is_lit() == TRUE);
     CHECK(gHwChip0.reg[0x08] == 0x7Fu && gHwChip1.reg[0x08] == 0x5Fu);
     CHECK(gHwChip0.writes == 6u && gHwChip1.writes == 6u);
     CHECK(gHwChip0.forbiddenWrites == 0u && gHwChip1.forbiddenWrites == 0u);
@@ -1211,8 +1211,8 @@ static void testHwAdapterGeniPath(void)
     CHECK(gHwChip1.writeLogCount == gHwChip1.writes);
     CHECK(gHwChip0.reg[0x09] == 0x8Fu && gHwChip1.reg[0x09] == 0x8Fu);
 
-    piano_backlight_reset();
-    piano_backlight_bind_ops(0);
+    backlight_reset();
+    backlight_bind_ops(0);
     adapter.reset();
     CHECK(adapter.bound() == FALSE);
 }

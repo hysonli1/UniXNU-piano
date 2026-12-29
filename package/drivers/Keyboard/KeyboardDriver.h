@@ -12,30 +12,30 @@
  * Platform I/O is injected via KeyboardPlatformOps (zero weak_import, zero heap).
  */
 #pragma once
-#ifndef PIANO_KEYBOARD_DRIVER_H
-#define PIANO_KEYBOARD_DRIVER_H
+#ifndef KEYBOARD_DRIVER_H
+#define KEYBOARD_DRIVER_H
 
 #include "types.h"
 #include "BootArgsContract.h"
 #include "CrossDriverContract.h"
 
-/* IORegistry property keys published by PianoKeyboardService. */
-#define PIANO_PROP_KEYBOARD_TABLE_HALL        "piano-keyboard-table-hall"
-#define PIANO_PROP_KEYBOARD_SUPPRESSED        "piano-keyboard-suppressed"
-#define PIANO_PROP_KEYBOARD_SLEEPING          "piano-keyboard-sleeping"
-#define PIANO_PROP_KEYBOARD_STAGE             "piano-keyboard-stage"
-#define PIANO_PROP_KEYBOARD_BACKLIGHT         "piano-keyboard-backlight"
-#define PIANO_PROP_KEYBOARD_CAPS_LED          "piano-keyboard-caps-led"
-#define PIANO_PROP_KEYBOARD_HID_DESC_KB       "HIDDescriptor-Keyboard"
-#define PIANO_PROP_KEYBOARD_HID_DESC_CONSUMER "HIDDescriptor-Consumer"
-#define PIANO_PROP_KEYBOARD_HID_DESC_TOUCHPAD "HIDDescriptor-Touchpad"
+/* IORegistry property keys published by KeyboardService. */
+#define PROP_KEYBOARD_TABLE_HALL        "piano-keyboard-table-hall"
+#define PROP_KEYBOARD_SUPPRESSED        "piano-keyboard-suppressed"
+#define PROP_KEYBOARD_SLEEPING          "piano-keyboard-sleeping"
+#define PROP_KEYBOARD_STAGE             "piano-keyboard-stage"
+#define PROP_KEYBOARD_BACKLIGHT         "piano-keyboard-backlight"
+#define PROP_KEYBOARD_CAPS_LED          "piano-keyboard-caps-led"
+#define PROP_KEYBOARD_HID_DESC_KB       "HIDDescriptor-Keyboard"
+#define PROP_KEYBOARD_HID_DESC_CONSUMER "HIDDescriptor-Consumer"
+#define PROP_KEYBOARD_HID_DESC_TOUCHPAD "HIDDescriptor-Touchpad"
 
 /* IOService::callPlatformFunction names (param1 = pointer to UINT32). */
-#define PIANO_PFN_KEYBOARD_SET_SLEEP          "piano-keyboard-set-sleep"
-#define PIANO_PFN_KEYBOARD_SET_BACKLIGHT      "piano-keyboard-set-backlight"
-#define PIANO_PFN_KEYBOARD_SET_CAPS_LED       "piano-keyboard-set-caps-led"
+#define PFN_KEYBOARD_SET_SLEEP          "piano-keyboard-set-sleep"
+#define PFN_KEYBOARD_SET_BACKLIGHT      "piano-keyboard-set-backlight"
+#define PFN_KEYBOARD_SET_CAPS_LED       "piano-keyboard-set-caps-led"
 
-#define PIANO_KEYBOARD_SURVEY_PIN_COUNT       ((UINT32)8u)
+#define KEYBOARD_SURVEY_PIN_COUNT       ((UINT32)8u)
 
 #ifdef __cplusplus
 extern "C" {
@@ -57,7 +57,7 @@ typedef struct KeyboardPinSurvey {
 } KeyboardPinSurvey;
 
 typedef struct KeyboardSurveySnapshot {
-    KeyboardPinSurvey pins[PIANO_KEYBOARD_SURVEY_PIN_COUNT];
+    KeyboardPinSurvey pins[KEYBOARD_SURVEY_PIN_COUNT];
     KeyboardHallState hall;
     BOOL              cmdDbPresent;
     UINT32            ldob11Addr;
@@ -115,33 +115,33 @@ typedef struct KeyboardPlatformOps {
 } KeyboardPlatformOps;
 
 /* Lifecycle and state queries. */
-BOOL        piano_keyboard_init(VOID);
-VOID        piano_keyboard_reset(VOID);
-VOID        piano_keyboard_bind_ops(const KeyboardPlatformOps *ops);
-DriverStage piano_keyboard_stage(VOID);
-BOOL        piano_keyboard_attached(VOID);
-VOID        piano_keyboard_hall_state(KeyboardHallState *out);
-BOOL        piano_keyboard_is_suppressed(VOID);
-BOOL        piano_keyboard_is_sleeping(VOID);
-UINT8       piano_keyboard_backlight_level(VOID);
-BOOL        piano_keyboard_backlight_active(VOID);
-BOOL        piano_keyboard_caps_led(VOID);
+BOOL        keyboard_init(VOID);
+VOID        keyboard_reset(VOID);
+VOID        keyboard_bind_ops(const KeyboardPlatformOps *ops);
+DriverStage keyboard_stage(VOID);
+BOOL        keyboard_attached(VOID);
+VOID        keyboard_hall_state(KeyboardHallState *out);
+BOOL        keyboard_is_suppressed(VOID);
+BOOL        keyboard_is_sleeping(VOID);
+UINT8       keyboard_backlight_level(VOID);
+BOOL        keyboard_backlight_active(VOID);
+BOOL        keyboard_caps_led(VOID);
 
 /* Runtime controls (Stage 3 ACTIVE only). */
-BOOL piano_keyboard_set_backlight(UINT8 level);
-BOOL piano_keyboard_set_caps_led(BOOL on);
-BOOL piano_keyboard_set_sleep(BOOL sleeping, UINT64 nowMs);
-BOOL piano_keyboard_handle_frame(const UINT8 *frame, UINT32 len, UINT64 nowMs);
-BOOL piano_keyboard_poll_once(UINT64 nowMs);
-VOID piano_keyboard_shutdown(VOID);
+BOOL keyboard_set_backlight(UINT8 level);
+BOOL keyboard_set_caps_led(BOOL on);
+BOOL keyboard_set_sleep(BOOL sleeping, UINT64 nowMs);
+BOOL keyboard_handle_frame(const UINT8 *frame, UINT32 len, UINT64 nowMs);
+BOOL keyboard_poll_once(UINT64 nowMs);
+VOID keyboard_shutdown(VOID);
 
 /* Latest encoded HID reports and telemetry counters. */
-BOOL piano_keyboard_latest_keyboard_report(UINT8 out9[9], UINT8 out8[8]);
-BOOL piano_keyboard_latest_consumer_report(UINT8 out3[3]);
-BOOL piano_keyboard_latest_pointer_report(UINT8 out7[7]);
-VOID piano_keyboard_stats(KeyboardStats *out);
+BOOL keyboard_latest_keyboard_report(UINT8 out9[9], UINT8 out8[8]);
+BOOL keyboard_latest_consumer_report(UINT8 out3[3]);
+BOOL keyboard_latest_pointer_report(UINT8 out7[7]);
+VOID keyboard_stats(KeyboardStats *out);
 
 #ifdef __cplusplus
 }
 #endif
-#endif /* PIANO_KEYBOARD_DRIVER_H */
+#endif /* KEYBOARD_DRIVER_H */

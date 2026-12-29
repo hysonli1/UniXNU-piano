@@ -5,13 +5,13 @@
  *   probe()      stage 0 INERT -> nullptr with ZERO mapDeviceMemoryWithIndex() calls.
  *   start()      stage 1..3    -> refuse stage 0; map mandatory windows [0..2]
  *                                 (CORE/CNFG/OBSRVR) and optional window [3] (INTR);
- *                                 bind ButtonsHwAdapter; run piano_buttons_init();
+ *                                 bind ButtonsHwAdapter; run buttons_init();
  *                                 publish HIDDescriptor, identity, survey metadata,
  *                                 initial report/key-mask/next-poll properties;
  *                                 registerService().
- *   pollOnce()   stage 3 only  -> run piano_buttons_poll(nowMs), latch report, refresh
+ *   pollOnce()   stage 3 only  -> run buttons_poll(nowMs), latch report, refresh
  *                                 dynamic IORegistry properties.
- *   stop()/free()              -> piano_buttons_reset(), unbind ops, reset adapter,
+ *   stop()/free()              -> buttons_reset(), unbind ops, reset adapter,
  *                                 release all IOMemoryMaps.
  *
  * Compiles against real XNU IOKit headers in kernel builds and against
@@ -41,7 +41,7 @@
 #include "../ButtonsHwAdapter.h"
 #include "ButtonsXnu.h"
 
-OSDefineMetaClassAndStructors(PianoButtonsService, IOService)
+OSDefineMetaClassAndStructors(ButtonsService, IOService)
 
 namespace {
 
@@ -62,7 +62,7 @@ UINT32 ButtonsWindowSize(IOByteCount length)
 
 } /* namespace */
 
-bool PianoButtonsService::init(OSDictionary *dictionary)
+bool ButtonsService::init(OSDictionary *dictionary)
 {
     if (!IOService::init(dictionary)) {
         return false;
@@ -80,10 +80,10 @@ bool PianoButtonsService::init(OSDictionary *dictionary)
     return true;
 }
 
-void PianoButtonsService::free()
+void ButtonsService::free()
 {
-    piano_buttons_reset();
-    piano_buttons_bind_ops(nullptr);
+    buttons_reset();
+    buttons_bind_ops(nullptr);
     adapter_.reset();
     releaseMaps();
     lastPollResult_ = {};
@@ -94,7 +94,7 @@ void PianoButtonsService::free()
     IOService::free();
 }
 
-IOService *PianoButtonsService::probe(IOService *provider, SInt32 *score)
+IOService *ButtonsService::probe(IOService *provider, SInt32 *score)
 {
     if (provider == nullptr) {
         return nullptr;
@@ -108,7 +108,7 @@ IOService *PianoButtonsService::probe(IOService *provider, SInt32 *score)
     return this;
 }
 
-bool PianoButtonsService::mapWindow(IOService *provider, unsigned int index,
+bool ButtonsService::mapWindow(IOService *provider, unsigned int index,
                                     UINT32 minSize, IOMemoryMap **outMap)
 {
     IODeviceMemory *memory;
@@ -134,7 +134,7 @@ bool PianoButtonsService::mapWindow(IOService *provider, unsigned int index,
     return true;
 }
 
-void PianoButtonsService::releaseMaps()
+void ButtonsService::releaseMaps()
 {
     for (UINT32 i = 0u; i < kMapCount; ++i) {
         if (maps_[i] != nullptr) {
@@ -144,9 +144,9 @@ void PianoButtonsService::releaseMaps()
     }
 }
 
-bool PianoButtonsService::start(IOService *provider)
+bool ButtonsService::start(IOService *provider)
 {
-    piano_buttons::HwAdapterConfig config = {};
+    buttons::HwAdapterConfig config = {};
 
     if (provider == nullptr) {
         return false;
@@ -192,16 +192,16 @@ bool PianoButtonsService::start(IOService *provider)
         stop(provider);
         return false;
     }
-    piano_buttons_bind_ops(adapter_.busOps());
-    if (piano_buttons_init() == FALSE) {
+    buttons_bind_ops(adapter_.busOps());
+    if (buttons_init() == FALSE) {
         stop(provider);
         return false;
     }
 
     lastPollResult_ = {};
-    latestKeyMask_ = piano_buttons_key_mask();
-    piano_buttons::encodeHidReport(latestKeyMask_, latestReport_);
-    nextPollMs_ = piano_buttons_next_poll_ms();
+    latestKeyMask_ = buttons_key_mask();
+    buttons::encodeHidReport(latestKeyMask_, latestReport_);
+    nextPollMs_ = buttons_next_poll_ms();
     started_ = true;
 
     publishMetadata();
@@ -210,10 +210,10 @@ bool PianoButtonsService::start(IOService *provider)
     return true;
 }
 
-void PianoButtonsService::stop(IOService *provider)
+void ButtonsService::stop(IOService *provider)
 {
-    piano_buttons_reset();
-    piano_buttons_bind_ops(nullptr);
+    buttons_reset();
+    buttons_bind_ops(nullptr);
     adapter_.reset();
     releaseMaps();
     lastPollResult_ = {};
@@ -224,14 +224,14 @@ void PianoButtonsService::stop(IOService *provider)
     IOService::stop(provider);
 }
 
-BOOL PianoButtonsService::pollOnce(UINT64 nowMs)
+BOOL ButtonsService::pollOnce(UINT64 nowMs)
 {
     ButtonsPollResult result = {};
 
-    if (!started_ || piano_buttons_stage() != DRV_STAGE_ACTIVE) {
+    if (!started_ || buttons_stage() != DRV_STAGE_ACTIVE) {
         return FALSE;
     }
-    if (piano_buttons_poll(nowMs, &result) == FALSE) {
+    if (buttons_poll(nowMs, &result) == FALSE) {
         return FALSE;
     }
     lastPollResult_ = result;
@@ -242,26 +242,26 @@ BOOL PianoButtonsService::pollOnce(UINT64 nowMs)
     return TRUE;
 }
 
-const UINT8 *PianoButtonsService::latestHidReport(UINT32 *outLen) const
+const UINT8 *ButtonsService::latestHidReport(UINT32 *outLen) const
 {
-    if (!started_ || piano_buttons_stage() != DRV_STAGE_ACTIVE) {
+    if (!started_ || buttons_stage() != DRV_STAGE_ACTIVE) {
         if (outLen != nullptr) {
             *outLen = 0u;
         }
         return nullptr;
     }
     if (outLen != nullptr) {
-        *outLen = PIANO_BUTTONS_HID_REPORT_BYTES;
+        *outLen = BUTTONS_HID_REPORT_BYTES;
     }
     return latestReport_;
 }
 
-void PianoButtonsService::setArbiter(QcomBusArbiter *arbiter)
+void ButtonsService::setArbiter(QcomBusArbiter *arbiter)
 {
     arbiterOverride_ = arbiter;
 }
 
-bool PianoButtonsService::publishNumber(const char *key, UINT32 value)
+bool ButtonsService::publishNumber(const char *key, UINT32 value)
 {
     OSNumber *number;
     bool ok;
@@ -278,7 +278,7 @@ bool PianoButtonsService::publishNumber(const char *key, UINT32 value)
     return ok;
 }
 
-bool PianoButtonsService::publishString(const char *key, const char *value)
+bool ButtonsService::publishString(const char *key, const char *value)
 {
     OSString *str;
     bool ok;
@@ -295,7 +295,7 @@ bool PianoButtonsService::publishString(const char *key, const char *value)
     return ok;
 }
 
-bool PianoButtonsService::publishData(const char *key, const UINT8 *bytes, UINT32 length)
+bool ButtonsService::publishData(const char *key, const UINT8 *bytes, UINT32 length)
 {
     OSData *data;
     bool ok;
@@ -312,42 +312,42 @@ bool PianoButtonsService::publishData(const char *key, const UINT8 *bytes, UINT3
     return ok;
 }
 
-void PianoButtonsService::publishMetadata()
+void ButtonsService::publishMetadata()
 {
     UINT32 descLen = 0u;
-    const UINT8 *desc = piano_buttons_hid_descriptor(&descLen);
+    const UINT8 *desc = buttons_hid_descriptor(&descLen);
     ButtonsSurvey survey = {};
 
-    (void)publishData(PIANO_PROP_BUTTONS_HID_DESC, desc, descLen);
-    (void)publishNumber("VendorID", piano_buttons::kHidVendorId);
-    (void)publishNumber("ProductID", piano_buttons::kHidProductId);
-    (void)publishNumber("LocationID", piano_buttons::kHidLocationId);
-    (void)publishNumber("PrimaryUsagePage", piano_buttons::kHidUsagePage);
-    (void)publishNumber("PrimaryUsage", piano_buttons::kHidUsage);
+    (void)publishData(PROP_BUTTONS_HID_DESC, desc, descLen);
+    (void)publishNumber("VendorID", buttons::kHidVendorId);
+    (void)publishNumber("ProductID", buttons::kHidProductId);
+    (void)publishNumber("LocationID", buttons::kHidLocationId);
+    (void)publishNumber("PrimaryUsagePage", buttons::kHidUsagePage);
+    (void)publishNumber("PrimaryUsage", buttons::kHidUsage);
     (void)publishString("Product", "Piano Buttons");
     (void)publishString("Transport", "SPMI");
 
-    (void)publishNumber(PIANO_PROP_BUTTONS_STAGE, (UINT32)piano_buttons_stage());
-    (void)publishNumber(PIANO_PROP_BUTTONS_IDLE_MS, piano_buttons_idle_ms());
-    (void)publishNumber(PIANO_PROP_BUTTONS_SURVEY_VALID,
-                        (piano_buttons_survey_valid() != FALSE) ? 1u : 0u);
+    (void)publishNumber(PROP_BUTTONS_STAGE, (UINT32)buttons_stage());
+    (void)publishNumber(PROP_BUTTONS_IDLE_MS, buttons_idle_ms());
+    (void)publishNumber(PROP_BUTTONS_SURVEY_VALID,
+                        (buttons_survey_valid() != FALSE) ? 1u : 0u);
 
-    if (piano_buttons_get_survey(&survey) != FALSE) {
-        (void)publishNumber(PIANO_PROP_BUTTONS_PON_APID, survey.ponApid);
-        (void)publishNumber(PIANO_PROP_BUTTONS_GPIO_APID, survey.gpioApid);
-        (void)publishNumber(PIANO_PROP_BUTTONS_PON_TYPE, (UINT32)survey.ponType);
-        (void)publishNumber(PIANO_PROP_BUTTONS_PON_SUBTYPE, (UINT32)survey.ponSubtype);
-        (void)publishNumber(PIANO_PROP_BUTTONS_GPIO_TYPE, (UINT32)survey.gpioType);
-        (void)publishNumber(PIANO_PROP_BUTTONS_GPIO_SUBTYPE, (UINT32)survey.gpioSubtype);
-        (void)publishNumber(PIANO_PROP_BUTTONS_GPIO_MODE, (UINT32)survey.gpioMode);
-        (void)publishNumber(PIANO_PROP_BUTTONS_GPIO_ENABLE, (UINT32)survey.gpioEnable);
+    if (buttons_get_survey(&survey) != FALSE) {
+        (void)publishNumber(PROP_BUTTONS_PON_APID, survey.ponApid);
+        (void)publishNumber(PROP_BUTTONS_GPIO_APID, survey.gpioApid);
+        (void)publishNumber(PROP_BUTTONS_PON_TYPE, (UINT32)survey.ponType);
+        (void)publishNumber(PROP_BUTTONS_PON_SUBTYPE, (UINT32)survey.ponSubtype);
+        (void)publishNumber(PROP_BUTTONS_GPIO_TYPE, (UINT32)survey.gpioType);
+        (void)publishNumber(PROP_BUTTONS_GPIO_SUBTYPE, (UINT32)survey.gpioSubtype);
+        (void)publishNumber(PROP_BUTTONS_GPIO_MODE, (UINT32)survey.gpioMode);
+        (void)publishNumber(PROP_BUTTONS_GPIO_ENABLE, (UINT32)survey.gpioEnable);
     }
 }
 
-void PianoButtonsService::publishDynamicState()
+void ButtonsService::publishDynamicState()
 {
-    (void)publishNumber(PIANO_PROP_BUTTONS_KEY_MASK, (UINT32)latestKeyMask_);
-    (void)publishData(PIANO_PROP_BUTTONS_REPORT, latestReport_,
-                      PIANO_BUTTONS_HID_REPORT_BYTES);
-    (void)publishNumber(PIANO_PROP_BUTTONS_NEXT_POLL_MS, nextPollMs_);
+    (void)publishNumber(PROP_BUTTONS_KEY_MASK, (UINT32)latestKeyMask_);
+    (void)publishData(PROP_BUTTONS_REPORT, latestReport_,
+                      BUTTONS_HID_REPORT_BYTES);
+    (void)publishNumber(PROP_BUTTONS_NEXT_POLL_MS, nextPollMs_);
 }

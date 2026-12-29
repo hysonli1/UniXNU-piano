@@ -6,7 +6,7 @@ Strictly read-only SPMI0 observer driver for the three physical buttons on Xiaom
 debounce state machine, adaptive poll scheduler, HID Consumer Control descriptor/codec,
 and `Controller`. `ButtonsHwAdapter.{h,cpp}` binds that ABI to L1 `QcomSpmiV7` and
 `QcomBusArbiter` (zero IOKit), and `xnu/ButtonsXnu.{h,cpp}` provides the XNU `IOService`
-wrapper (`PianoButtonsService`).
+wrapper (`ButtonsService`).
 
 ## Hardware wiring (SM8750 SPMI0, read-only)
 
@@ -78,7 +78,7 @@ Identity: non-Apple vendor `0x1AF4`, product `0x5042` (`'PB'`), location `0x5042
 
 | Stage | Boot-arg (`piano-buttons`) | Behaviour | `poll()` |
 | --- | --- | --- | --- |
-| 0 `INERT` (default) | `0` | `piano_buttons_init()` returns `TRUE` immediately with zero bus accesses; XNU `probe()` returns `nullptr` without mapping | `FALSE` |
+| 0 `INERT` (default) | `0` | `buttons_init()` returns `TRUE` immediately with zero bus accesses; XNU `probe()` returns `nullptr` without mapping | `FALSE` |
 | 1 `SURVEY` | `1` | Runs read-only arbiter probe, PPID discovery, and 8-register survey; returns `TRUE` if `ops->readReg` is bound | `FALSE` |
 | 2 `INIT` | `2` | Requires valid survey (v7 arbiter, both PPIDs, both `INT_RT_STS`); reverts to `INERT` on failure | `FALSE` |
 | 3 `ACTIVE` | `3` | Validated survey + debounced polling and HID report publication | `TRUE` |
@@ -95,7 +95,7 @@ Matches `PianoBoardNub` `"xiaomi,piano-buttons"` (`package/services/Bootstrap/Bo
 `probe()` returns `nullptr` at Stage 0 with zero `mapDeviceMemoryWithIndex()` calls.
 `start()` refuses Stage 0, verifies window lengths before mapping, binds `HwAdapter`
 (defaulting to `qcomBusArbiterGlobal()`, with `setArbiter()` available for host tests),
-runs `piano_buttons_init()`, publishes `HIDDescriptor`, HID identity, survey metadata, and
+runs `buttons_init()`, publishes `HIDDescriptor`, HID identity, survey metadata, and
 initial report/key-mask/next-poll properties, and calls `registerService()`. `pollOnce()`
 executes one Stage 3 poll cycle and refreshes dynamic properties. `stop()`/`free()` reset
 the driver, unbind ops, reset the adapter, and release every `IOMemoryMap`.
@@ -136,5 +136,5 @@ references (`ErhaiButtons`, `mccding/PianoInput`). No GPL or PolyForm code was c
 - `tests/run-host-tests.sh` (via `scripts/piano/host-test-common.sh`): C11/C++20 probes,
   freestanding `-O2` compile + zero-ctor + zero-`weak_import` + `archive-gate.sh` check,
   and ASan/UBSan execution of `buttons_test` (driver + adapter + `QcomSpmiV7` +
-  `QcomBusArbiter`) and `buttons_xnu_test` (`PianoButtonsService` against
+  `QcomBusArbiter`) and `buttons_xnu_test` (`ButtonsService` against
   `scripts/piano/mock_xnu`).

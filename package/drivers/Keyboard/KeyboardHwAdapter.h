@@ -10,8 +10,8 @@
  * to prevent leakage into an unpowered MCU. Zero heap, zero static constructors, zero IOKit.
  */
 #pragma once
-#ifndef PIANO_KEYBOARD_HW_ADAPTER_H
-#define PIANO_KEYBOARD_HW_ADAPTER_H
+#ifndef KEYBOARD_HW_ADAPTER_H
+#define KEYBOARD_HW_ADAPTER_H
 
 #include "types.h"
 #include "KeyboardDriver.h"
@@ -23,7 +23,7 @@
 #include "rpmh/QcomRpmh.h"
 #include "arbiter/QcomBusArbiter.h"
 
-namespace pianokeyboard {
+namespace keyboard {
 
 constexpr UINT32 kHwArbiterTag      = QCOM_ARBITER_TAG('K', 'E', 'Y', 'B');
 constexpr UINT32 kHwTlmmMinSpan     = (BOARD_PIN_NANOSIC_RST_GPIO + 1u) * BOARD_TLMM_GPIO_STRIDE;
@@ -167,7 +167,7 @@ private:
     UINT32              halfBitUs_;
     UINT32              resetReleaseMs_;
     UINT32              sleepReleaseMs_;
-    UINT32              pinCfgSaved_[PIANO_KEYBOARD_SURVEY_PIN_COUNT];
+    UINT32              pinCfgSaved_[KEYBOARD_SURVEY_PIN_COUNT];
 
     UINT32              tlmmReads_;
     UINT32              tlmmWrites_;
@@ -186,6 +186,6 @@ private:
     BOOL                bound_;
 };
 
-} /* namespace pianokeyboard */
+} /* namespace keyboard */
 
-#endif /* PIANO_KEYBOARD_HW_ADAPTER_H */
+#endif /* KEYBOARD_HW_ADAPTER_H */

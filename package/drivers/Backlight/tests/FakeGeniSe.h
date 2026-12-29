@@ -13,8 +13,8 @@
  * applying it. Nothing here is production code and nothing here is shipped.
  */
 #pragma once
-#ifndef PIANO_BACKLIGHT_FAKE_GENI_SE_H
-#define PIANO_BACKLIGHT_FAKE_GENI_SE_H
+#ifndef BACKLIGHT_FAKE_GENI_SE_H
+#define BACKLIGHT_FAKE_GENI_SE_H
 
 #include "types.h"
 #include "geni/QcomGeniSe.h"
@@ -203,4 +203,4 @@ static inline VOID fakeGeniWrite(VOID *ctx, UINT32 offset, UINT32 value)
     se->regs[offset >> 2] = value;
 }
 
-#endif /* PIANO_BACKLIGHT_FAKE_GENI_SE_H */
+#endif /* BACKLIGHT_FAKE_GENI_SE_H */

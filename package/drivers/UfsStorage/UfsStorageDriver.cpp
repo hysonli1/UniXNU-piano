@@ -2,8 +2,8 @@
 /* UfsStorageDriver.cpp — L3 UfsStorage driver (Android + macOS dual-boot, SM8750 UFS 4.0).
  *
  * Integrates:
- *   - Plan A switches: piano-ufs (PIANO_SW_UFS), piano-ufs-mode (PIANO_PARAM_UFS_MODE),
- *     piano-ufs-write (PIANO_PARAM_UFS_WRITE).
+ *   - Plan A switches: piano-ufs (SW_UFS), piano-ufs-mode (PARAM_UFS_MODE),
+ *     piano-ufs-write (PARAM_UFS_WRITE).
  *   - L1 UFSHCI register layer (QcomUfsHc.h) through injectable UfsPlatformOps.
  *   - The 31+1 slot async engine (UfsAsyncEngine.h) and the strict LUN 0 GPT write
  *     guard (UfsDualBootGuard.h).
@@ -11,8 +11,8 @@
  * Stage ladder:
  *   0 INERT  : return immediately; zero MMIO, zero platform callbacks.
  *
- * piano_ufs_storage_init() is the unified lifecycle entry (TRUE at stage 0 and whenever
- * the stage >= 1 probe succeeded); piano_ufs_storage_start() is a thin wrapper around it.
+ * ufs_storage_init() is the unified lifecycle entry (TRUE at stage 0 and whenever
+ * the stage >= 1 probe succeeded); ufs_storage_start() is a thin wrapper around it.
  *   1 SURVEY : read-only probe + read-only LUN 0 GPT scan; zero controller writes.
  *   2 INIT   : probe, controller enable, list-base programming, GIC SPI INTID 297
  *              metadata, 31+1 slot pool init.
@@ -31,7 +31,7 @@
 #include "BootArgsContract.h"
 #include "CrossDriverContract.h"
 
-namespace piano {
+namespace ufsstorage {
 namespace ufs {
 
 namespace {
@@ -57,8 +57,8 @@ VOID ResetRuntime(UfsDriverState *s)
     s->probeOk = FALSE;
     s->gptOk = FALSE;
     s->windowOk = FALSE;
-    s->gicIntid = PIANO_UFS_GIC_INTID;
-    s->gicSpi = PIANO_UFS_GIC_SPI;
+    s->gicIntid = UFS_GIC_INTID;
+    s->gicSpi = UFS_GIC_SPI;
     s->nutrs = 0u;
     s->engine.init(kMaxSlots);
     ufsWriteGuardInit(&s->guard);
@@ -80,18 +80,18 @@ StoragePublishMode DecodePublishMode(UINT32 raw)
 } /* namespace */
 
 } /* namespace ufs */
-} /* namespace piano */
+} /* namespace ufsstorage */
 
 /* ==========================================================================================
  * Exported C ABI (extern "C"; matches BoardInit.cpp's weak hook).
  * ========================================================================================== */
 extern "C" {
 
-VOID piano_ufs_storage_bind_ops(const UfsPlatformOps *ops)
+VOID ufs_storage_bind_ops(const UfsPlatformOps *ops)
 {
-    piano::ufs::UfsDriverState *s = &piano::ufs::gUfsStorageState;
+    ufsstorage::ufs::UfsDriverState *s = &ufsstorage::ufs::gUfsStorageState;
     if (ops == 0) {
-        piano::ufs::ZeroBytes(&s->ops, (UINT32)sizeof(s->ops));
+        ufsstorage::ufs::ZeroBytes(&s->ops, (UINT32)sizeof(s->ops));
         s->opsBound = FALSE;
         return;
     }
@@ -99,16 +99,16 @@ VOID piano_ufs_storage_bind_ops(const UfsPlatformOps *ops)
     s->opsBound = TRUE;
 }
 
-VOID piano_ufs_storage_reset(VOID)
+VOID ufs_storage_reset(VOID)
 {
-    piano::ufs::UfsDriverState *s = &piano::ufs::gUfsStorageState;
+    ufsstorage::ufs::UfsDriverState *s = &ufsstorage::ufs::gUfsStorageState;
     /* Software reset only: never touches MMIO or platform callbacks. Keeps the ops binding. */
-    piano::ufs::ResetRuntime(s);
+    ufsstorage::ufs::ResetRuntime(s);
 }
 
-BOOL piano_ufs_storage_init(VOID)
+BOOL ufs_storage_init(VOID)
 {
-    using namespace piano::ufs;
+    using namespace ufsstorage::ufs;
 
     UfsDriverState *s = &gUfsStorageState;
 
@@ -132,8 +132,8 @@ BOOL piano_ufs_storage_init(VOID)
 
     s->mode = DecodePublishMode(featureGetParam(FEATURE_PARAM_UFS_MODE));
     s->writeSwitch = (featureGetParam(FEATURE_PARAM_UFS_WRITE) == 1u) ? (BOOL)1 : (BOOL)0;
-    s->gicIntid = PIANO_UFS_GIC_INTID;
-    s->gicSpi = PIANO_UFS_GIC_SPI;
+    s->gicIntid = UFS_GIC_INTID;
+    s->gicSpi = UFS_GIC_SPI;
 
     const UfsPlatformOps *ops = &s->ops;
     QcomUfsInfo info;
@@ -165,9 +165,9 @@ BOOL piano_ufs_storage_init(VOID)
         /* Controller enable: HCE = 1 and wait for UTRDY|UTMRDY|UCRDY. */
         if (qcomRegIoValid(&ops->hcIo) != (BOOL)0) {
             const UINT32 timeoutUs = (ops->timeoutUs != 0u) ? ops->timeoutUs
-                                                            : (UINT32)PIANO_UFS_DEFAULT_TIMEOUT_US;
+                                                            : (UINT32)UFS_DEFAULT_TIMEOUT_US;
             const UINT32 pollUs = (ops->pollUs != 0u) ? ops->pollUs
-                                                      : (UINT32)PIANO_UFS_DEFAULT_POLL_US;
+                                                      : (UINT32)UFS_DEFAULT_POLL_US;
             ++s->stats.enableAttempts;
             if (qcomUfsEnable(&ops->hcIo, timeoutUs, pollUs) != QCOM_OK) {
                 ++s->stats.enableFailures;
@@ -189,10 +189,10 @@ BOOL piano_ufs_storage_init(VOID)
         }
 
         /* GIC SPI INTID 297 metadata; optional platform IRQ hook. */
-        s->gicIntid = PIANO_UFS_GIC_INTID;
-        s->gicSpi = PIANO_UFS_GIC_SPI;
+        s->gicIntid = UFS_GIC_INTID;
+        s->gicSpi = UFS_GIC_SPI;
         if (ops->enableIrq != 0) {
-            if (ops->enableIrq(ops->userCtx, PIANO_UFS_GIC_INTID) != (BOOL)0) {
+            if (ops->enableIrq(ops->userCtx, UFS_GIC_INTID) != (BOOL)0) {
                 ++s->stats.irqEnables;
             }
         }
@@ -210,7 +210,7 @@ BOOL piano_ufs_storage_init(VOID)
         if (s->gptOk != (BOOL)0) {
             const CHAR8 *name = (ops->macosWindowName != 0 && ops->macosWindowName[0] != 0)
                                     ? ops->macosWindowName
-                                    : PIANO_UFS_DEFAULT_WINDOW_NAME;
+                                    : UFS_DEFAULT_WINDOW_NAME;
             BOOL registered = FALSE;
             if (ops->macosWindowFirstLba != 0u || ops->macosWindowLastLba != 0u) {
                 if (ops->macosWindowFirstLba != 0u &&
@@ -241,37 +241,37 @@ BOOL piano_ufs_storage_init(VOID)
 
 VOID board_ufs_storage_start(VOID)
 {
-    (VOID)piano_ufs_storage_init();
+    (VOID)ufs_storage_init();
 }
 
-DriverStage piano_ufs_storage_stage(VOID)
+DriverStage ufs_storage_stage(VOID)
 {
-    return piano::ufs::gUfsStorageState.stage;
+    return ufsstorage::ufs::gUfsStorageState.stage;
 }
 
-StoragePublishMode piano_ufs_storage_publish_mode(VOID)
+StoragePublishMode ufs_storage_publish_mode(VOID)
 {
-    return piano::ufs::gUfsStorageState.mode;
+    return ufsstorage::ufs::gUfsStorageState.mode;
 }
 
-BOOL piano_ufs_storage_write_enabled(VOID)
+BOOL ufs_storage_write_enabled(VOID)
 {
-    return piano::ufs::gUfsStorageState.writeEnabled;
+    return ufsstorage::ufs::gUfsStorageState.writeEnabled;
 }
 
-BOOL piano_ufs_storage_check_write(UINT32 lun, UINT64 lba, UINT32 blocks)
+BOOL ufs_storage_check_write(UINT32 lun, UINT64 lba, UINT32 blocks)
 {
-    const piano::ufs::UfsDriverState *s = &piano::ufs::gUfsStorageState;
+    const ufsstorage::ufs::UfsDriverState *s = &ufsstorage::ufs::gUfsStorageState;
     if (s->stage != DRV_STAGE_ACTIVE) {
         return (BOOL)0;
     }
-    return piano::ufs::ufsWriteGuardCheck(&s->guard, lun, lba, blocks);
+    return ufsstorage::ufs::ufsWriteGuardCheck(&s->guard, lun, lba, blocks);
 }
 
 } /* extern "C" */
 
 /* C++-only inspection hook for the host tests (mangled; not part of the C ABI). */
-namespace piano {
+namespace ufsstorage {
 namespace ufs {
 
 UfsDriverState *ufsStorageStateForTest()
@@ -280,4 +280,4 @@ UfsDriverState *ufsStorageStateForTest()
 }
 
 } /* namespace ufs */
-} /* namespace piano */
+} /* namespace ufsstorage */

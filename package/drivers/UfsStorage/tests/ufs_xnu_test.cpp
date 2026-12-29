@@ -28,7 +28,7 @@
 #include <stdio.h>
 #include <string.h>
 
-using namespace piano::ufs;
+using namespace ufsstorage::ufs;
 
 static int gChecks = 0;
 static int gFailures = 0;
@@ -122,7 +122,7 @@ static void testStage0Probe()
     setArgs("");
     TestEnv env;
     envInit(&env);
-    PianoUfsStorageService *service = new PianoUfsStorageService();
+    UfsStorageService *service = new UfsStorageService();
     service->mockSetProvider(env.provider);
 
     SInt32 score = 1234;
@@ -134,7 +134,7 @@ static void testStage0Probe()
     CHECK(service->start(env.provider) == false);
     CHECK(env.provider->mockMapCount() == 0u);
     CHECK(service->hasMmioMap() == false);
-    CHECK(piano_ufs_storage_stage() == DRV_STAGE_INERT);
+    CHECK(ufs_storage_stage() == DRV_STAGE_INERT);
     CHECK(native_owner_root_accepted == 0);
 
     service->release();
@@ -146,7 +146,7 @@ static void testStage1Start()
     setArgs("piano-ufs=1");
     TestEnv env;
     envInit(&env);
-    PianoUfsStorageService *service = new PianoUfsStorageService();
+    UfsStorageService *service = new UfsStorageService();
     service->mockSetProvider(env.provider);
 
     SInt32 score = 0;
@@ -159,8 +159,8 @@ static void testStage1Start()
     CHECK(service->hasMmioMap() == true);
     CHECK(service->mappedLength() == (IOByteCount)sizeof(gRegs));
 
-    CHECK(piano_ufs_storage_stage() == DRV_STAGE_SURVEY);
-    CHECK(piano_ufs_storage_write_enabled() == FALSE);
+    CHECK(ufs_storage_stage() == DRV_STAGE_SURVEY);
+    CHECK(ufs_storage_write_enabled() == FALSE);
     CHECK(numberProperty(service, "piano-stage") ==
           (unsigned long long)DRV_STAGE_SURVEY);
     CHECK(numberProperty(service, "piano-ufs-publish-mode") ==
@@ -182,11 +182,11 @@ static void testStage1Start()
     CHECK(native_owner_root_accepted == 0);
 
     service->stop(env.provider);
-    CHECK(piano_ufs_storage_stage() == DRV_STAGE_INERT);
-    CHECK(piano_ufs_storage_write_enabled() == FALSE);
+    CHECK(ufs_storage_stage() == DRV_STAGE_INERT);
+    CHECK(ufs_storage_write_enabled() == FALSE);
     CHECK(service->hasMmioMap() == false);
     CHECK(service->mappedLength() == 0);
-    CHECK(piano_ufs_storage_check_write(0u, 300u, 1u) == FALSE);
+    CHECK(ufs_storage_check_write(0u, 300u, 1u) == FALSE);
     CHECK(service->checkAndSubmitWrite4k(0u, 300u, 1u) == kIOReturnNotPermitted);
 
     service->release();
@@ -214,7 +214,7 @@ static void testStage3WriteGuard()
     setArgs("piano-ufs=3 piano-ufs-mode=1 piano-ufs-write=1");
     TestEnv env;
     envInit(&env);
-    PianoUfsStorageService *service = new PianoUfsStorageService();
+    UfsStorageService *service = new UfsStorageService();
     service->mockSetProvider(env.provider);
 
     SInt32 score = 0;
@@ -223,9 +223,9 @@ static void testStage3WriteGuard()
     CHECK(env.provider->mockMapCount() == 1u);
     CHECK(service->mockRegistered() == true);
 
-    CHECK(piano_ufs_storage_stage() == DRV_STAGE_ACTIVE);
-    CHECK(piano_ufs_storage_write_enabled() == TRUE);
-    CHECK(piano_ufs_storage_publish_mode() == STORAGE_MODE_OFFICIAL_MULTI_WINDOW);
+    CHECK(ufs_storage_stage() == DRV_STAGE_ACTIVE);
+    CHECK(ufs_storage_write_enabled() == TRUE);
+    CHECK(ufs_storage_publish_mode() == STORAGE_MODE_OFFICIAL_MULTI_WINDOW);
     CHECK(numberProperty(service, "piano-stage") == 3u);
     CHECK(numberProperty(service, "piano-ufs-publish-mode") == 1u);
     CHECK(boolProperty(service, "piano-ufs-write-enabled") == true);
@@ -263,8 +263,8 @@ static void testStage3WriteGuard()
     CHECK(native_owner_root_accepted == 0);
 
     service->stop(env.provider);
-    CHECK(piano_ufs_storage_stage() == DRV_STAGE_INERT);
-    CHECK(piano_ufs_storage_write_enabled() == FALSE);
+    CHECK(ufs_storage_stage() == DRV_STAGE_INERT);
+    CHECK(ufs_storage_write_enabled() == FALSE);
     CHECK(service->hasMmioMap() == false);
     CHECK(service->mappedLength() == 0);
     CHECK(service->checkAndSubmitWrite4k(0u, 300u, 1u) == kIOReturnNotPermitted);
@@ -279,12 +279,12 @@ static void testStage3WriteSwitchOff()
     setArgs("piano-ufs=3 piano-ufs-write=0");
     TestEnv env;
     envInit(&env);
-    PianoUfsStorageService *service = new PianoUfsStorageService();
+    UfsStorageService *service = new UfsStorageService();
     service->mockSetProvider(env.provider);
 
     CHECK(service->start(env.provider) == true);
-    CHECK(piano_ufs_storage_stage() == DRV_STAGE_ACTIVE);
-    CHECK(piano_ufs_storage_write_enabled() == FALSE);
+    CHECK(ufs_storage_stage() == DRV_STAGE_ACTIVE);
+    CHECK(ufs_storage_write_enabled() == FALSE);
     CHECK(boolProperty(service, "piano-ufs-write-enabled") == false);
     CHECK(numberProperty(service, "piano-stage") == 3u);
 
@@ -296,7 +296,7 @@ static void testStage3WriteSwitchOff()
     CHECK(native_owner_root_accepted == 0);
 
     service->stop(env.provider);
-    CHECK(piano_ufs_storage_stage() == DRV_STAGE_INERT);
+    CHECK(ufs_storage_stage() == DRV_STAGE_INERT);
     CHECK(service->hasMmioMap() == false);
 
     service->release();
@@ -315,7 +315,7 @@ static void testStartFailureCleanups()
         provider->mockAddDeviceMemory(memory);
         memory->release();
 
-        PianoUfsStorageService *service = new PianoUfsStorageService();
+        UfsStorageService *service = new UfsStorageService();
         service->mockSetProvider(provider);
         CHECK(service->start(provider) == false);
         CHECK(service->mockRegistered() == false);
@@ -332,12 +332,12 @@ static void testStartFailureCleanups()
         envInit(&env);
         memset(gRegs, 0, sizeof(gRegs));
 
-        PianoUfsStorageService *service = new PianoUfsStorageService();
+        UfsStorageService *service = new UfsStorageService();
         service->mockSetProvider(env.provider);
         CHECK(service->start(env.provider) == false);
         CHECK(service->mockRegistered() == false);
         CHECK(service->hasMmioMap() == false);
-        CHECK(piano_ufs_storage_stage() == DRV_STAGE_INERT);
+        CHECK(ufs_storage_stage() == DRV_STAGE_INERT);
 
         service->release();
         envFini(&env);

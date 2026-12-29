@@ -49,7 +49,7 @@ LCD bias (`0x09..0x0E`), config (`0x02`), `FLAG` (`0x0F`), options/PWM/ramps/cur
 
 | Stage | Behaviour | KTZ8866 writes | Setters |
 | --- | --- | --- | --- |
-| 0 `INERT` (default) | `piano_backlight_init()` returns TRUE immediately; XNU `probe()` declines without mapping | 0 | FALSE |
+| 0 `INERT` (default) | `backlight_init()` returns TRUE immediately; XNU `probe()` declines without mapping | 0 | FALSE |
 | 1 `SURVEY` | read-only survey of both ICs + GPIO100 panel strap | 0 | FALSE |
 | 2 `INIT` | survey + dual-IC takeover check, caches found code/lit | 0 | FALSE |
 | 3 `ACTIVE` | takeover + runtime `set_percent` / `set_code` / `set_power` | enabled | TRUE when taken over |
@@ -84,14 +84,14 @@ Injectable `BacklightBusOps` (no `weak_import`): `ctx`, `readReg(ctx, icIndex, r
 `writeReg(ctx, icIndex, reg, val)`, optional `done(ctx)`, optional
 `readGpio100(ctx)` (1 BOE / 0 CSOT / <0 unknown).
 
-`piano_backlight_init`, `piano_backlight_reset`, `piano_backlight_bind_ops`,
-`piano_backlight_stage`, `piano_backlight_set_percent`, `piano_backlight_set_code`,
-`piano_backlight_set_power`, `piano_backlight_get_code`, `piano_backlight_is_lit`,
-`piano_backlight_panel_variant`.
+`backlight_init`, `backlight_reset`, `backlight_bind_ops`,
+`backlight_stage`, `backlight_set_percent`, `backlight_set_code`,
+`backlight_set_power`, `backlight_get_code`, `backlight_is_lit`,
+`backlight_panel_variant`.
 
 `BacklightDriver.h` also carries the XNU runtime contract names:
-`PIANO_PFN_BACKLIGHT_SET_PERCENT` / `_SET_CODE` / `_SET_POWER` and the IORegistry property
-keys `PIANO_PROP_BACKLIGHT_CODE` / `PIANO_PROP_BACKLIGHT_PANEL` (plus the shared
+`PFN_BACKLIGHT_SET_PERCENT` / `_SET_CODE` / `_SET_POWER` and the IORegistry property
+keys `PROP_BACKLIGHT_CODE` / `PROP_BACKLIGHT_PANEL` (plus the shared
 `CROSS_PROP_DISPLAY_POWER` from `CrossDriverContract.h`).
 
 ## Hardware adapter (`BacklightHwAdapter.{h,cpp}`, production `SRCS`)
@@ -120,8 +120,8 @@ keys `PIANO_PROP_BACKLIGHT_CODE` / `PIANO_PROP_BACKLIGHT_PANEL` (plus the shared
 
 ## XNU IOService wrapper (`xnu/BacklightXnu.{h,cpp}`, `KERNEL_SRCS`)
 
-`class PianoBacklightService : public IOService` (`OSDeclareDefaultStructors` /
-`OSDefineMetaClassAndStructors(PianoBacklightService, IOService)`):
+`class BacklightService : public IOService` (`OSDeclareDefaultStructors` /
+`OSDefineMetaClassAndStructors(BacklightService, IOService)`):
 
 - `probe(provider, score)`: if `featureGetStage(FEATURE_SW_BACKLIGHT) ==
   DRV_STAGE_INERT`, return `nullptr` immediately — **zero**
@@ -132,20 +132,20 @@ keys `PIANO_PROP_BACKLIGHT_CODE` / `PIANO_PROP_BACKLIGHT_PANEL` (plus the shared
   (`>= 0x100000 + 101 * 0x1000` bytes) is shifted to the GPIO control block at
   `0x0F100000`; a GPIO-only window already at `0x0F100000` (>= `101 * 0x1000`) is
   accepted as-is. It builds `HwAdapterConfig`, calls `HwAdapter::bind`, binds the ops, calls
-  `piano_backlight_init()`, publishes properties and calls `registerService()`. If any
+  `backlight_init()`, publishes properties and calls `registerService()`. If any
   mandatory step fails it calls `stop(provider)` and returns `false` (no registration).
 - Properties (`setProperty` with a 32-bit `OSNumber`): `CROSS_PROP_DISPLAY_POWER`
-  (1 when both ICs are lit, else 0), `PIANO_PROP_BACKLIGHT_CODE` (current 11-bit code),
-  `PIANO_PROP_BACKLIGHT_PANEL` (`PanelVariant` value). They are refreshed after every
+  (1 when both ICs are lit, else 0), `PROP_BACKLIGHT_CODE` (current 11-bit code),
+  `PROP_BACKLIGHT_PANEL` (`PanelVariant` value). They are refreshed after every
   successful runtime change.
 - `callPlatformFunction(const OSSymbol *, ...)` and the `const char *` overload:
-  `PIANO_PFN_BACKLIGHT_SET_PERCENT`, `_SET_CODE`, `_SET_POWER` take `param1` = pointer to a
+  `PFN_BACKLIGHT_SET_PERCENT`, `_SET_CODE`, `_SET_POWER` take `param1` = pointer to a
   `UINT32` value (percent 0..100, 11-bit code, or power 0/1). Returns
   `kIOReturnSuccess`, `kIOReturnBadArgument` (null `param1`), `kIOReturnNotReady` (not
   started or stage != ACTIVE), `kIOReturnError` (setter refused, e.g. fault latch).
   Unknown names fall through to `IOService::callPlatformFunction`
   (`kIOReturnUnsupported`).
-- `stop(provider)` / `free()`: `piano_backlight_reset()`, unbind ops, reset the adapter,
+- `stop(provider)` / `free()`: `backlight_reset()`, unbind ops, reset the adapter,
   release every `IOMemoryMap` (and zero the pointers), then call the superclass method.
 
 ## Build / tests

@@ -26,13 +26,13 @@
  * libc, no FP, no static constructors; every function frame stays far below 2 KiB.
  */
 #pragma once
-#ifndef PIANO_TOUCH_MATRIX_H
-#define PIANO_TOUCH_MATRIX_H
+#ifndef TOUCH_MATRIX_H
+#define TOUCH_MATRIX_H
 
 #include "types.h"
 #include "Nt36532Protocol.h"
 
-namespace piano_touch {
+namespace touch {
 
 constexpr UINT32 kMatrixMaxNodes     = 4096u;
 constexpr UINT32 kMatrixRefFrames    = 32u;
@@ -750,6 +750,6 @@ inline BOOL matrixSettle(TouchMatrixState &m, UINT32 minFrames = kMatrixQuietFra
     return TRUE;
 }
 
-} /* namespace piano_touch */
+} /* namespace touch */
 
-#endif /* PIANO_TOUCH_MATRIX_H */
+#endif /* TOUCH_MATRIX_H */

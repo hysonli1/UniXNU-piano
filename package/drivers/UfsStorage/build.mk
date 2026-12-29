@@ -9,8 +9,8 @@ IQUOTES     := .
 PROBE_TYPES := cxx,c
 SRCS        := UfsStorageDriver.cpp UfsHwAdapter.cpp
 KERNEL_SRCS := xnu/UfsStorageXnu.cpp
-EXPORTS     := piano_ufs_storage_init board_ufs_storage_start piano_ufs_storage_reset \
-               piano_ufs_storage_bind_ops \
-               piano_ufs_storage_stage piano_ufs_storage_publish_mode \
-               piano_ufs_storage_write_enabled piano_ufs_storage_check_write
+EXPORTS     := ufs_storage_init board_ufs_storage_start ufs_storage_reset \
+               ufs_storage_bind_ops \
+               ufs_storage_stage ufs_storage_publish_mode \
+               ufs_storage_write_enabled ufs_storage_check_write
 include $(BUILD_MODULE)

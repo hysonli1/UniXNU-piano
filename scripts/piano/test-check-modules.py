@@ -226,6 +226,28 @@ class TwoLevelModuleTests(unittest.TestCase):
             self.assertNotEqual(proc.returncode, 0)
             self.assertIn("duplicate module leaf name 'MockSame'", proc.stdout)
 
+    def test_codename_identifier_in_driver_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            _make_minimal_repo(root)
+            _add_module(root, "drivers/MockDrv", files={
+                "mod.c": "#include <stdint.h>\nint piano_helper(void) { return 0; }\n",
+            })
+            proc = _run_gate(root)
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn("codename identifier", proc.stdout)
+            self.assertIn("piano_helper", proc.stdout)
+
+    def test_codename_in_string_or_comment_allowed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            _make_minimal_repo(root)
+            _add_module(root, "drivers/MockDrv", files={
+                "mod.c": '#include <stdint.h>\n/* piano note */\nconst char *s = "xiaomi,piano-mock";\n',
+            })
+            proc = _run_gate(root)
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

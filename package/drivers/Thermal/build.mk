@@ -14,9 +14,9 @@ INCS        := . core/Common core/Contracts core/Board soc/Qcom
 IQUOTES     := .
 SRCS        := ThermalDriver.cpp ThermalHwAdapter.cpp
 KERNEL_SRCS := xnu/ThermalXnu.cpp
-EXPORTS := piano_thermal_init piano_thermal_reset piano_thermal_bind_ops \
-           piano_thermal_stage piano_thermal_poll piano_thermal_pressure \
-           piano_thermal_profile piano_thermal_set_profile \
-           piano_thermal_gpu_ceiling_khz piano_thermal_poll_period_ms \
-           piano_thermal_snapshot
+EXPORTS := thermal_init thermal_reset thermal_bind_ops \
+           thermal_stage thermal_poll thermal_pressure \
+           thermal_profile thermal_set_profile \
+           thermal_gpu_ceiling_khz thermal_poll_period_ms \
+           thermal_snapshot
 include $(BUILD_MODULE)

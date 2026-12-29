@@ -197,11 +197,11 @@ INT32 qcomArbiterGccVoteSet(QcomBusArbiter *arb, const QcomRegIo *io, UINT32 vot
 BOOL qcomArbiterUfsBankAllowed(UINT16 sid, UINT32 bankIndex)
 {
     /* Xiaomi piano bootloader may leave UFS SID 0x60 on bank 1 instead of bank 0. */
-    if (sid != QCOM_ARBITER_PIANO_UFS_SID) {
+    if (sid != QCOM_ARBITER_UFS_SID) {
         return (BOOL)0;
     }
-    return (bankIndex == QCOM_ARBITER_PIANO_UFS_BANK_0 ||
-            bankIndex == QCOM_ARBITER_PIANO_UFS_BANK_1) ? (BOOL)1 : (BOOL)0;
+    return (bankIndex == QCOM_ARBITER_UFS_BANK_0 ||
+            bankIndex == QCOM_ARBITER_UFS_BANK_1) ? (BOOL)1 : (BOOL)0;
 }
 
 INT32 qcomArbiterMmVoteSet(QcomBusArbiter *arb, UINT32 clientId,

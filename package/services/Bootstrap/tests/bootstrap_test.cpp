@@ -7,13 +7,13 @@
  * BoardInit.cpp, InitTable.cpp, BootLog.cpp, ArchTimer.cpp and DebugUtil.cpp.
  *
  * Covers:
- *   1. all 17 string-only L3/L4 DT personalities (7 IOPlatformDevice + 10 PianoBoardNub);
- *   2. the 10 declarative PianoBoardNub descriptors (< 16 MiB QUPv3 / SPMI / TSENS / TLMM / SCMI / RPMh + software L4 nubs)
+ *   1. all 19 string-only L3/L4 DT personalities (7 IOPlatformDevice + 12 PianoBoardNub);
+ *   2. the 12 declarative PianoBoardNub descriptors (< 16 MiB QUPv3 / SPMI / TSENS / TLMM / SCMI / RPMh / USB / ADSP + software L4 nubs)
  *      and their published IOService children (compareName, properties, device memory,
  *      zero stage-0 map() calls, idempotency, and ASan/LSan clean teardown);
  *   3. end-to-end PianoBootstrapService::start(): legacy boot-args + /chosen OSData
  *      piano-boot-args, DebugUtil TAG_CORE masks, feature stage switches, telemetry
- *      identity, all 17 personalities in gIOCatalogue, early/storage/late hook order,
+ *      identity, all 19 personalities in gIOCatalogue, early/storage/late hook order,
  *      and idempotency on a second start()/run();
  *   4. direct piano_bootstrap_run()/run_late()/reset() with a caller BootLog: checkpoint
  *      tag/value, no-op repeat, too-small boot-log buffer left untouched, oversized
@@ -126,31 +126,31 @@ struct PersonalityExpect {
 };
 
 const PersonalityExpect kPersonalityExpect[] = {
-    { "PianoUfsStorageService", "IOPlatformDevice", "xiaomi,piano-ufs",
+    { "UfsStorageService", "IOPlatformDevice", "xiaomi,piano-ufs",
       "org.unixnu.piano.UfsStorage" },
-    { "PianoUfsStorageService", "IOPlatformDevice", "qcom,sm8750-ufshc",
+    { "UfsStorageService", "IOPlatformDevice", "qcom,sm8750-ufshc",
       "org.unixnu.piano.UfsStorage" },
-    { "PianoUfsStorageService", "IOPlatformDevice", "qcom,ufshc",
+    { "UfsStorageService", "IOPlatformDevice", "qcom,ufshc",
       "org.unixnu.piano.UfsStorage" },
-    { "PianoBacklightService", "IOPlatformDevice", "xiaomi,piano-backlight",
+    { "BacklightService", "IOPlatformDevice", "xiaomi,piano-backlight",
       "org.unixnu.piano.Backlight" },
-    { "PianoBacklightService", "IOPlatformDevice", "kinetic,ktz8866",
+    { "BacklightService", "IOPlatformDevice", "kinetic,ktz8866",
       "org.unixnu.piano.Backlight" },
-    { "PianoTouchService", "IOPlatformDevice", "xiaomi,piano-touch",
+    { "TouchService", "IOPlatformDevice", "xiaomi,piano-touch",
       "org.unixnu.piano.Touch" },
-    { "PianoTouchService", "IOPlatformDevice", "novatek,nt36532e",
+    { "TouchService", "IOPlatformDevice", "novatek,nt36532e",
       "org.unixnu.piano.Touch" },
-    { "PianoBacklightService", "PianoBoardNub", "xiaomi,piano-backlight",
+    { "BacklightService", "PianoBoardNub", "xiaomi,piano-backlight",
       "org.unixnu.piano.Backlight" },
-    { "PianoTouchService", "PianoBoardNub", "xiaomi,piano-touch",
+    { "TouchService", "PianoBoardNub", "xiaomi,piano-touch",
       "org.unixnu.piano.Touch" },
-    { "PianoPowerBatteryService", "PianoBoardNub", "xiaomi,piano-power",
+    { "PowerBatteryService", "PianoBoardNub", "xiaomi,piano-power",
       "org.unixnu.piano.PowerBattery" },
-    { "PianoThermalService", "PianoBoardNub", "xiaomi,piano-thermal",
+    { "ThermalService", "PianoBoardNub", "xiaomi,piano-thermal",
       "org.unixnu.piano.Thermal" },
-    { "PianoKeyboardService", "PianoBoardNub", "xiaomi,piano-keyboard",
+    { "KeyboardService", "PianoBoardNub", "xiaomi,piano-keyboard",
       "org.unixnu.piano.Keyboard" },
-    { "PianoButtonsService", "PianoBoardNub", "xiaomi,piano-buttons",
+    { "ButtonsService", "PianoBoardNub", "xiaomi,piano-buttons",
       "org.unixnu.piano.Buttons" },
     { "PianoNullEthernetService", "PianoBoardNub", "xiaomi,piano-nulleth",
       "org.unixnu.piano.NullEthernet" },
@@ -160,10 +160,14 @@ const PersonalityExpect kPersonalityExpect[] = {
       "org.unixnu.piano.HidSensors" },
     { "PianoPolicyService", "PianoBoardNub", "xiaomi,piano-policy",
       "org.unixnu.piano.Policy" },
+    { "UsbService", "PianoBoardNub", "xiaomi,piano-usb",
+      "org.unixnu.piano.Usb" },
+    { "AdspService", "PianoBoardNub", "xiaomi,piano-adsp",
+      "org.unixnu.piano.Adsp" },
 };
 
 constexpr UINT32 kExpectedPersonalityCount = (UINT32)ARRAY_SIZE(kPersonalityExpect);
-constexpr UINT32 kExpectedNubCount = 10u;
+constexpr UINT32 kExpectedNubCount = 12u;
 
 void TestPersonalities(void)
 {
@@ -381,6 +385,28 @@ void TestBoardNubs(void)
     CHECK(nubs[9].windows[2].base == QCOM_SOC_SPMI_OBSRVR_BASE);
     CHECK(nubs[9].windows[3].base == QCOM_SOC_SPMI_CHNLS_BASE);
     CHECK(nubs[9].propCount == 1u);
+    CHECK(std::strcmp(nubs[10].name, "piano-usb") == 0);
+    CHECK(nubs[10].windowCount == 12u);
+    CHECK(nubs[10].windows[0].base == QCOM_SOC_USB0_DWC3_BASE);
+    CHECK(nubs[10].windows[2].base == QCOM_SOC_USB0_QMP_DP_PHY_BASE);
+    CHECK(nubs[10].windows[2].size == 0x00004000u);
+    CHECK(nubs[10].windows[4].base == 0x0F204000ULL);
+    CHECK(nubs[10].windows[4].size == 0x00004000u);
+    CHECK(nubs[10].windows[7].base == BOARD_BUS_SE3_I2C_BASE);
+    CHECK(nubs[10].windows[11].base == QCOM_SOC_SPMI_CHNLS_BASE);
+    CHECK(nubs[10].gicIntId == QCOM_SOC_USB0_DWC3_GIC_INTID);
+    CHECK(nubs[10].propCount == 2u);
+    CHECK(std::strcmp(nubs[11].name, "piano-adsp") == 0);
+    CHECK(nubs[11].windowCount == 6u);
+    CHECK(nubs[11].windows[0].base == QCOM_SOC_SMEM_BASE);
+    CHECK(nubs[11].windows[1].base == QCOM_SOC_TCSR_MUTEX_BASE);
+    CHECK(nubs[11].windows[2].base == QCOM_SOC_IPCC_BASE);
+    CHECK(nubs[11].windows[3].base == QCOM_SOC_AOSS_QMP_BASE);
+    CHECK(nubs[11].windows[3].size == 0x00001000u);
+    CHECK(nubs[11].windows[4].base == QCOM_SOC_APPS_RSC_DRV2_BASE);
+    CHECK(nubs[11].windows[5].base == QCOM_SOC_CMD_DB_BASE);
+    CHECK(nubs[11].gicIntId == QCOM_SOC_IPCC_GIC_INTID);
+    CHECK(nubs[11].propCount == 2u);
 
     ResetAll();
     gIOCatalogue->mockReset();
@@ -399,7 +425,7 @@ void TestBoardNubs(void)
     CHECK(service->start(provider) == true);
     CHECK(service->mockChildCount() == kExpectedNubCount);
 
-    /* Ownership: parent release() frees all 10 attached PianoBoardNub children cleanly. */
+    /* Ownership: parent release() frees all 12 attached PianoBoardNub children cleanly. */
     service->release();
     provider->release();
     IORegistryEntry::mockClearPaths();
@@ -511,7 +537,7 @@ void TestServiceStart(void)
     debug_console_log_write(nullptr);
     debug_console_log_write("bootstrap seam test\n");
 
-    /* All 17 L3/L4 personalities submitted to gIOCatalogue. */
+    /* All 19 L3/L4 personalities submitted to gIOCatalogue. */
     CHECK(gIOCatalogue->mockPersonalityCount() == kExpectedPersonalityCount);
     for (UINT32 i = 0u; i < kExpectedPersonalityCount; ++i) {
         CheckCatalogueEntry(gIOCatalogue->mockPersonalityAt(i), kPersonalityExpect[i]);

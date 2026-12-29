@@ -12,11 +12,11 @@ read -r -d '' HOST_TEST_C11_PROBE <<'PROBE' || true
 #include "types.h"
 #include "ButtonsDriver.h"
 _Static_assert(DRV_STAGE_INERT == 0 && DRV_STAGE_ACTIVE == 3, "stage ladder 0..3");
-_Static_assert(PIANO_BTN_POWER == 0x01u && PIANO_BTN_VOLUME_UP == 0x02u &&
-               PIANO_BTN_VOLUME_DOWN == 0x04u, "key bits");
-_Static_assert(PIANO_BUTTONS_HID_REPORT_BYTES == 1u &&
-               PIANO_BUTTONS_HID_DESC_BYTES == 27u, "HID sizes");
-int piano_buttons_c11_probe(void) {
+_Static_assert(BTN_POWER == 0x01u && BTN_VOLUME_UP == 0x02u &&
+               BTN_VOLUME_DOWN == 0x04u, "key bits");
+_Static_assert(BUTTONS_HID_REPORT_BYTES == 1u &&
+               BUTTONS_HID_DESC_BYTES == 27u, "HID sizes");
+int buttons_c11_probe(void) {
     ButtonsBusOps ops = { 0, 0, 0, 0 };
     return (int)(sizeof(ops) + (size_t)FEATURE_SW_BUTTONS +
                  (size_t)FEATURE_PARAM_BUTTONS_IDLE_MS);
@@ -27,14 +27,14 @@ read -r -d '' HOST_TEST_CXX_PROBE <<'PROBE' || true
 #include "ButtonsDriver.h"
 #include "ButtonsProtocol.h"
 #include "ButtonsHwAdapter.h"
-using namespace piano_buttons;
+using namespace buttons;
 static_assert(kPonPpid == 0x013u && kVolUpGpioPpid == 0x18Du, "PMK8550 PON / PM8550 GPIO6");
 static_assert(kArbiterOwnerTag == QCOM_ARBITER_TAG('B', 'T', 'N', 'S'), "arbiter owner tag");
 static_assert(kDebounceMs == 32u && kActivePollMs == 10u && kActiveHoldMs == 1000u,
               "timing constants");
 static_assert(sizeof(Controller) < 2048u && sizeof(HwAdapter) < 2048u,
               "small static objects");
-int piano_buttons_cxx_probe(void) {
+int buttons_cxx_probe(void) {
     return (int)(kPonPpid + kVolUpGpioPpid);
 }
 PROBE

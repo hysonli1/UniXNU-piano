@@ -4,7 +4,7 @@ Direct-hardware `PowerBattery` driver for Xiaomi Pad 8 Pro (`piano`, SM8750 `"su
 macOS 27.3). Phase 1 has **zero ADSP / `pmic_glink` dependency** and is **strictly
 read-only** toward every fuel gauge, charge-pump, and PMIC peripheral.
 
-- `PowerBatteryDriver.{h,cpp}` — portable C++20 controller and 12-symbol C ABI (`piano_power_*`).
+- `PowerBatteryDriver.{h,cpp}` — portable C++20 controller and 12-symbol C ABI (`power_battery_*`).
 - `Bq27z561Protocol.h` — header-only SMBus command map, decode helpers, credibility checks,
   single-word reread + full-snapshot retry, and dual-pack truthful aggregation.
 - `Sc8541Safety.h` — header-only read-only SC8541 register/status/ADC monitor, thermal guard
@@ -13,7 +13,7 @@ read-only** toward every fuel gauge, charge-pump, and PMIC peripheral.
 - `PowerBatteryHwAdapter.{h,cpp}` — binds L1 `QcomBitI2c` + `QcomTlmm` (`qcomBitI2cBindTlmm`)
   and `QcomSpmiV7` + `QcomBusArbiter` (`QCOM_ARBITER_TAG('P','W','R','B')`), with
   defense-in-depth read-only SPMI0 and open-drain TLMM write gates. Zero IOKit.
-- `xnu/PowerBatteryXnu.{h,cpp}` — `PianoPowerBatteryService : IOService` matching
+- `xnu/PowerBatteryXnu.{h,cpp}` — `PowerBatteryService : IOService` matching
   `PianoBoardNub` `"xiaomi,piano-power"`, compiled against real IOKit or `scripts/piano/mock_xnu`.
 
 ## Board wiring (`Board/BusMap.h`, `Board/PinMap.h`, `Board/PowerMap.h`)
@@ -90,10 +90,10 @@ range `50..100u`).
 
 ## Exported C ABI (`EXPORTS`)
 
-`piano_power_init`, `piano_power_reset`, `piano_power_bind_ops`, `piano_power_stage`,
-`piano_power_poll`, `piano_power_get_battery`, `piano_power_get_safety`,
-`piano_power_get_spmi_survey`, `piano_power_get_gpio_survey`, `piano_power_get_telemetry`,
-`piano_power_set_charge_limit`, `piano_power_get_charge_limit`.
+`power_battery_init`, `power_battery_reset`, `power_battery_bind_ops`, `power_battery_stage`,
+`power_battery_poll`, `power_battery_get_battery`, `power_battery_get_safety`,
+`power_battery_get_spmi_survey`, `power_battery_get_gpio_survey`, `power_battery_get_telemetry`,
+`power_battery_set_charge_limit`, `power_battery_get_charge_limit`.
 
 ## Build and host tests
 
@@ -108,7 +108,7 @@ Host suites (via `scripts/piano/host-test-common.sh`):
   TDIE re-read, pump-active fault), fake SPMI0 v7 arbiter (write trap, RTC carry rollover,
   SDAM2, PON_HLOS/history, PMIH010x Type-C, `QcomBusArbiter` stale takeover), safety policy,
   charge-limit hysteresis, truthful `PowerSample` + KV format, Stage 0..3 ladder, MMIO bounds.
-- `tests/power_battery_xnu_test.cpp`: `PianoPowerBatteryService` against `scripts/piano/mock_xnu`
+- `tests/power_battery_xnu_test.cpp`: `PowerBatteryService` against `scripts/piano/mock_xnu`
   covering Stage 0 decline (0 maps), Stage 1..3 window selection (never maps `[3] CHNLS`),
   full & GPIO-only TLMM shift, properties, `CROSS_PFN_POWER_CHARGE_LIMIT` (`const char *` and
   `OSSymbol *`), Stage 3 `IOTimerEventSource` re-arm, `stop()` cleanup, and start failure paths.

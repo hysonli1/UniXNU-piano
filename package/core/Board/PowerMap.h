@@ -236,7 +236,10 @@ BOARD_POWER_CONSTEXPR BoardReservedMem
           BOARD_MEM_CHILD, "pil_reserved" },
         { "soccp", "soccp", 0x9EC00000ULL, 0x00180000ULL, TRUE,
           BOARD_MEM_CHILD, "pil_reserved" },
-        { "adsp", "adsp", 0x9EE00000ULL, 0x04580000ULL, TRUE,
+        /* adsp_dtb sits inside pil_reserved; pre-DTBO base sun adsp (0x9EE00000+0x4580000) was
+         * overridden by DTBO fragment@59 to runtime post-ExitBootServices carveout
+         * 0xB8200000+0x05780000 (outside XNU's 0x8C0000000 RAM window). */
+        { "adsp_dtb", "adsp-dtb", 0x9ED80000ULL, 0x00080000ULL, TRUE,
           BOARD_MEM_CHILD, "pil_reserved" },
         { "display_demura", "display", 0xA3500000ULL, 0x02C80000ULL, TRUE,
           BOARD_MEM_FIRMWARE, NULL },

@@ -8,8 +8,8 @@
  * Shared by real IOKit builds and host tests against scripts/piano/mock_xnu.
  */
 #pragma once
-#ifndef PIANO_POWER_BATTERY_XNU_H
-#define PIANO_POWER_BATTERY_XNU_H
+#ifndef POWER_BATTERY_XNU_H
+#define POWER_BATTERY_XNU_H
 
 #include <IOKit/IOService.h>
 #include <IOKit/IOMemoryDescriptor.h>
@@ -18,8 +18,8 @@
 #include <libkern/c++/OSObject.h>
 #include "../PowerBatteryHwAdapter.h"
 
-class PianoPowerBatteryService : public IOService {
-    OSDeclareDefaultStructors(PianoPowerBatteryService)
+class PowerBatteryService : public IOService {
+    OSDeclareDefaultStructors(PowerBatteryService)
 
 public:
     static constexpr UINT32 kMapCount      = 7u;
@@ -56,8 +56,8 @@ private:
     IOMemoryMap              *maps_[kMapCount];
     IOWorkLoop               *workLoop_;
     IOTimerEventSource       *pollTimer_;
-    pianopower::HwAdapter     adapter_;
+    powerbattery::HwAdapter     adapter_;
     bool                      started_;
 };
 
-#endif /* PIANO_POWER_BATTERY_XNU_H */
+#endif /* POWER_BATTERY_XNU_H */

@@ -14,8 +14,8 @@ read -r -d '' HOST_TEST_C11_PROBE <<'PROBE' || true
 #include "KeyboardDriver.h"
 _Static_assert(DRV_STAGE_INERT == 0 && DRV_STAGE_SURVEY == 1 &&
                DRV_STAGE_INIT == 2 && DRV_STAGE_ACTIVE == 3, "stage ladder 0..3");
-_Static_assert(PIANO_KEYBOARD_SURVEY_PIN_COUNT == 8u, "8 surveyed GPIOs");
-int piano_keyboard_c11_probe(void) {
+_Static_assert(KEYBOARD_SURVEY_PIN_COUNT == 8u, "8 surveyed GPIOs");
+int keyboard_c11_probe(void) {
     KeyboardPlatformOps ops = { 0 };
     KeyboardHallState hall = { 0 };
     KeyboardStats stats = { 0 };
@@ -30,7 +30,7 @@ read -r -d '' HOST_TEST_CXX_PROBE <<'PROBE' || true
 #include "Wn8030Protocol.h"
 #include "KeyboardHid.h"
 #include "KeyboardHwAdapter.h"
-using namespace pianokeyboard;
+using namespace keyboard;
 static_assert(kI2cAddr == BOARD_I2C_ADDR_NANOSIC803 && kI2cAddr == 0x4Cu, "WN8030 0x4C");
 static_assert(kPacketBytes == 66u && kCommandWireBytes == 67u && kRxWireFrameBytes == 68u,
               "WN8030 66/67/68 byte geometry");
@@ -41,7 +41,7 @@ static_assert(kHidVendorId == 0x1AF4u && kHidProductId == 0x504Bu, "non-Apple HI
 static_assert(kTouchpadHidDescriptor.length > 0u, "touchpad descriptor");
 static_assert(kRestY == 1708 && kTouchXMax == 3199u && kTouchYMax == 2135u, "touchpad geometry");
 static_assert(sizeof(TouchpadDecoder) < 512u, "touchpad decoder fits compact storage");
-int piano_keyboard_cxx_probe(void) {
+int keyboard_cxx_probe(void) {
     return (int)(kI2cAddr + (hallActiveFromRaw(FALSE, TRUE) ? 1u : 0u));
 }
 PROBE

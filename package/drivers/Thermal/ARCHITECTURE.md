@@ -1,11 +1,11 @@
 # package/drivers/Thermal (L3)
 
 Thermal monitoring, protection, and CPU/GPU ceiling controller for Xiaomi Pad 8 Pro
-(`piano`, SM8750 Sun v2). `ThermalDriver.cpp` exports the C ABI (`piano_thermal_*`),
+(`piano`, SM8750 Sun v2). `ThermalDriver.cpp` exports the C ABI (`thermal_*`),
 `ThermalPolicy.h` holds the portable SM8750 zone map, ADC5 helpers, hysteresis ladder,
-`CeilingArbiter` math, and `pianothermal::Controller`, `ThermalHwAdapter.{h,cpp}` binds
+`CeilingArbiter` math, and `thermal::Controller`, `ThermalHwAdapter.{h,cpp}` binds
 the L1 `Qcom` primitives (zero IOKit), and `xnu/ThermalXnu.{h,cpp}` is the XNU
-`IOService` wrapper (`PianoThermalService`).
+`IOService` wrapper (`ThermalService`).
 
 - Layer: L3 (`DEPS := Common Contracts Qcom Board`)
 - Match: `PianoBoardNub` `"xiaomi,piano-thermal"` (`BootstrapDevices.def`)
@@ -26,7 +26,7 @@ the L1 `Qcom` primitives (zero IOKit), and `xnu/ThermalXnu.{h,cpp}` is the XNU
 | `13` | `CPUCP TX mbox` | `0x17830000` (`0x300`) | Optional |
 
 Note that `BootstrapDevices.def` orders `OBSRVR` at index `10` and `CHNLS` at index `11`;
-`PianoThermalService` and `HwAdapter` bind them by name so `QcomSpmiWindow` dispatch is
+`ThermalService` and `HwAdapter` bind them by name so `QcomSpmiWindow` dispatch is
 never confused.
 
 ## 1. 4× TSENS v2 (`qcom,tsens-v2`, strictly read-only)
@@ -113,10 +113,10 @@ SoC and XO sensors are invalid/stale, the controller holds its previous pressure
 - Every Stage 1..3 `init()` and `poll()` calls `telemetryPublishThermal()`, setting
   `hasEacc`/`hasPacc`/`hasGpu`/`hasBatt = FALSE` and value `0` whenever the backing
   reading is invalid, `0xFFFFFFFF`, or stale. Zero °C is never fabricated.
-- `PianoThermalService` publishes `CROSS_PROP_THERMAL_STATE`,
-  `PIANO_PROP_THERMAL_PROFILE`, `PIANO_PROP_THERMAL_GPU_CEILING`,
-  `PIANO_PROP_THERMAL_POLL_MS`, and `PIANO_PROP_THERMAL_VALID_MASK`, plus
-  `PIANO_PROP_THERMAL_TEMP_{EACC,PACC,GPU,BATT}` only when the corresponding `has*` flag
+- `ThermalService` publishes `CROSS_PROP_THERMAL_STATE`,
+  `PROP_THERMAL_PROFILE`, `PROP_THERMAL_GPU_CEILING`,
+  `PROP_THERMAL_POLL_MS`, and `PROP_THERMAL_VALID_MASK`, plus
+  `PROP_THERMAL_TEMP_{EACC,PACC,GPU,BATT}` only when the corresponding `has*` flag
   is `TRUE`.
 - `callPlatformFunction(CROSS_PFN_THERMAL_PROFILE, ...)` accepts a pointer to a `UINT32`
   `ThermalProfile` (`0..2`) in Stage 3 (`ACTIVE`), recomputes the GPU ceiling, applies
@@ -126,7 +126,7 @@ SoC and XO sensors are invalid/stale, the controller holds its previous pressure
 
 - `make -f scripts/piano/piano.mk Thermal`
 - `bash scripts/check-device.sh --only Thermal --full`
-- Exports (11): `piano_thermal_init`, `piano_thermal_reset`, `piano_thermal_bind_ops`,
-  `piano_thermal_stage`, `piano_thermal_poll`, `piano_thermal_pressure`,
-  `piano_thermal_profile`, `piano_thermal_set_profile`, `piano_thermal_gpu_ceiling_khz`,
-  `piano_thermal_poll_period_ms`, `piano_thermal_snapshot`.
+- Exports (11): `thermal_init`, `thermal_reset`, `thermal_bind_ops`,
+  `thermal_stage`, `thermal_poll`, `thermal_pressure`,
+  `thermal_profile`, `thermal_set_profile`, `thermal_gpu_ceiling_khz`,
+  `thermal_poll_period_ms`, `thermal_snapshot`.

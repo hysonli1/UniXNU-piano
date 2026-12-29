@@ -18,20 +18,20 @@
 
 namespace {
 
-/* Zero-initialised .bss state. gStage == 0 is PIANO_DRV_STAGE_INERT. */
+/* Zero-initialised .bss state. gStage == 0 is DRV_STAGE_INERT. */
 const BacklightBusOps *gOps;
 DriverStage gStage;
-pianobacklight::Controller gController;
+backlight::Controller gController;
 
 } /* namespace */
 
-extern "C" BOOL piano_backlight_init(VOID)
+extern "C" BOOL backlight_init(VOID)
 {
     DriverStage stage;
     UINT32 floor;
     UINT32 bootPercent;
     UINT32 flags;
-    pianobacklight::Config config;
+    backlight::Config config;
     BOOL bothIcs;
 
     gController.reset();
@@ -62,7 +62,7 @@ extern "C" BOOL piano_backlight_init(VOID)
     config.floor = (UINT16)floor;
     config.bootPercent = bootPercent;
     config.readFlags = (flags != 0u) ? TRUE : FALSE;
-    config.errorLimit = pianobacklight::kErrorLimit;
+    config.errorLimit = backlight::kErrorLimit;
 
     gController.configure(gOps, config);
     gStage = stage;
@@ -86,25 +86,25 @@ extern "C" BOOL piano_backlight_init(VOID)
     return gController.activate();
 }
 
-extern "C" VOID piano_backlight_reset(VOID)
+extern "C" VOID backlight_reset(VOID)
 {
     gController.reset();
     gStage = DRV_STAGE_INERT;
 }
 
-extern "C" VOID piano_backlight_bind_ops(const BacklightBusOps *ops)
+extern "C" VOID backlight_bind_ops(const BacklightBusOps *ops)
 {
     gOps = ops;
     gController.reset();
     gStage = DRV_STAGE_INERT;
 }
 
-extern "C" DriverStage piano_backlight_stage(VOID)
+extern "C" DriverStage backlight_stage(VOID)
 {
     return gStage;
 }
 
-extern "C" BOOL piano_backlight_set_percent(UINT32 percent)
+extern "C" BOOL backlight_set_percent(UINT32 percent)
 {
     if (gStage != DRV_STAGE_ACTIVE) {
         return FALSE;
@@ -112,7 +112,7 @@ extern "C" BOOL piano_backlight_set_percent(UINT32 percent)
     return gController.setPercent(percent);
 }
 
-extern "C" BOOL piano_backlight_set_code(UINT16 code)
+extern "C" BOOL backlight_set_code(UINT16 code)
 {
     if (gStage != DRV_STAGE_ACTIVE) {
         return FALSE;
@@ -120,7 +120,7 @@ extern "C" BOOL piano_backlight_set_code(UINT16 code)
     return gController.setCode(code);
 }
 
-extern "C" BOOL piano_backlight_set_power(BOOL on)
+extern "C" BOOL backlight_set_power(BOOL on)
 {
     if (gStage != DRV_STAGE_ACTIVE) {
         return FALSE;
@@ -128,17 +128,17 @@ extern "C" BOOL piano_backlight_set_power(BOOL on)
     return gController.setPower(on);
 }
 
-extern "C" UINT16 piano_backlight_get_code(VOID)
+extern "C" UINT16 backlight_get_code(VOID)
 {
     return gController.code();
 }
 
-extern "C" BOOL piano_backlight_is_lit(VOID)
+extern "C" BOOL backlight_is_lit(VOID)
 {
     return gController.isLit();
 }
 
-extern "C" PanelVariant piano_backlight_panel_variant(VOID)
+extern "C" PanelVariant backlight_panel_variant(VOID)
 {
     return gController.panel();
 }

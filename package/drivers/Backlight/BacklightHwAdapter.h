@@ -2,14 +2,14 @@
 /* BacklightHwAdapter.h — hardware adapter binding the portable BacklightBusOps to two
  * QUPv3 GENI I2C engines (SM8750) and an optional read-only TLMM binding.
  *
- * IC #0: PIANO_BOARD_BUS_HUB_I2C3_BASE (0x0098C000), IC #1: PIANO_BOARD_BUS_SE8_I2C_BASE
- * (0x00880000); both at 7-bit address PIANO_BOARD_I2C_ADDR_KTZ8866 (0x11).
+ * IC #0: BOARD_BUS_HUB_I2C3_BASE (0x0098C000), IC #1: BOARD_BUS_SE8_I2C_BASE
+ * (0x00880000); both at 7-bit address BOARD_I2C_ADDR_KTZ8866 (0x11).
  *
  * Production path (`bind`): each mapped SE window must be at least
- * PIANO_BOARD_BUS_QUP_SE_SIZE (0x4000) and every register access goes through
+ * BOARD_BUS_QUP_SE_SIZE (0x4000) and every register access goes through
  * bounds-checked 32-bit volatile MMIO callbacks. The optional TLMM window is read-only:
  * the adapter runs qcomTlmmInit, marks every kPianoReservedGpios entry reserved and reads
- * ONLY GPIO 100 (PIANO_BOARD_PIN_LCD_ID_GPIO) through qcomTlmmGetInput. Its TLMM write
+ * ONLY GPIO 100 (BOARD_PIN_LCD_ID_GPIO) through qcomTlmmGetInput. Its TLMM write
  * callback is deliberately inert, so GPIO 2 (BL_HWEN) can never be written from here.
  *
  * `bindIo` is the same core wiring with caller-provided register I/O; host tests use it
@@ -18,8 +18,8 @@
  * defense in depth on top of the controller's safeWrite() whitelist.
  */
 #pragma once
-#ifndef PIANO_BACKLIGHT_HW_ADAPTER_H
-#define PIANO_BACKLIGHT_HW_ADAPTER_H
+#ifndef BACKLIGHT_HW_ADAPTER_H
+#define BACKLIGHT_HW_ADAPTER_H
 
 #include "types.h"
 #include "BacklightDriver.h"
@@ -28,7 +28,7 @@
 #include "geni/QcomGeniI2c.h"
 #include "pinctrl/QcomTlmm.h"
 
-namespace pianobacklight {
+namespace backlight {
 
 constexpr UINT32 kHwIcCount      = 2u;
 constexpr UINT32 kHwI2cTimeoutUs = 10000u; /* per GENI I2C transaction */
@@ -71,7 +71,7 @@ public:
     VOID reset();
 
     /* Bind to mapped hardware windows. Returns FALSE (and leaves the adapter reset) when
-     * either SE window is missing or smaller than PIANO_BOARD_BUS_QUP_SE_SIZE, or when the
+     * either SE window is missing or smaller than BOARD_BUS_QUP_SE_SIZE, or when the
      * GENI I2C engines refuse initialization. A missing/too-small TLMM window only leaves
      * the panel-strap reader unavailable (readGpio100 returns < 0). */
     BOOL bind(const HwAdapterConfig &config);
@@ -122,6 +122,6 @@ private:
     BOOL         bound_;
 };
 
-} /* namespace pianobacklight */
+} /* namespace backlight */
 
-#endif /* PIANO_BACKLIGHT_HW_ADAPTER_H */
+#endif /* BACKLIGHT_HW_ADAPTER_H */

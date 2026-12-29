@@ -20,7 +20,9 @@ Checks (no build, no network, no device):
   7. no static SYSCTL_* macro anywhere under package/ (comments excluded);
   8. no L3/L4 cross-layer or cross-module #include (drivers/* <-> services/* or sibling modules),
      including 2-level categories, and no '..' include escaping the module directory;
-  9. no private identity or proprietary firmware blobs anywhere in the repository.
+  9. no private identity or proprietary firmware blobs anywhere in the repository;
+ 10. no project codename code identifiers in package/{core,soc,drivers}/ (comments and string
+     literals excluded).
 
 Usage:
     python3 scripts/piano/check-modules.py [--device <repo-root>]
@@ -426,6 +428,36 @@ def check_privacy_and_blobs(device: Path, res: Results) -> None:
         res.ok(f"scanned {scanned} repo file(s); no forbidden private/proprietary blobs found")
 
 
+_CODENAME_STRIP_RE = re.compile(
+    r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'', re.S
+)
+_CODENAME_IDENT_RE = re.compile(r"\b[A-Za-z_]*[Pp][Ii][Aa][Nn][Oo][A-Za-z0-9_]*\b")
+
+
+def check_codename_identifiers(device: Path, res: Results) -> None:
+    section("10. no project codename code identifiers in package/{core,soc,drivers}/")
+    hits = 0
+    files: list[Path] = []
+    for layer in ("core", "soc", "drivers"):
+        layer_dir = device / "package" / layer
+        if not layer_dir.is_dir():
+            continue
+        for suffix in SOURCE_SUFFIXES:
+            files.extend(
+                p for p in layer_dir.rglob(f"*{suffix}")
+                if p.is_file() and ".git" not in p.parts and "__pycache__" not in p.parts
+            )
+    files.sort()
+    for path in files:
+        rel = path.relative_to(device)
+        cleaned = _CODENAME_STRIP_RE.sub(" ", path.read_text(encoding="utf-8", errors="replace"))
+        for tok in _CODENAME_IDENT_RE.findall(cleaned):
+            hits += 1
+            res.fail(f"{rel}: forbidden project codename identifier '{tok}' (use module-scoped naming)")
+    if hits == 0:
+        res.ok(f"scanned {len(files)} file(s); no project codename code identifiers found in core/soc/drivers")
+
+
 def run(device: Path) -> int:
     device = device.resolve()
     if not (device / "board.toml").is_file():
@@ -442,6 +474,7 @@ def run(device: Path) -> int:
     check_static_sysctls(device, res)
     check_cross_includes(device, modules, res)
     check_privacy_and_blobs(device, res)
+    check_codename_identifiers(device, res)
 
     print("\n== summary")
     print(f"   checks: {res.checks}, failures: {len(res.failures)}")

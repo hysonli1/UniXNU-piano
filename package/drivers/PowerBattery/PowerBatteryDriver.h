@@ -16,8 +16,8 @@
  *   3 ACTIVE : same as INIT plus periodic polling driven by the XNU work loop timer.
  */
 #pragma once
-#ifndef PIANO_POWER_BATTERY_DRIVER_H
-#define PIANO_POWER_BATTERY_DRIVER_H
+#ifndef POWER_BATTERY_DRIVER_H
+#define POWER_BATTERY_DRIVER_H
 
 #include "types.h"
 #include "BootArgsContract.h"
@@ -31,33 +31,33 @@
 #define FALSE ((BOOL)0)
 #endif
 
-/* IORegistry property keys published by PianoPowerBatteryService (OSNumber, 32-bit). */
-#define PIANO_PROP_POWER_STAGE          "piano-power-stage"
-#define PIANO_PROP_POWER_PACK_MASK      "piano-power-pack-mask"
-#define PIANO_PROP_POWER_SOC_PCT        "piano-power-soc"
-#define PIANO_PROP_POWER_VOLTAGE_MV     "piano-power-voltage-mv"
-#define PIANO_PROP_POWER_CURRENT_MA     "piano-power-current-ma"
-#define PIANO_PROP_POWER_REM_MAH        "piano-power-remaining-mah"
-#define PIANO_PROP_POWER_FCC_MAH        "piano-power-fcc-mah"
-#define PIANO_PROP_POWER_DESIGN_MAH     "piano-power-design-mah"
-#define PIANO_PROP_POWER_TEMP_DC        "piano-power-temp-dc"
-#define PIANO_PROP_POWER_CYCLES         "piano-power-cycles"
-#define PIANO_PROP_POWER_CHARGE_LIMIT   "piano-power-charge-limit"
-#define PIANO_PROP_POWER_CHARGE_INHIBIT "piano-power-charge-inhibit"
-#define PIANO_PROP_POWER_THERMAL_GUARD  "piano-power-thermal-guard"
-#define PIANO_PROP_POWER_PUMP_DISABLED  "piano-power-pump-disabled"
-#define PIANO_PROP_POWER_SC8541_PRESENT "piano-power-sc8541-present"
-#define PIANO_PROP_POWER_RTC_SECONDS    "piano-power-rtc-seconds"
-#define PIANO_PROP_POWER_PMIH_PRESENT   "piano-power-pmih-present"
-#define PIANO_PROP_POWER_PON_REASON     "piano-power-pon-reason"
-#define PIANO_PROP_POWER_SOURCE_KNOWN   "piano-power-source-known"
-#define PIANO_PROP_POWER_ONLINE         "piano-power-online"
+/* IORegistry property keys published by PowerBatteryService (OSNumber, 32-bit). */
+#define PROP_POWER_STAGE          "piano-power-stage"
+#define PROP_POWER_PACK_MASK      "piano-power-pack-mask"
+#define PROP_POWER_SOC_PCT        "piano-power-soc"
+#define PROP_POWER_VOLTAGE_MV     "piano-power-voltage-mv"
+#define PROP_POWER_CURRENT_MA     "piano-power-current-ma"
+#define PROP_POWER_REM_MAH        "piano-power-remaining-mah"
+#define PROP_POWER_FCC_MAH        "piano-power-fcc-mah"
+#define PROP_POWER_DESIGN_MAH     "piano-power-design-mah"
+#define PROP_POWER_TEMP_DC        "piano-power-temp-dc"
+#define PROP_POWER_CYCLES         "piano-power-cycles"
+#define PROP_POWER_CHARGE_LIMIT   "piano-power-charge-limit"
+#define PROP_POWER_CHARGE_INHIBIT "piano-power-charge-inhibit"
+#define PROP_POWER_THERMAL_GUARD  "piano-power-thermal-guard"
+#define PROP_POWER_PUMP_DISABLED  "piano-power-pump-disabled"
+#define PROP_POWER_SC8541_PRESENT "piano-power-sc8541-present"
+#define PROP_POWER_RTC_SECONDS    "piano-power-rtc-seconds"
+#define PROP_POWER_PMIH_PRESENT   "piano-power-pmih-present"
+#define PROP_POWER_PON_REASON     "piano-power-pon-reason"
+#define PROP_POWER_SOURCE_KNOWN   "piano-power-source-known"
+#define PROP_POWER_ONLINE         "piano-power-online"
 
-#define PIANO_POWER_PACK_COUNT          ((UINT32)2u)
-#define PIANO_POWER_GPIO_SURVEY_COUNT   ((UINT32)7u)
-#define PIANO_POWER_SC8541_STAT_BYTES   ((UINT32)10u)
-#define PIANO_POWER_TIME_UNKNOWN        ((UINT32)0xFFFFu)
-#define PIANO_POWER_CYCLES_UNKNOWN      ((UINT32)0xFFFFu)
+#define POWER_PACK_COUNT          ((UINT32)2u)
+#define POWER_GPIO_SURVEY_COUNT   ((UINT32)7u)
+#define POWER_SC8541_STAT_BYTES   ((UINT32)10u)
+#define POWER_TIME_UNKNOWN        ((UINT32)0xFFFFu)
+#define POWER_CYCLES_UNKNOWN      ((UINT32)0xFFFFu)
 
 /* Safety fault bitmask reported in PowerSafetyState.faultMask. */
 #define POWER_SAFETY_FAULT_NONE         ((UINT32)0u)
@@ -126,7 +126,7 @@ typedef struct PowerBatteryAggregate {
     BOOL             discharging;
     BOOL             full;
     BOOL             fullyDischarged;
-    PowerPackReading packs[PIANO_POWER_PACK_COUNT];
+    PowerPackReading packs[POWER_PACK_COUNT];
 } PowerBatteryAggregate;
 
 typedef struct PowerSc8541Adc {
@@ -157,7 +157,7 @@ typedef struct PowerSc8541State {
     UINT32         busOvpAlmMv;
     UINT32         busOcpMa;
     BOOL           statValid;
-    UINT8          stat[PIANO_POWER_SC8541_STAT_BYTES];
+    UINT8          stat[POWER_SC8541_STAT_BYTES];
     BOOL           intAsserted;
     PowerSc8541Adc adc;
 } PowerSc8541State;
@@ -226,7 +226,7 @@ typedef struct PowerGpioPinState {
 typedef struct PowerGpioSurvey {
     BOOL              valid;
     UINT32            count;
-    PowerGpioPinState pins[PIANO_POWER_GPIO_SURVEY_COUNT];
+    PowerGpioPinState pins[POWER_GPIO_SURVEY_COUNT];
     BOOL              sc8541IntLow;
 } PowerGpioSurvey;
 
@@ -244,21 +244,21 @@ typedef struct PowerBatteryBusOps {
 } PowerBatteryBusOps;
 
 /* Lifecycle & control C ABI (12 exported symbols). */
-BOOL        piano_power_init(VOID);
-VOID        piano_power_reset(VOID);
-VOID        piano_power_bind_ops(const PowerBatteryBusOps *ops);
-DriverStage piano_power_stage(VOID);
-BOOL        piano_power_poll(VOID);
+BOOL        power_battery_init(VOID);
+VOID        power_battery_reset(VOID);
+VOID        power_battery_bind_ops(const PowerBatteryBusOps *ops);
+DriverStage power_battery_stage(VOID);
+BOOL        power_battery_poll(VOID);
 
-BOOL   piano_power_get_battery(PowerBatteryAggregate *out);
-BOOL   piano_power_get_safety(PowerSafetyState *out);
-BOOL   piano_power_get_spmi_survey(PowerSpmiSurvey *out);
-BOOL   piano_power_get_gpio_survey(PowerGpioSurvey *out);
-BOOL   piano_power_get_telemetry(PowerSample *out);
-BOOL   piano_power_set_charge_limit(UINT32 percent);
-UINT32 piano_power_get_charge_limit(BOOL *outEnabled);
+BOOL   power_battery_get_battery(PowerBatteryAggregate *out);
+BOOL   power_battery_get_safety(PowerSafetyState *out);
+BOOL   power_battery_get_spmi_survey(PowerSpmiSurvey *out);
+BOOL   power_battery_get_gpio_survey(PowerGpioSurvey *out);
+BOOL   power_battery_get_telemetry(PowerSample *out);
+BOOL   power_battery_set_charge_limit(UINT32 percent);
+UINT32 power_battery_get_charge_limit(BOOL *outEnabled);
 
 #ifdef __cplusplus
 }
 #endif
-#endif /* PIANO_POWER_BATTERY_DRIVER_H */
+#endif /* POWER_BATTERY_DRIVER_H */

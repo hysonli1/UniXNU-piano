@@ -16,7 +16,7 @@
 #include "PowerBatteryHwAdapter.h"
 #include "time/ArchTimer.h"
 
-namespace pianopower {
+namespace powerbattery {
 
 namespace {
 
@@ -480,7 +480,7 @@ BOOL HwAdapter::SurveyGpiosCb(VOID *ctx, PowerGpioSurvey *out)
     }
 
     UINT32 okCount = 0u;
-    for (UINT32 i = 0u; i < PIANO_POWER_GPIO_SURVEY_COUNT; ++i) {
+    for (UINT32 i = 0u; i < POWER_GPIO_SURVEY_COUNT; ++i) {
         const UINT32 gpio = kPowerSurveyGpios[i];
         BOOL level = FALSE;
         UINT32 cfg = 0u;
@@ -499,8 +499,8 @@ BOOL HwAdapter::SurveyGpiosCb(VOID *ctx, PowerGpioSurvey *out)
             out->sc8541IntLow = (level == FALSE) ? TRUE : FALSE;
         }
     }
-    out->count = PIANO_POWER_GPIO_SURVEY_COUNT;
-    out->valid = (okCount == PIANO_POWER_GPIO_SURVEY_COUNT) ? TRUE : FALSE;
+    out->count = POWER_GPIO_SURVEY_COUNT;
+    out->valid = (okCount == POWER_GPIO_SURVEY_COUNT) ? TRUE : FALSE;
     return out->valid;
 }
 
@@ -510,7 +510,7 @@ BOOL HwAdapter::ReadGaugeWordCb(VOID *ctx, UINT32 packIndex, UINT8 cmd, UINT16 *
     if (self == 0 || outWord == 0 || !self->bound_ || !self->bitI2cEnabled_) {
         return FALSE;
     }
-    if (packIndex >= PIANO_POWER_PACK_COUNT || !isReadOnlyGaugeCommand(cmd)) {
+    if (packIndex >= POWER_PACK_COUNT || !isReadOnlyGaugeCommand(cmd)) {
         return FALSE;
     }
     QcomBitI2c *bus = (packIndex == 0u) ? &self->se5Bus_ : &self->se11Bus_;
@@ -719,4 +719,4 @@ VOID HwAdapter::ArbiterDelayUs(VOID *ctx, UINT32 us)
     }
 }
 
-} /* namespace pianopower */
+} /* namespace powerbattery */

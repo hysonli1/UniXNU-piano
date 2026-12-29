@@ -7,7 +7,7 @@
 #include "types.h"
 #include "ThermalHwAdapter.h"
 
-namespace pianothermal {
+namespace thermal {
 
 namespace {
 
@@ -701,13 +701,13 @@ BOOL HwAdapter::DescribeLevelsCb(VOID *ctx, UINT32 domain, UINT32 *outLevels,
         *outCount = 0u;
     }
     if (self == 0 || self->scmiReady_ == FALSE || outLevels == 0 ||
-        outCount == 0 || maxLevels == 0u || domain >= PIANO_THERMAL_CPU_DOMAINS) {
+        outCount == 0 || maxLevels == 0u || domain >= THERMAL_CPU_DOMAINS) {
         return FALSE;
     }
-    const UINT32 cap = (maxLevels > PIANO_THERMAL_MAX_OPP_LEVELS)
-                           ? PIANO_THERMAL_MAX_OPP_LEVELS
+    const UINT32 cap = (maxLevels > THERMAL_MAX_OPP_LEVELS)
+                           ? THERMAL_MAX_OPP_LEVELS
                            : maxLevels;
-    QcomScmiPerfLevel levels[PIANO_THERMAL_MAX_OPP_LEVELS] = {};
+    QcomScmiPerfLevel levels[THERMAL_MAX_OPP_LEVELS] = {};
     UINT32 num = 0u;
     UINT32 flags = 0u;
     if (qcomScmiPerfDescribeLevels(&self->scmiChannel_, domain, levels, cap,
@@ -725,7 +725,7 @@ BOOL HwAdapter::DescribeLevelsCb(VOID *ctx, UINT32 domain, UINT32 *outLevels,
 BOOL HwAdapter::SetLevelCb(VOID *ctx, UINT32 domain, UINT32 level)
 {
     HwAdapter *self = static_cast<HwAdapter *>(ctx);
-    if (self == 0 || self->scmiReady_ == FALSE || domain >= PIANO_THERMAL_CPU_DOMAINS) {
+    if (self == 0 || self->scmiReady_ == FALSE || domain >= THERMAL_CPU_DOMAINS) {
         return FALSE;
     }
     return (qcomScmiPerfLevelSet(&self->scmiChannel_, domain, level) == QCOM_OK)
@@ -739,4 +739,4 @@ UINT64 HwAdapter::NowUsCb(VOID *ctx)
     return (self != 0 && self->nowUs_ != 0) ? self->nowUs_(self->timeCtx_) : 0u;
 }
 
-} /* namespace pianothermal */
+} /* namespace thermal */

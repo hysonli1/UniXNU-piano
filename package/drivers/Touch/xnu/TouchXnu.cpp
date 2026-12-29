@@ -3,7 +3,7 @@
  *
  * probe() declines stage 0 before touching any device memory (zero mappings).  start()
  * maps the SE2 SPI window (index 0) and the optional TLMM window (index 1), binds the
- * QcomGeniSpi/QcomTlmm adapter and the external firmware image, runs piano_touch_init()
+ * QcomGeniSpi/QcomTlmm adapter and the external firmware image, runs touch_init()
  * and publishes the HID / panel metadata.  stop()/free() reset the driver and release
  * every mapping.  The interrupt owner calls handleInterruptFrame() with one transport
  * block + THP packet and consumes the latched 49-byte HID report.
@@ -13,12 +13,13 @@
  */
 #include "TouchXnu.h"
 #include "Nt36532Protocol.h"
+#include <IOKit/IOLib.h>
 
 namespace {
 
 /* Caller-supplied staging buffer for the external TOUCH-001 image (zero-initialised
  * .bss, never embedded firmware).  One touch controller exists per board. */
-UINT8 gTouchXnuFirmwareBuffer[PIANO_TOUCH_FW_MAX_BYTES];
+UINT8 gTouchXnuFirmwareBuffer[TOUCH_FW_MAX_BYTES];
 
 UINT32 touchXnuMmioRead32(const TouchXnuWindow *window, UINT32 offset)
 {
@@ -105,10 +106,10 @@ const char *touchXnuPanelName(PanelVariant panel)
 } /* namespace */
 
 #define super IOService
-OSDefineMetaClassAndStructors(PianoTouchService, IOService)
+OSDefineMetaClassAndStructors(TouchService, IOService)
 #undef super
 
-IOService *PianoTouchService::probe(IOService *provider, SInt32 *score)
+IOService *TouchService::probe(IOService *provider, SInt32 *score)
 {
     (VOID)provider;
     if (score != nullptr) {
@@ -124,7 +125,7 @@ IOService *PianoTouchService::probe(IOService *provider, SInt32 *score)
     return this;
 }
 
-bool PianoTouchService::start(IOService *provider)
+bool TouchService::start(IOService *provider)
 {
     if (provider == nullptr) {
         return false;
@@ -137,7 +138,7 @@ bool PianoTouchService::start(IOService *provider)
     }
 
     /* A repeated start must not leak the previous mapping pair. */
-    piano_touch_reset();
+    touch_reset();
     touchHwReset(&hw_);
     releaseMappings();
     latestReportLength_ = 0u;
@@ -150,7 +151,7 @@ bool PianoTouchService::start(IOService *provider)
     }
     const IOVirtualAddress seVa = seMap->getVirtualAddress();
     const IOByteCount seLen = seMap->getLength();
-    if (seVa == 0 || seLen < (IOByteCount)PIANO_TOUCH_SPI_WINDOW_BYTES) {
+    if (seVa == 0 || seLen < (IOByteCount)TOUCH_SPI_WINDOW_BYTES) {
         seMap->release();
         return false;
     }
@@ -165,12 +166,12 @@ bool PianoTouchService::start(IOService *provider)
     if (tlmmMap != nullptr) {
         const IOVirtualAddress tlmmVa = tlmmMap->getVirtualAddress();
         const IOByteCount tlmmLen = tlmmMap->getLength();
-        const IOByteCount gpioSpan = (IOByteCount)PIANO_TOUCH_TLMM_GPIO_COUNT *
+        const IOByteCount gpioSpan = (IOByteCount)TOUCH_TLMM_GPIO_COUNT *
                                      (IOByteCount)QCOM_TLMM_STRIDE;
-        if (tlmmVa != 0 && tlmmLen >= (IOByteCount)PIANO_TOUCH_TLMM_GPIO_OFFSET + gpioSpan) {
+        if (tlmmVa != 0 && tlmmLen >= (IOByteCount)TOUCH_TLMM_GPIO_OFFSET + gpioSpan) {
             tlmmWindow_.base = reinterpret_cast<volatile UINT8 *>(
-                tlmmVa + (IOVirtualAddress)PIANO_TOUCH_TLMM_GPIO_OFFSET);
-            tlmmWindow_.size = (UINT32)(tlmmLen - (IOByteCount)PIANO_TOUCH_TLMM_GPIO_OFFSET);
+                tlmmVa + (IOVirtualAddress)TOUCH_TLMM_GPIO_OFFSET);
+            tlmmWindow_.size = (UINT32)(tlmmLen - (IOByteCount)TOUCH_TLMM_GPIO_OFFSET);
             haveTlmm = true;
         } else if (tlmmVa != 0 && tlmmLen >= gpioSpan) {
             /* A GPIO-only window (already at the control block) is accepted as-is. */
@@ -186,9 +187,9 @@ bool PianoTouchService::start(IOService *provider)
     tlmmMap_ = tlmmMap;
 
     const char *boeName = touchXnuStringProperty(provider, "firmware-boe",
-                                                 PIANO_TOUCH_FW_BOE_PATH);
+                                                 TOUCH_FW_BOE_PATH);
     const char *csotName = touchXnuStringProperty(provider, "firmware-csot",
-                                                  PIANO_TOUCH_FW_CSOT_PATH);
+                                                  TOUCH_FW_CSOT_PATH);
 
     QcomGeniIo seIo = {};
     seIo.ctx = &seWindow_;
@@ -210,11 +211,11 @@ bool PianoTouchService::start(IOService *provider)
         }
     }
     const UINT32 tlmmSize = hasTlmmOverride_
-                                ? (PIANO_TOUCH_TLMM_GPIO_COUNT * QCOM_TLMM_STRIDE)
+                                ? (TOUCH_TLMM_GPIO_COUNT * QCOM_TLMM_STRIDE)
                                 : tlmmWindow_.size;
     const INT32 rc = touchHwInit(&hw_, &seIo, useTlmm ? &tlmmIo : nullptr,
                                  (UINT32)BOARD_TLMM_GPIO_BASE, tlmmSize,
-                                 useTlmm ? PIANO_TOUCH_TLMM_GPIO_COUNT : 0u);
+                                 useTlmm ? TOUCH_TLMM_GPIO_COUNT : 0u);
     if (rc != QCOM_OK) {
         touchHwReset(&hw_);
         releaseMappings();
@@ -244,55 +245,49 @@ bool PianoTouchService::start(IOService *provider)
         }
     }
 
-    piano_touch_reset();
-    piano_touch_bind_ops(&ops);
-    if (piano_touch_init() == FALSE) {
-        piano_touch_reset();
+    touch_reset();
+    touch_bind_ops(&ops);
+    if (touch_init() == FALSE) {
+        touch_reset();
         touchHwReset(&hw_);
         releaseMappings();
         return false;
     }
 
     /* HID identity/descriptor metadata and panel variant for the userspace consumer. */
-    const PanelVariant panel = piano_touch_panel_variant();
-    touchXnuSetU32Property(this, "kScreenVendorId", piano_touch::kScreenVendorId);
-    touchXnuSetU32Property(this, "kScreenReportBytes", piano_touch::kScreenReportBytes);
-    touchXnuSetU32Property(this, "kScreenProductId", piano_touch::kScreenProductId);
-    touchXnuSetU32Property(this, "kScreenLocationId", piano_touch::kScreenLocationId);
+    const PanelVariant panel = touch_panel_variant();
+    touchXnuSetU32Property(this, "kScreenVendorId", touch::kScreenVendorId);
+    touchXnuSetU32Property(this, "kScreenReportBytes", touch::kScreenReportBytes);
+    touchXnuSetU32Property(this, "kScreenProductId", touch::kScreenProductId);
+    touchXnuSetU32Property(this, "kScreenLocationId", touch::kScreenLocationId);
     touchXnuSetU32Property(this, "panel-variant", (UINT32)panel);
-    touchXnuSetU32Property(this, "panel-flip-mask", piano_touch_flip_mask());
+    touchXnuSetU32Property(this, "panel-flip-mask", touch_flip_mask());
     (VOID)setProperty("panel-variant-name", touchXnuPanelName(panel));
-    OSData *descriptor = OSData::withBytes(piano_touch::kTouchScreenDescriptor.bytes,
-                                           piano_touch::kTouchScreenDescriptor.length);
+    OSData *descriptor = OSData::withBytes(touch::kTouchScreenDescriptor.bytes,
+                                           touch::kTouchScreenDescriptor.length);
     if (descriptor != nullptr) {
         (VOID)setProperty("HIDDescriptor", descriptor);
         descriptor->release();
     }
 
-    if (!registerService()) {
-        piano_touch_reset();
-        touchHwReset(&hw_);
-        releaseMappings();
-        return false;
-    }
+    registerService();
     started_ = true;
     return true;
 }
 
-void PianoTouchService::stop(IOService *provider)
+void TouchService::stop(IOService *provider)
 {
-    piano_touch_reset();
+    touch_reset();
     latestReportLength_ = 0u;
     touchHwReset(&hw_);
     releaseMappings();
     started_ = false;
-    unregisterService();
     IOService::stop(provider);
 }
 
-void PianoTouchService::free()
+void TouchService::free()
 {
-    piano_touch_reset();
+    touch_reset();
     latestReportLength_ = 0u;
     touchHwReset(&hw_);
     releaseMappings();
@@ -300,52 +295,52 @@ void PianoTouchService::free()
     IOService::free();
 }
 
-BOOL PianoTouchService::handleInterruptFrame(const UINT8 *thpBlock, UINT32 blockLen,
+BOOL TouchService::handleInterruptFrame(const UINT8 *thpBlock, UINT32 blockLen,
                                              UINT64 nowMs)
 {
-    if (thpBlock == nullptr || blockLen < piano_touch::kTouchTransportBytes) {
+    if (thpBlock == nullptr || blockLen < touch::kTouchTransportBytes) {
         return FALSE;
     }
-    if (piano_touch_process_frame(thpBlock, blockLen, nowMs) == FALSE) {
+    if (touch_process_frame(thpBlock, blockLen, nowMs) == FALSE) {
         return FALSE;
     }
-    UINT8 report[piano_touch::kScreenReportBytes];
+    UINT8 report[touch::kScreenReportBytes];
     UINT32 length = 0u;
-    if (piano_touch_latest_hid_report(report, &length) == FALSE) {
+    if (touch_latest_hid_report(report, &length) == FALSE) {
         return FALSE;
     }
-    if (length != piano_touch::kScreenReportBytes) {
+    if (length != touch::kScreenReportBytes) {
         return FALSE;
     }
-    for (UINT32 i = 0u; i < piano_touch::kScreenReportBytes; ++i) {
+    for (UINT32 i = 0u; i < touch::kScreenReportBytes; ++i) {
         latestReport_[i] = report[i];
     }
     latestReportLength_ = length;
     return TRUE;
 }
 
-const UINT8 *PianoTouchService::latestHidReport(UINT32 *outLen) const
+const UINT8 *TouchService::latestHidReport(UINT32 *outLen) const
 {
     if (outLen != nullptr) {
         *outLen = latestReportLength_;
     }
-    if (latestReportLength_ != piano_touch::kScreenReportBytes) {
+    if (latestReportLength_ != touch::kScreenReportBytes) {
         return nullptr;
     }
     return latestReport_;
 }
 
-BOOL PianoTouchService::irqStatus(UINT32 *outStatus)
+BOOL TouchService::irqStatus(UINT32 *outStatus)
 {
     return touchHwIrqStatus(&hw_, outStatus);
 }
 
-BOOL PianoTouchService::clearIrq(UINT32 bits)
+BOOL TouchService::clearIrq(UINT32 bits)
 {
     return touchHwIrqClear(&hw_, bits);
 }
 
-void PianoTouchService::setRegisterIo(const QcomGeniIo *seIo, const QcomRegIo *tlmmIo)
+void TouchService::setRegisterIo(const QcomGeniIo *seIo, const QcomRegIo *tlmmIo)
 {
     if (seIo != nullptr) {
         seIoOverride_ = *seIo;
@@ -363,7 +358,7 @@ void PianoTouchService::setRegisterIo(const QcomGeniIo *seIo, const QcomRegIo *t
     }
 }
 
-void PianoTouchService::setFirmwareImage(const UINT8 *data, UINT32 bytes)
+void TouchService::setFirmwareImage(const UINT8 *data, UINT32 bytes)
 {
     if (data != nullptr && bytes != 0u) {
         firmwareImage_ = data;
@@ -374,12 +369,12 @@ void PianoTouchService::setFirmwareImage(const UINT8 *data, UINT32 bytes)
     }
 }
 
-void PianoTouchService::setFirmwareReader(const FirmwareReader *reader)
+void TouchService::setFirmwareReader(const FirmwareReader *reader)
 {
     firmwareReader_ = reader;
 }
 
-void PianoTouchService::setFirmwareSha256(const UINT8 expected[SHA256_BYTES])
+void TouchService::setFirmwareSha256(const UINT8 expected[SHA256_BYTES])
 {
     if (expected != nullptr) {
         for (UINT32 i = 0u; i < SHA256_BYTES; ++i) {
@@ -394,7 +389,7 @@ void PianoTouchService::setFirmwareSha256(const UINT8 expected[SHA256_BYTES])
     }
 }
 
-void PianoTouchService::releaseMappings()
+void TouchService::releaseMappings()
 {
     if (seMap_ != nullptr) {
         seMap_->release();

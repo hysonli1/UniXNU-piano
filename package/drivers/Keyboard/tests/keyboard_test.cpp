@@ -15,7 +15,7 @@
 #include <cstring>
 #include <vector>
 
-using namespace pianokeyboard;
+using namespace keyboard;
 
 static int gChecks = 0;
 static int gFailures = 0;
@@ -579,39 +579,39 @@ static void testDriverStagesAndRuntime(void)
 
     /* Stage 0: zero callbacks touched. */
     bootArgsStoreReset();
-    piano_keyboard_bind_ops(&ops);
-    CHECK(piano_keyboard_init() == FALSE);
-    CHECK(piano_keyboard_stage() == DRV_STAGE_INERT);
+    keyboard_bind_ops(&ops);
+    CHECK(keyboard_init() == FALSE);
+    CHECK(keyboard_stage() == DRV_STAGE_INERT);
     CHECK(f.surveyCalls == 0u && f.probeCalls == 0u && f.cmds.empty());
 
     /* Stage 1: strictly surveyReadOnly. */
     CHECK(bootArgsStoreInit("piano-kb=1", ""));
-    CHECK(piano_keyboard_init() == TRUE);
-    CHECK(piano_keyboard_stage() == DRV_STAGE_SURVEY);
+    CHECK(keyboard_init() == TRUE);
+    CHECK(keyboard_stage() == DRV_STAGE_SURVEY);
     CHECK(f.surveyCalls == 1u && f.probeCalls == 0u && f.cmds.empty());
-    CHECK(piano_keyboard_set_backlight(50u) == FALSE);
+    CHECK(keyboard_set_backlight(50u) == FALSE);
 
     /* Stage 2 probe failure -> calls powerDown and stays INERT. */
     f.probeOk = FALSE;
     CHECK(bootArgsStoreInit("piano-kb=2", ""));
-    CHECK(piano_keyboard_init() == FALSE);
-    CHECK(piano_keyboard_stage() == DRV_STAGE_INERT);
+    CHECK(keyboard_init() == FALSE);
+    CHECK(keyboard_stage() == DRV_STAGE_INERT);
     CHECK(f.probeCalls == 1u && f.powerDownCalls == 1u);
 
     /* Stage 3 with 5 s backlight timeout. */
     f.probeOk = TRUE;
     f.cmds.clear();
     CHECK(bootArgsStoreInit("piano-kb=3 piano-kb-bl-timeout=5", ""));
-    CHECK(piano_keyboard_init() == TRUE);
-    CHECK(piano_keyboard_stage() == DRV_STAGE_ACTIVE);
+    CHECK(keyboard_init() == TRUE);
+    CHECK(keyboard_stage() == DRV_STAGE_ACTIVE);
 
     /* Attach frame -> sends power/caps/touchpad/mic/backlight. */
     UINT8 att[kWnVendor22Bytes] = {};
     makeAttachVendor(att, 0x23u);
     UINT8 wire[kRxWireFrameBytes] = {};
     makeWireFrame(kFrameType39, att, sizeof(att), wire);
-    CHECK(piano_keyboard_handle_frame(wire, kRxWireFrameBytes, 1000u));
-    CHECK(piano_keyboard_attached() == TRUE);
+    CHECK(keyboard_handle_frame(wire, kRxWireFrameBytes, 1000u));
+    CHECK(keyboard_attached() == TRUE);
     CHECK(f.cmds.size() == 5u);
     CHECK(f.cmds[0].first == kCmdKeyboardPower && f.cmds[0].second == 1u);
     CHECK(f.cmds[2].first == kCmdTouchpad && f.cmds[2].second == 1u);
@@ -619,84 +619,84 @@ static void testDriverStagesAndRuntime(void)
 
     /* Set backlight 60% and Caps LED on. */
     f.cmds.clear();
-    CHECK(piano_keyboard_set_backlight(60u));
-    CHECK(piano_keyboard_backlight_level() == 60u && piano_keyboard_backlight_active());
-    CHECK(piano_keyboard_set_caps_led(TRUE));
-    CHECK(piano_keyboard_caps_led() == TRUE);
+    CHECK(keyboard_set_backlight(60u));
+    CHECK(keyboard_backlight_level() == 60u && keyboard_backlight_active());
+    CHECK(keyboard_set_caps_led(TRUE));
+    CHECK(keyboard_caps_led() == TRUE);
     CHECK(f.cmds.size() == 2u && f.cmds[0].first == kCmdBacklight && f.cmds[0].second == 60u);
     CHECK(f.cmds[1].first == kCmdIndicator && f.cmds[1].second == kLedCapsOn);
 
     /* Backlight idle timeout at +5000 ms. */
     f.cmds.clear();
-    CHECK(piano_keyboard_poll_once(5999u));
-    CHECK(piano_keyboard_backlight_active() == TRUE);
-    CHECK(piano_keyboard_poll_once(6000u));
-    CHECK(piano_keyboard_backlight_active() == FALSE);
+    CHECK(keyboard_poll_once(5999u));
+    CHECK(keyboard_backlight_active() == TRUE);
+    CHECK(keyboard_poll_once(6000u));
+    CHECK(keyboard_backlight_active() == FALSE);
     CHECK(f.cmds.size() == 1u && f.cmds[0].first == kCmdBacklight && f.cmds[0].second == 0u);
 
     /* Keypress restores backlight & updates keyboard report. */
     f.cmds.clear();
     UINT8 keyDown[kWnKeyboardBytes] = { kReportIdKeyboard, 0x02u, 0u, 0x04u, 0, 0, 0, 0, 0 };
     makeWireFrame(kFrameType4A, keyDown, sizeof(keyDown), wire);
-    CHECK(piano_keyboard_handle_frame(wire, kRxWireFrameBytes, 7000u));
-    CHECK(piano_keyboard_backlight_active() == TRUE);
+    CHECK(keyboard_handle_frame(wire, kRxWireFrameBytes, 7000u));
+    CHECK(keyboard_backlight_active() == TRUE);
     CHECK(f.lastKb9[3] == 0x04u);
 
     /* Consumer backlight step down (0x7A: 60 -> 50) & toggle (0x7C: 50 -> 0 -> 50). */
     UINT8 cons[kWnConsumerBytes] = { kReportIdConsumer, 0x7Au, 0x00u, 0u, 0u };
     makeWireFrame(kFrameType4A, cons, sizeof(cons), wire);
-    CHECK(piano_keyboard_handle_frame(wire, kRxWireFrameBytes, 7500u));
-    CHECK(piano_keyboard_backlight_level() == 50u);
+    CHECK(keyboard_handle_frame(wire, kRxWireFrameBytes, 7500u));
+    CHECK(keyboard_backlight_level() == 50u);
     cons[1] = 0x7Cu;
     makeWireFrame(kFrameType4A, cons, sizeof(cons), wire);
-    CHECK(piano_keyboard_handle_frame(wire, kRxWireFrameBytes, 7600u));
-    CHECK(piano_keyboard_backlight_level() == 0u);
-    CHECK(piano_keyboard_handle_frame(wire, kRxWireFrameBytes, 7700u));
-    CHECK(piano_keyboard_backlight_level() == 50u);
+    CHECK(keyboard_handle_frame(wire, kRxWireFrameBytes, 7600u));
+    CHECK(keyboard_backlight_level() == 0u);
+    CHECK(keyboard_handle_frame(wire, kRxWireFrameBytes, 7700u));
+    CHECK(keyboard_backlight_level() == 50u);
 
     /* 5 s backlight timeout fires at 7700 + 5000 = 12700; 12 s keep-alive at 1000 + 12000 = 13000. */
     f.cmds.clear();
-    CHECK(piano_keyboard_poll_once(12700u));
+    CHECK(keyboard_poll_once(12700u));
     CHECK(f.cmds.size() == 1u && f.cmds[0].first == kCmdBacklight && f.cmds[0].second == 0u);
-    CHECK(piano_keyboard_backlight_active() == FALSE);
+    CHECK(keyboard_backlight_active() == FALSE);
     f.cmds.clear();
-    CHECK(piano_keyboard_poll_once(12999u));
+    CHECK(keyboard_poll_once(12999u));
     CHECK(f.cmds.empty());
-    CHECK(piano_keyboard_poll_once(13000u));
+    CHECK(keyboard_poll_once(13000u));
     CHECK(f.cmds.size() == 1u && f.cmds[0].first == kCmdKeyboardPower && f.cmds[0].second == 1u);
 
     /* Lid hall close suppresses input, releases held key, turns off BL + TP. */
     f.cmds.clear();
     f.hall.lidClosed = TRUE;
-    CHECK(piano_keyboard_poll_once(14000u));
-    CHECK(piano_keyboard_is_suppressed() == TRUE);
+    CHECK(keyboard_poll_once(14000u));
+    CHECK(keyboard_is_suppressed() == TRUE);
     CHECK(f.lastKb9[1] == 0u && f.lastKb9[3] == 0u); /* released! */
-    CHECK(piano_keyboard_handle_frame(wire, kRxWireFrameBytes, 14100u)); /* suppressed consumer */
+    CHECK(keyboard_handle_frame(wire, kRxWireFrameBytes, 14100u)); /* suppressed consumer */
     KeyboardStats st = {};
-    piano_keyboard_stats(&st);
+    keyboard_stats(&st);
     CHECK(st.suppressedReports == 1u && st.hallSuppressEvents == 1u);
 
     /* Reopen lid -> restores TP + BL; table hall fold suppresses again. */
     f.cmds.clear();
     f.hall.lidClosed = FALSE;
-    CHECK(piano_keyboard_poll_once(15000u));
-    CHECK(piano_keyboard_is_suppressed() == FALSE);
-    CHECK(piano_keyboard_backlight_active() == TRUE);
+    CHECK(keyboard_poll_once(15000u));
+    CHECK(keyboard_is_suppressed() == FALSE);
+    CHECK(keyboard_backlight_active() == TRUE);
     f.hall.tableFolded = TRUE;
-    CHECK(piano_keyboard_poll_once(16000u));
-    CHECK(piano_keyboard_is_suppressed() == TRUE);
+    CHECK(keyboard_poll_once(16000u));
+    CHECK(keyboard_is_suppressed() == TRUE);
     f.hall.tableFolded = FALSE;
-    CHECK(piano_keyboard_poll_once(17000u));
-    CHECK(piano_keyboard_is_suppressed() == FALSE);
+    CHECK(keyboard_poll_once(17000u));
+    CHECK(keyboard_is_suppressed() == FALSE);
 
     /* Vendor 0x28=0 (already asleep) skips 0x25=0 on sleep transition. */
     UINT8 slp0[kWnVendor22Bytes] = {};
     makeSleepVendor(slp0, 0u);
     makeWireFrame(kFrameType39, slp0, sizeof(slp0), wire);
-    CHECK(piano_keyboard_handle_frame(wire, kRxWireFrameBytes, 18000u));
+    CHECK(keyboard_handle_frame(wire, kRxWireFrameBytes, 18000u));
     f.cmds.clear();
-    CHECK(piano_keyboard_set_sleep(TRUE, 18000u));
-    CHECK(piano_keyboard_is_sleeping() == TRUE && f.sleepLineAsserted == TRUE);
+    CHECK(keyboard_set_sleep(TRUE, 18000u));
+    CHECK(keyboard_is_sleeping() == TRUE && f.sleepLineAsserted == TRUE);
     BOOL sawPowerOff = FALSE;
     for (const auto &c : f.cmds) {
         if (c.first == kCmdKeyboardPower && c.second == 0u) {
@@ -705,28 +705,28 @@ static void testDriverStagesAndRuntime(void)
     }
     CHECK(!sawPowerOff);
     /* Frames rejected while sleeping. */
-    CHECK(!piano_keyboard_handle_frame(wire, kRxWireFrameBytes, 18500u));
+    CHECK(!keyboard_handle_frame(wire, kRxWireFrameBytes, 18500u));
 
     /* Wake releases sleep line and restores attach commands. */
     f.cmds.clear();
-    CHECK(piano_keyboard_set_sleep(FALSE, 19000u));
-    CHECK(piano_keyboard_is_sleeping() == FALSE && f.sleepLineAsserted == FALSE);
+    CHECK(keyboard_set_sleep(FALSE, 19000u));
+    CHECK(keyboard_is_sleeping() == FALSE && f.sleepLineAsserted == FALSE);
     CHECK(f.cmds.size() == 5u && f.cmds[0].first == kCmdKeyboardPower && f.cmds[0].second == 1u);
 
     /* Timeout = 0 never auto-offs backlight. */
-    piano_keyboard_shutdown();
-    CHECK(piano_keyboard_stage() == DRV_STAGE_INERT);
+    keyboard_shutdown();
+    CHECK(keyboard_stage() == DRV_STAGE_INERT);
     CHECK(bootArgsStoreInit("piano-kb=3 piano-kb-bl-timeout=0", ""));
-    CHECK(piano_keyboard_init() == TRUE);
+    CHECK(keyboard_init() == TRUE);
     makeAttachVendor(att, 0x23u);
     makeWireFrame(kFrameType39, att, sizeof(att), wire);
-    CHECK(piano_keyboard_handle_frame(wire, kRxWireFrameBytes, 0u));
-    CHECK(piano_keyboard_set_backlight(80u));
-    CHECK(piano_keyboard_poll_once(900000u));
-    CHECK(piano_keyboard_backlight_active() == TRUE);
+    CHECK(keyboard_handle_frame(wire, kRxWireFrameBytes, 0u));
+    CHECK(keyboard_set_backlight(80u));
+    CHECK(keyboard_poll_once(900000u));
+    CHECK(keyboard_backlight_active() == TRUE);
 
-    piano_keyboard_shutdown();
-    piano_keyboard_bind_ops(nullptr);
+    keyboard_shutdown();
+    keyboard_bind_ops(nullptr);
 }
 
 /* ============================================================================================

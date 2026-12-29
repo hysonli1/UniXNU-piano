@@ -15,7 +15,7 @@ _Static_assert(DRV_STAGE_INERT == 0 && DRV_STAGE_ACTIVE == 3, "stage ladder 0..3
 _Static_assert(THERMAL_PRESSURE_NORMAL == 0 && THERMAL_PRESSURE_CRITICAL == 3, "pressure 0..3");
 _Static_assert(THERMAL_PROFILE_BALANCED == 0 && THERMAL_PROFILE_PERFORMANCE == 2, "profile 0..2");
 _Static_assert(BOARD_ADC_CORE_THERM_COUNT == 11u, "11 core thermistors");
-int piano_thermal_c11_probe(void) {
+int thermal_c11_probe(void) {
     ThermalOps ops = { 0, 0, 0, 0, 0, 0, 0, 0, 0 };
     ThermalSnapshot snap = { 0 };
     return (int)(sizeof(ops) + sizeof(snap) + (size_t)FEATURE_SW_THERMAL +
@@ -27,7 +27,7 @@ read -r -d '' HOST_TEST_CXX_PROBE <<'PROBE' || true
 #include "ThermalDriver.h"
 #include "ThermalPolicy.h"
 #include "ThermalHwAdapter.h"
-using namespace pianothermal;
+using namespace thermal;
 static_assert(kTsensControllers[0].sensorCount == 15u &&
               kTsensControllers[1].sensorCount == 7u &&
               kTsensControllers[2].sensorCount == 16u &&
@@ -41,7 +41,7 @@ static_assert(kTsensControllers[2].zoneFirst == 1u && kTsensControllers[2].zoneL
 static_assert(kThermalArbiterTag == QCOM_ARBITER_TAG('T', 'H', 'R', 'M'), "THRM tag");
 static_assert(kCpucpDoorbellOffset == 0x104u, "CPUCP channel 0 doorbell offset");
 static_assert(sizeof(Controller) < 8192u && sizeof(HwAdapter) < 8192u, "compact static objects");
-int piano_thermal_cxx_probe(void) {
+int thermal_cxx_probe(void) {
     return (int)(kTsensTotalSensors + (isAdcChannelGen4(0x744u) ? 1u : 0u));
 }
 PROBE

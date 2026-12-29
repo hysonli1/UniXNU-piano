@@ -9,13 +9,13 @@
  * Zero IOKit/STL/libc headers.
  */
 #pragma once
-#ifndef PIANO_KEYBOARD_HID_H
-#define PIANO_KEYBOARD_HID_H
+#ifndef KEYBOARD_HID_H
+#define KEYBOARD_HID_H
 
 #include "types.h"
 #include "Wn8030Protocol.h"
 
-namespace pianokeyboard {
+namespace keyboard {
 
 /* ============================================================================================
  * 1. HID Identity, Report Geometry & Usage Constants
@@ -871,6 +871,6 @@ private:
     UINT32 continuations_;
 };
 
-} /* namespace pianokeyboard */
+} /* namespace keyboard */
 
-#endif /* PIANO_KEYBOARD_HID_H */
+#endif /* KEYBOARD_HID_H */

@@ -186,38 +186,88 @@ PIANO_BOARD_NUB(
         { "sdam-mailbox", "pmk8550-sdam2" }
     )
 )
+
+/* Stage 3 Batch 3 Wave 3A: Usb (DWC3 + eUSB2 + QMP combo + GCC/TCSR + SMMU + TLMM + SE3 + SPMI0). */
+PIANO_BOARD_NUB(
+    usb,
+    "piano-usb",
+    "xiaomi,piano-usb",
+    QCOM_SOC_USB0_DWC3_GIC_INTID,
+    12u,
+    PIANO_NUB_WINDOWS(
+        { QCOM_SOC_USB0_DWC3_BASE,      QCOM_SOC_USB0_DWC3_SIZE },
+        { QCOM_SOC_USB0_EUSB2_PHY_BASE, QCOM_SOC_USB0_EUSB2_PHY_SIZE },
+        { QCOM_SOC_USB0_QMP_DP_PHY_BASE, 0x00004000u },
+        { QCOM_SOC_GCC_BASE,            QCOM_SOC_GCC_SIZE },
+        { 0x0F204000ULL,                0x00004000u },
+        { QCOM_SOC_APPS_SMMU_BASE,      QCOM_SOC_APPS_SMMU_SIZE },
+        { QCOM_SOC_TLMM_BASE,           QCOM_SOC_TLMM_SIZE },
+        { BOARD_BUS_SE3_I2C_BASE,       BOARD_BUS_QUP_SE_SIZE },
+        { QCOM_SOC_SPMI_CORE_BASE,      QCOM_SOC_SPMI_CORE_SIZE },
+        { QCOM_SOC_SPMI0_CNFG_BASE,     QCOM_SOC_SPMI_CNFG_SIZE },
+        { QCOM_SOC_SPMI_OBSRVR_BASE,    QCOM_SOC_SPMI_OBSRVR_SIZE },
+        { QCOM_SOC_SPMI_CHNLS_BASE,     QCOM_SOC_SPMI_CHNLS_SIZE }
+    ),
+    2u,
+    PIANO_NUB_PROPS(
+        { "usb-sid",   "0x40" },
+        { "typec-mux", "dio4485@0x42" }
+    )
+)
+
+/* Stage 3 Batch 3 Wave 3A: Adsp (SMEM + TCSR mutex + IPCC + AOSS QMP + RSC DRV2 + cmd-db). */
+PIANO_BOARD_NUB(
+    adsp,
+    "piano-adsp",
+    "xiaomi,piano-adsp",
+    QCOM_SOC_IPCC_GIC_INTID,
+    6u,
+    PIANO_NUB_WINDOWS(
+        { QCOM_SOC_SMEM_BASE,          QCOM_SOC_SMEM_SIZE },
+        { QCOM_SOC_TCSR_MUTEX_BASE,    QCOM_SOC_TCSR_MUTEX_SIZE },
+        { QCOM_SOC_IPCC_BASE,          QCOM_SOC_IPCC_SIZE },
+        { QCOM_SOC_AOSS_QMP_BASE,      0x00001000u },
+        { QCOM_SOC_APPS_RSC_DRV2_BASE, QCOM_SOC_APPS_RSC_DRV_SIZE },
+        { QCOM_SOC_CMD_DB_BASE,        QCOM_SOC_CMD_DB_SIZE }
+    ),
+    2u,
+    PIANO_NUB_PROPS(
+        { "firmware-adsp",     "firmware/piano/adsp.mdt" },
+        { "firmware-adsp-dtb", "firmware/piano/adsp_dtb.mdt" }
+    )
+)
 #endif /* PIANO_BOARD_NUB */
 
 #ifdef PIANO_DT_PERSONALITY
 /* PIANO_DT_PERSONALITY(ioClass, providerClass, ionameMatch, bundleId, probeScore) */
 /* Existing IOPlatformDevice entries (indices 0..6 preserved). */
-PIANO_DT_PERSONALITY("PianoUfsStorageService", "IOPlatformDevice",
+PIANO_DT_PERSONALITY("UfsStorageService", "IOPlatformDevice",
                      "xiaomi,piano-ufs", "org.unixnu.piano.UfsStorage", 1000u)
-PIANO_DT_PERSONALITY("PianoUfsStorageService", "IOPlatformDevice",
+PIANO_DT_PERSONALITY("UfsStorageService", "IOPlatformDevice",
                      "qcom,sm8750-ufshc", "org.unixnu.piano.UfsStorage", 1000u)
-PIANO_DT_PERSONALITY("PianoUfsStorageService", "IOPlatformDevice",
+PIANO_DT_PERSONALITY("UfsStorageService", "IOPlatformDevice",
                      "qcom,ufshc", "org.unixnu.piano.UfsStorage", 1000u)
-PIANO_DT_PERSONALITY("PianoBacklightService", "IOPlatformDevice",
+PIANO_DT_PERSONALITY("BacklightService", "IOPlatformDevice",
                      "xiaomi,piano-backlight", "org.unixnu.piano.Backlight", 1000u)
-PIANO_DT_PERSONALITY("PianoBacklightService", "IOPlatformDevice",
+PIANO_DT_PERSONALITY("BacklightService", "IOPlatformDevice",
                      "kinetic,ktz8866", "org.unixnu.piano.Backlight", 1000u)
-PIANO_DT_PERSONALITY("PianoTouchService", "IOPlatformDevice",
+PIANO_DT_PERSONALITY("TouchService", "IOPlatformDevice",
                      "xiaomi,piano-touch", "org.unixnu.piano.Touch", 1000u)
-PIANO_DT_PERSONALITY("PianoTouchService", "IOPlatformDevice",
+PIANO_DT_PERSONALITY("TouchService", "IOPlatformDevice",
                      "novatek,nt36532e", "org.unixnu.piano.Touch", 1000u)
 
-/* Software PianoBoardNub entries (indices 7..16). */
-PIANO_DT_PERSONALITY("PianoBacklightService", "PianoBoardNub",
+/* Software PianoBoardNub entries (indices 7..18). */
+PIANO_DT_PERSONALITY("BacklightService", "PianoBoardNub",
                      "xiaomi,piano-backlight", "org.unixnu.piano.Backlight", 1000u)
-PIANO_DT_PERSONALITY("PianoTouchService", "PianoBoardNub",
+PIANO_DT_PERSONALITY("TouchService", "PianoBoardNub",
                      "xiaomi,piano-touch", "org.unixnu.piano.Touch", 1000u)
-PIANO_DT_PERSONALITY("PianoPowerBatteryService", "PianoBoardNub",
+PIANO_DT_PERSONALITY("PowerBatteryService", "PianoBoardNub",
                      "xiaomi,piano-power", "org.unixnu.piano.PowerBattery", 1000u)
-PIANO_DT_PERSONALITY("PianoThermalService", "PianoBoardNub",
+PIANO_DT_PERSONALITY("ThermalService", "PianoBoardNub",
                      "xiaomi,piano-thermal", "org.unixnu.piano.Thermal", 1000u)
-PIANO_DT_PERSONALITY("PianoKeyboardService", "PianoBoardNub",
+PIANO_DT_PERSONALITY("KeyboardService", "PianoBoardNub",
                      "xiaomi,piano-keyboard", "org.unixnu.piano.Keyboard", 1000u)
-PIANO_DT_PERSONALITY("PianoButtonsService", "PianoBoardNub",
+PIANO_DT_PERSONALITY("ButtonsService", "PianoBoardNub",
                      "xiaomi,piano-buttons", "org.unixnu.piano.Buttons", 1000u)
 PIANO_DT_PERSONALITY("PianoNullEthernetService", "PianoBoardNub",
                      "xiaomi,piano-nulleth", "org.unixnu.piano.NullEthernet", 1000u)
@@ -227,4 +277,8 @@ PIANO_DT_PERSONALITY("PianoHidSensorsService", "PianoBoardNub",
                      "xiaomi,piano-hidsensors", "org.unixnu.piano.HidSensors", 1000u)
 PIANO_DT_PERSONALITY("PianoPolicyService", "PianoBoardNub",
                      "xiaomi,piano-policy", "org.unixnu.piano.Policy", 1000u)
+PIANO_DT_PERSONALITY("UsbService", "PianoBoardNub",
+                     "xiaomi,piano-usb", "org.unixnu.piano.Usb", 1000u)
+PIANO_DT_PERSONALITY("AdspService", "PianoBoardNub",
+                     "xiaomi,piano-adsp", "org.unixnu.piano.Adsp", 1000u)
 #endif /* PIANO_DT_PERSONALITY */

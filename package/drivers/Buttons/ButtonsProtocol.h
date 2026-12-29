@@ -11,13 +11,13 @@
  * zero IOKit/STL/libc includes.
  */
 #pragma once
-#ifndef PIANO_BUTTONS_PROTOCOL_H
-#define PIANO_BUTTONS_PROTOCOL_H
+#ifndef BUTTONS_PROTOCOL_H
+#define BUTTONS_PROTOCOL_H
 
 #include "types.h"
 #include "ButtonsDriver.h"
 
-namespace piano_buttons {
+namespace buttons {
 
 /* ---- SM8750 SPMI0 PMIC button topology ------------------------------------------------- */
 inline constexpr UINT32 kSpmiBus = 0u;
@@ -65,10 +65,10 @@ inline constexpr UINT32 kIdlePollDefaultMs = 40u;
 inline constexpr UINT32 kIdlePollMaxMs     = 200u;
 
 /* ---- logical key bits ------------------------------------------------------------------ */
-inline constexpr UINT8  kKeyPower      = PIANO_BTN_POWER;
-inline constexpr UINT8  kKeyVolumeUp   = PIANO_BTN_VOLUME_UP;
-inline constexpr UINT8  kKeyVolumeDown = PIANO_BTN_VOLUME_DOWN;
-inline constexpr UINT8  kKeysAll       = PIANO_BTN_ALL_MASK;
+inline constexpr UINT8  kKeyPower      = BTN_POWER;
+inline constexpr UINT8  kKeyVolumeUp   = BTN_VOLUME_UP;
+inline constexpr UINT8  kKeyVolumeDown = BTN_VOLUME_DOWN;
+inline constexpr UINT8  kKeysAll       = BTN_ALL_MASK;
 inline constexpr UINT32 kKeyCount      = 3u;
 inline constexpr UINT8  kKeyBits[kKeyCount] = {
     kKeyPower,
@@ -85,9 +85,9 @@ inline constexpr UINT32 kHidUsage           = 0x01u;       /* Consumer Control *
 inline constexpr UINT8  kHidUsagePower      = 0x30u;       /* Power (bit 0) */
 inline constexpr UINT8  kHidUsageVolumeUp   = 0xE9u;       /* Volume Increment (bit 1) */
 inline constexpr UINT8  kHidUsageVolumeDown = 0xEAu;       /* Volume Decrement (bit 2) */
-inline constexpr UINT32 kHidReportBytes     = PIANO_BUTTONS_HID_REPORT_BYTES;
+inline constexpr UINT32 kHidReportBytes     = BUTTONS_HID_REPORT_BYTES;
 
-inline constexpr UINT8 kButtonsHidDescriptor[PIANO_BUTTONS_HID_DESC_BYTES] = {
+inline constexpr UINT8 kButtonsHidDescriptor[BUTTONS_HID_DESC_BYTES] = {
     0x05u, 0x0Cu, /* Usage Page (Consumer) */
     0x09u, 0x01u, /* Usage (Consumer Control) */
     0xA1u, 0x01u, /* Collection (Application) */
@@ -103,7 +103,7 @@ inline constexpr UINT8 kButtonsHidDescriptor[PIANO_BUTTONS_HID_DESC_BYTES] = {
     0x81u, 0x01u, /*   Input (Constant)          - padding bits 3..7 */
     0xC0u,        /* End Collection */
 };
-static_assert(sizeof(kButtonsHidDescriptor) == PIANO_BUTTONS_HID_DESC_BYTES,
+static_assert(sizeof(kButtonsHidDescriptor) == BUTTONS_HID_DESC_BYTES,
               "buttons HID descriptor length mismatch");
 
 inline VOID encodeHidReport(UINT8 keyMask, UINT8 outReport[kHidReportBytes])
@@ -400,15 +400,15 @@ public:
             UINT8 val = 0u;
             if (ops_->readReg(ops_->ctx, kPonPpid, kRegType, &val) != FALSE) {
                 survey_.ponType = val;
-                survey_.readMask = (UINT8)(survey_.readMask | PIANO_BTN_SURVEY_PON_TYPE);
+                survey_.readMask = (UINT8)(survey_.readMask | BTN_SURVEY_PON_TYPE);
             }
             if (ops_->readReg(ops_->ctx, kPonPpid, kRegSubtype, &val) != FALSE) {
                 survey_.ponSubtype = val;
-                survey_.readMask = (UINT8)(survey_.readMask | PIANO_BTN_SURVEY_PON_SUBTYPE);
+                survey_.readMask = (UINT8)(survey_.readMask | BTN_SURVEY_PON_SUBTYPE);
             }
             if (ops_->readReg(ops_->ctx, kPonPpid, kRegIntRtSts, &val) != FALSE) {
                 survey_.ponRtSts = val;
-                survey_.readMask = (UINT8)(survey_.readMask | PIANO_BTN_SURVEY_PON_RT);
+                survey_.readMask = (UINT8)(survey_.readMask | BTN_SURVEY_PON_RT);
             }
         }
 
@@ -416,28 +416,28 @@ public:
             UINT8 val = 0u;
             if (ops_->readReg(ops_->ctx, kVolUpGpioPpid, kRegType, &val) != FALSE) {
                 survey_.gpioType = val;
-                survey_.readMask = (UINT8)(survey_.readMask | PIANO_BTN_SURVEY_GPIO_TYPE);
+                survey_.readMask = (UINT8)(survey_.readMask | BTN_SURVEY_GPIO_TYPE);
             }
             if (ops_->readReg(ops_->ctx, kVolUpGpioPpid, kRegSubtype, &val) != FALSE) {
                 survey_.gpioSubtype = val;
-                survey_.readMask = (UINT8)(survey_.readMask | PIANO_BTN_SURVEY_GPIO_SUBTYPE);
+                survey_.readMask = (UINT8)(survey_.readMask | BTN_SURVEY_GPIO_SUBTYPE);
             }
             if (ops_->readReg(ops_->ctx, kVolUpGpioPpid, kRegIntRtSts, &val) != FALSE) {
                 survey_.gpioRtSts = val;
-                survey_.readMask = (UINT8)(survey_.readMask | PIANO_BTN_SURVEY_GPIO_RT);
+                survey_.readMask = (UINT8)(survey_.readMask | BTN_SURVEY_GPIO_RT);
             }
             if (ops_->readReg(ops_->ctx, kVolUpGpioPpid, kRegGpioModeCtl, &val) != FALSE) {
                 survey_.gpioMode = val;
-                survey_.readMask = (UINT8)(survey_.readMask | PIANO_BTN_SURVEY_GPIO_MODE);
+                survey_.readMask = (UINT8)(survey_.readMask | BTN_SURVEY_GPIO_MODE);
             }
             if (ops_->readReg(ops_->ctx, kVolUpGpioPpid, kRegGpioEnCtl, &val) != FALSE) {
                 survey_.gpioEnable = val;
-                survey_.readMask = (UINT8)(survey_.readMask | PIANO_BTN_SURVEY_GPIO_ENABLE);
+                survey_.readMask = (UINT8)(survey_.readMask | BTN_SURVEY_GPIO_ENABLE);
             }
         }
 
         const UINT8 requiredMask =
-            (UINT8)(PIANO_BTN_SURVEY_PON_RT | PIANO_BTN_SURVEY_GPIO_RT);
+            (UINT8)(BTN_SURVEY_PON_RT | BTN_SURVEY_GPIO_RT);
         survey_.valid =
             (survey_.arbiterV7 != FALSE &&
              survey_.ponFound != FALSE &&
@@ -523,6 +523,6 @@ private:
     BOOL                 havePolled_;
 };
 
-} /* namespace piano_buttons */
+} /* namespace buttons */
 
-#endif /* PIANO_BUTTONS_PROTOCOL_H */
+#endif /* BUTTONS_PROTOCOL_H */

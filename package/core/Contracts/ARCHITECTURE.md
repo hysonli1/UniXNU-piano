@@ -21,7 +21,8 @@ L4 `services/<Mod>` without introducing compile-time dependencies between them.
 | `HidSensorContract.h` | 6 Apple Silicon IOHID sensor descriptors, TSENS `0xFFFFFFFF` rejection & 16.16 fixed encoding |
 | `SmcBridgeContract.h` | Fail-closed `AppleSMC` contract (`MSHP`/`CHLS`/`BSCL`/`BSEC`/`BSEI`, `usb-c-smc-pwr` guard) |
 | `PowerTelemetryContract.h` | Truthful dual-pack battery/input/load accounting, cross-publisher consistency guard, and the lightweight fixed-struct SeqLock telemetry slot |
-| `FeatureSwitches.def` | X-Macro truth for 14 stage switches and 7 bounded param switches |
+| `AdspContract.h` | Fixed-size ADSP/QRTR/USB-C health, server, port-event and connector-snapshot contract (`adspHealthIsUsable`) |
+| `FeatureSwitches.def` | X-Macro truth for 21 stage switches and 14 bounded param switches |
 
 ## Lightweight fixed-struct telemetry slot
 

@@ -3,14 +3,14 @@
  *
  * Zero heap allocation, zero static constructors, zero floating point, zero IOKit.
  * Global controller state lives in zero-initialized .bss and is populated strictly in
- * piano_keyboard_init() / piano_keyboard_reset().
+ * keyboard_init() / keyboard_reset().
  */
 #include "types.h"
 #include "KeyboardDriver.h"
 #include "Wn8030Protocol.h"
 #include "KeyboardHid.h"
 
-namespace pianokeyboard {
+namespace keyboard {
 
 namespace {
 
@@ -398,27 +398,27 @@ KeyboardController gController;
 
 } /* namespace */
 
-} /* namespace pianokeyboard */
+} /* namespace keyboard */
 
 extern "C" {
 
-VOID piano_keyboard_reset(VOID)
+VOID keyboard_reset(VOID)
 {
-    pianokeyboard::gController.clearRuntimeState();
+    keyboard::gController.clearRuntimeState();
 }
 
-VOID piano_keyboard_bind_ops(const KeyboardPlatformOps *ops)
+VOID keyboard_bind_ops(const KeyboardPlatformOps *ops)
 {
-    pianokeyboard::gController.clearAll();
+    keyboard::gController.clearAll();
     if (ops != 0) {
-        pianokeyboard::gController.ops = *ops;
-        pianokeyboard::gController.opsBound = TRUE;
+        keyboard::gController.ops = *ops;
+        keyboard::gController.opsBound = TRUE;
     }
 }
 
-BOOL piano_keyboard_init(VOID)
+BOOL keyboard_init(VOID)
 {
-    pianokeyboard::KeyboardController &c = pianokeyboard::gController;
+    keyboard::KeyboardController &c = keyboard::gController;
     const DriverStage req = featureGetStage(FEATURE_SW_KEYBOARD);
     c.clearRuntimeState();
     if (req == DRV_STAGE_INERT) {
@@ -433,7 +433,7 @@ BOOL piano_keyboard_init(VOID)
         return FALSE;
     }
     c.hall = c.survey.hall;
-    pianokeyboard::UpdateHallSuppressed(&c.hall);
+    keyboard::UpdateHallSuppressed(&c.hall);
     if (req == DRV_STAGE_SURVEY) {
         c.stage = DRV_STAGE_SURVEY;
         return TRUE;
@@ -457,64 +457,64 @@ BOOL piano_keyboard_init(VOID)
     if (c.ops.nowMs != 0) {
         c.lastNowMs = c.ops.nowMs(c.ops.ctx);
         c.lastInputMs = c.lastNowMs;
-        c.nextKeepAliveMs = c.lastNowMs + pianokeyboard::kKeepAliveIntervalMs;
+        c.nextKeepAliveMs = c.lastNowMs + keyboard::kKeepAliveIntervalMs;
     }
     c.stage = DRV_STAGE_ACTIVE;
     return TRUE;
 }
 
-DriverStage piano_keyboard_stage(VOID)
+DriverStage keyboard_stage(VOID)
 {
-    return pianokeyboard::gController.stage;
+    return keyboard::gController.stage;
 }
 
-BOOL piano_keyboard_attached(VOID)
+BOOL keyboard_attached(VOID)
 {
-    return pianokeyboard::gController.attached;
+    return keyboard::gController.attached;
 }
 
-VOID piano_keyboard_hall_state(KeyboardHallState *out)
+VOID keyboard_hall_state(KeyboardHallState *out)
 {
     if (out != 0) {
-        *out = pianokeyboard::gController.hall;
+        *out = keyboard::gController.hall;
     }
 }
 
-BOOL piano_keyboard_is_suppressed(VOID)
+BOOL keyboard_is_suppressed(VOID)
 {
-    return pianokeyboard::gController.hall.suppressed;
+    return keyboard::gController.hall.suppressed;
 }
 
-BOOL piano_keyboard_is_sleeping(VOID)
+BOOL keyboard_is_sleeping(VOID)
 {
-    return pianokeyboard::gController.sleeping;
+    return keyboard::gController.sleeping;
 }
 
-UINT8 piano_keyboard_backlight_level(VOID)
+UINT8 keyboard_backlight_level(VOID)
 {
-    return pianokeyboard::gController.backlightLevel;
+    return keyboard::gController.backlightLevel;
 }
 
-BOOL piano_keyboard_backlight_active(VOID)
+BOOL keyboard_backlight_active(VOID)
 {
-    const pianokeyboard::KeyboardController &c = pianokeyboard::gController;
+    const keyboard::KeyboardController &c = keyboard::gController;
     return (c.stage == DRV_STAGE_ACTIVE && c.attached && !c.sleeping &&
             !c.hall.suppressed && c.backlightShown > 0) ? TRUE : FALSE;
 }
 
-BOOL piano_keyboard_caps_led(VOID)
+BOOL keyboard_caps_led(VOID)
 {
-    return pianokeyboard::gController.capsLed;
+    return keyboard::gController.capsLed;
 }
 
-BOOL piano_keyboard_set_backlight(UINT8 level)
+BOOL keyboard_set_backlight(UINT8 level)
 {
-    pianokeyboard::KeyboardController &c = pianokeyboard::gController;
+    keyboard::KeyboardController &c = keyboard::gController;
     if (c.stage != DRV_STAGE_ACTIVE) {
         return FALSE;
     }
-    const UINT8 clamped = (level > pianokeyboard::kBacklightMax)
-                              ? pianokeyboard::kBacklightMax : level;
+    const UINT8 clamped = (level > keyboard::kBacklightMax)
+                              ? keyboard::kBacklightMax : level;
     c.backlightLevel = clamped;
     c.lastInputMs = c.lastNowMs;
     if (c.attached && !c.sleeping && !c.hall.suppressed) {
@@ -525,24 +525,24 @@ BOOL piano_keyboard_set_backlight(UINT8 level)
     return TRUE;
 }
 
-BOOL piano_keyboard_set_caps_led(BOOL on)
+BOOL keyboard_set_caps_led(BOOL on)
 {
-    pianokeyboard::KeyboardController &c = pianokeyboard::gController;
+    keyboard::KeyboardController &c = keyboard::gController;
     if (c.stage != DRV_STAGE_ACTIVE) {
         return FALSE;
     }
     const BOOL norm = on ? TRUE : FALSE;
     c.capsLed = norm;
     if (c.attached && !c.sleeping) {
-        return c.sendControl(pianokeyboard::kCmdIndicator,
-                             norm ? pianokeyboard::kLedCapsOn : pianokeyboard::kLedCapsOff);
+        return c.sendControl(keyboard::kCmdIndicator,
+                             norm ? keyboard::kLedCapsOn : keyboard::kLedCapsOff);
     }
     return TRUE;
 }
 
-BOOL piano_keyboard_set_sleep(BOOL sleeping, UINT64 nowMs)
+BOOL keyboard_set_sleep(BOOL sleeping, UINT64 nowMs)
 {
-    pianokeyboard::KeyboardController &c = pianokeyboard::gController;
+    keyboard::KeyboardController &c = keyboard::gController;
     if (c.stage != DRV_STAGE_ACTIVE) {
         return FALSE;
     }
@@ -557,11 +557,11 @@ BOOL piano_keyboard_set_sleep(BOOL sleeping, UINT64 nowMs)
         if (c.attached) {
             c.applyBacklightHardware(0u);
             if (c.hall.lidValid && c.hall.lidClosed && c.touchpadEnabled) {
-                (VOID)c.sendControl(pianokeyboard::kCmdTouchpad, 0u);
+                (VOID)c.sendControl(keyboard::kCmdTouchpad, 0u);
                 c.touchpadEnabled = FALSE;
             }
             if (!c.kbdReportedAsleep) {
-                (VOID)c.sendControl(pianokeyboard::kCmdKeyboardPower, 0u);
+                (VOID)c.sendControl(keyboard::kCmdKeyboardPower, 0u);
             }
         }
         if (c.ops.setSleepLine != 0) {
@@ -590,28 +590,28 @@ BOOL piano_keyboard_set_sleep(BOOL sleeping, UINT64 nowMs)
     if (c.attached) {
         c.sendAttachSequence(nowMs);
     } else {
-        (VOID)c.sendControl(pianokeyboard::kCmdKeyboardPower, 1u);
-        c.nextKeepAliveMs = nowMs + pianokeyboard::kKeepAliveIntervalMs;
+        (VOID)c.sendControl(keyboard::kCmdKeyboardPower, 1u);
+        c.nextKeepAliveMs = nowMs + keyboard::kKeepAliveIntervalMs;
     }
     return TRUE;
 }
 
-BOOL piano_keyboard_handle_frame(const UINT8 *frame, UINT32 len, UINT64 nowMs)
+BOOL keyboard_handle_frame(const UINT8 *frame, UINT32 len, UINT64 nowMs)
 {
-    pianokeyboard::KeyboardController &c = pianokeyboard::gController;
+    keyboard::KeyboardController &c = keyboard::gController;
     if (c.stage != DRV_STAGE_ACTIVE || c.sleeping || frame == 0) {
         return FALSE;
     }
     c.lastNowMs = nowMs;
-    pianokeyboard::FrameReport reports[pianokeyboard::kMaxFrameReports];
+    keyboard::FrameReport reports[keyboard::kMaxFrameReports];
     UINT32 count = 0u;
-    const pianokeyboard::FrameStatus st = pianokeyboard::unpackFrameAuto(
-        frame, len, reports, pianokeyboard::kMaxFrameReports, &count);
-    if (st == pianokeyboard::FrameStatus::Empty) {
+    const keyboard::FrameStatus st = keyboard::unpackFrameAuto(
+        frame, len, reports, keyboard::kMaxFrameReports, &count);
+    if (st == keyboard::FrameStatus::Empty) {
         ++c.stats.framesEmpty;
         return FALSE;
     }
-    if (st != pianokeyboard::FrameStatus::Reports) {
+    if (st != keyboard::FrameStatus::Reports) {
         ++c.stats.framesRejected;
         return FALSE;
     }
@@ -622,9 +622,9 @@ BOOL piano_keyboard_handle_frame(const UINT8 *frame, UINT32 len, UINT64 nowMs)
     return TRUE;
 }
 
-BOOL piano_keyboard_poll_once(UINT64 nowMs)
+BOOL keyboard_poll_once(UINT64 nowMs)
 {
-    pianokeyboard::KeyboardController &c = pianokeyboard::gController;
+    keyboard::KeyboardController &c = keyboard::gController;
     if (c.stage != DRV_STAGE_ACTIVE) {
         return FALSE;
     }
@@ -644,15 +644,15 @@ BOOL piano_keyboard_poll_once(UINT64 nowMs)
 
     /* 2. Drain pending frames when IRQ is asserted (or when IRQ callback is absent). */
     if (c.ops.i2cReadFrame != 0) {
-        for (UINT32 i = 0u; i < pianokeyboard::kMaxPollDrainFrames; ++i) {
+        for (UINT32 i = 0u; i < keyboard::kMaxPollDrainFrames; ++i) {
             if (c.ops.readIrqLevel != 0 && c.ops.readIrqLevel(c.ops.ctx) == 0) {
                 break;
             }
-            UINT8 frame[pianokeyboard::kRxWireFrameBytes];
+            UINT8 frame[keyboard::kRxWireFrameBytes];
             if (!c.ops.i2cReadFrame(c.ops.ctx, frame)) {
                 break;
             }
-            if (!piano_keyboard_handle_frame(frame, pianokeyboard::kRxWireFrameBytes, nowMs)) {
+            if (!keyboard_handle_frame(frame, keyboard::kRxWireFrameBytes, nowMs)) {
                 break;
             }
         }
@@ -660,10 +660,10 @@ BOOL piano_keyboard_poll_once(UINT64 nowMs)
 
     /* 3. Periodic 12 s power keep-alive while attached. */
     if (c.attached && nowMs >= c.nextKeepAliveMs) {
-        if (c.sendControl(pianokeyboard::kCmdKeyboardPower, 1u)) {
+        if (c.sendControl(keyboard::kCmdKeyboardPower, 1u)) {
             ++c.stats.keepAlivesSent;
         }
-        c.nextKeepAliveMs = nowMs + pianokeyboard::kKeepAliveIntervalMs;
+        c.nextKeepAliveMs = nowMs + keyboard::kKeepAliveIntervalMs;
     }
 
     /* 4. Backlight idle timeout (FEATURE_PARAM_KB_BL_TIMEOUT_S; 0 = never auto-off). */
@@ -679,9 +679,9 @@ BOOL piano_keyboard_poll_once(UINT64 nowMs)
     return TRUE;
 }
 
-VOID piano_keyboard_shutdown(VOID)
+VOID keyboard_shutdown(VOID)
 {
-    pianokeyboard::KeyboardController &c = pianokeyboard::gController;
+    keyboard::KeyboardController &c = keyboard::gController;
     if (c.stage == DRV_STAGE_INERT) {
         return;
     }
@@ -693,11 +693,11 @@ VOID piano_keyboard_shutdown(VOID)
         if (wasAttached && !wasSleeping) {
             c.applyBacklightHardware(0u);
             if (c.touchpadEnabled) {
-                (VOID)c.sendControl(pianokeyboard::kCmdTouchpad, 0u);
+                (VOID)c.sendControl(keyboard::kCmdTouchpad, 0u);
                 c.touchpadEnabled = FALSE;
             }
             if (!c.kbdReportedAsleep) {
-                (VOID)c.sendControl(pianokeyboard::kCmdKeyboardPower, 0u);
+                (VOID)c.sendControl(keyboard::kCmdKeyboardPower, 0u);
             }
         }
     }
@@ -710,49 +710,49 @@ VOID piano_keyboard_shutdown(VOID)
     c.stage = DRV_STAGE_INERT;
 }
 
-BOOL piano_keyboard_latest_keyboard_report(UINT8 out9[9], UINT8 out8[8])
+BOOL keyboard_latest_keyboard_report(UINT8 out9[9], UINT8 out8[8])
 {
-    const pianokeyboard::KeyboardController &c = pianokeyboard::gController;
+    const keyboard::KeyboardController &c = keyboard::gController;
     if (!c.hasKbReport) {
         return FALSE;
     }
     if (out9 != 0) {
-        pianokeyboard::CopyBytes(out9, c.lastKb9, pianokeyboard::kKeyboardReportBytes);
+        keyboard::CopyBytes(out9, c.lastKb9, keyboard::kKeyboardReportBytes);
     }
     if (out8 != 0) {
-        pianokeyboard::CopyBytes(out8, c.lastKb8, pianokeyboard::kBootKeyboardReportBytes);
+        keyboard::CopyBytes(out8, c.lastKb8, keyboard::kBootKeyboardReportBytes);
     }
     return TRUE;
 }
 
-BOOL piano_keyboard_latest_consumer_report(UINT8 out3[3])
+BOOL keyboard_latest_consumer_report(UINT8 out3[3])
 {
-    const pianokeyboard::KeyboardController &c = pianokeyboard::gController;
+    const keyboard::KeyboardController &c = keyboard::gController;
     if (!c.hasConsumerReport) {
         return FALSE;
     }
     if (out3 != 0) {
-        pianokeyboard::CopyBytes(out3, c.lastConsumer3, pianokeyboard::kConsumerReportBytes);
+        keyboard::CopyBytes(out3, c.lastConsumer3, keyboard::kConsumerReportBytes);
     }
     return TRUE;
 }
 
-BOOL piano_keyboard_latest_pointer_report(UINT8 out7[7])
+BOOL keyboard_latest_pointer_report(UINT8 out7[7])
 {
-    const pianokeyboard::KeyboardController &c = pianokeyboard::gController;
+    const keyboard::KeyboardController &c = keyboard::gController;
     if (!c.hasPointerReport) {
         return FALSE;
     }
     if (out7 != 0) {
-        pianokeyboard::CopyBytes(out7, c.lastPointer7, pianokeyboard::kPointerReportBytes);
+        keyboard::CopyBytes(out7, c.lastPointer7, keyboard::kPointerReportBytes);
     }
     return TRUE;
 }
 
-VOID piano_keyboard_stats(KeyboardStats *out)
+VOID keyboard_stats(KeyboardStats *out)
 {
     if (out != 0) {
-        *out = pianokeyboard::gController.stats;
+        *out = keyboard::gController.stats;
     }
 }
 

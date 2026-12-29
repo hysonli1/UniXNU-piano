@@ -7,8 +7,8 @@
  * non-owning reference to caller-owned firmware; it performs no allocation of its own.
  */
 #pragma once
-#ifndef PIANO_TOUCH_XNU_H
-#define PIANO_TOUCH_XNU_H
+#ifndef TOUCH_XNU_H
+#define TOUCH_XNU_H
 
 #include <IOKit/IOService.h>
 #include "types.h"
@@ -25,8 +25,8 @@ struct TouchXnuWindow {
     UINT32 size;
 };
 
-class PianoTouchService : public IOService {
-    OSDeclareDefaultStructors(PianoTouchService)
+class TouchService : public IOService {
+    OSDeclareDefaultStructors(TouchService)
 public:
     IOService *probe(IOService *provider, SInt32 *score) override;
     bool start(IOService *provider) override;
@@ -65,9 +65,9 @@ private:
     const FirmwareReader *firmwareReader_ = nullptr;
     bool hasFirmwareSha_ = false;
     UINT8 firmwareSha_[SHA256_BYTES] = {};
-    UINT8 latestReport_[piano_touch::kScreenReportBytes] = {};
+    UINT8 latestReport_[touch::kScreenReportBytes] = {};
     UINT32 latestReportLength_ = 0u;
     bool started_ = false;
 };
 
-#endif /* PIANO_TOUCH_XNU_H */
+#endif /* TOUCH_XNU_H */

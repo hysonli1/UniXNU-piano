@@ -16,8 +16,8 @@
  * Zero IOKit, zero heap, zero floating-point, zero static constructors.
  */
 #pragma once
-#ifndef PIANO_BUTTONS_HW_ADAPTER_H
-#define PIANO_BUTTONS_HW_ADAPTER_H
+#ifndef BUTTONS_HW_ADAPTER_H
+#define BUTTONS_HW_ADAPTER_H
 
 #include "types.h"
 #include "ButtonsDriver.h"
@@ -27,7 +27,7 @@
 #include "arbiter/QcomBusArbiter.h"
 #include "time/ArchTimer.h"
 
-namespace piano_buttons {
+namespace buttons {
 
 inline constexpr UINT32 kArbiterOwnerTag = QCOM_ARBITER_TAG('B', 'T', 'N', 'S');
 inline constexpr UINT32 kDefaultStableTries = QCOM_SPMI_DEFAULT_RETRIES;
@@ -137,6 +137,6 @@ private:
     BOOL                  bound_;
 };
 
-} /* namespace piano_buttons */
+} /* namespace buttons */
 
-#endif /* PIANO_BUTTONS_HW_ADAPTER_H */
+#endif /* BUTTONS_HW_ADAPTER_H */

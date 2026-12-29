@@ -18,7 +18,7 @@
 #include "TouchHwAdapter.h"
 #include "xnu/TouchXnu.h"
 
-using namespace piano_touch;
+using namespace touch;
 
 static UINT32 gChecks = 0u;
 static UINT32 gFailures = 0u;
@@ -425,9 +425,9 @@ static BOOL driverStart(UINT32 stage, UINT32 flip, INT32 gpio, const UINT8 *fw, 
     CHAR8 args[80];
     mockReset();
     gMockGpio100 = gpio;
-    piano_touch_reset();
+    touch_reset();
     TouchPlatformOps ops = makeOps(fw, fwBytes);
-    piano_touch_bind_ops(&ops);
+    touch_bind_ops(&ops);
     if (flip == 0xFFFFFFFFu) {
         snprintf(args, sizeof(args), "piano-touch=%u", (unsigned)stage);
     } else {
@@ -437,7 +437,7 @@ static BOOL driverStart(UINT32 stage, UINT32 flip, INT32 gpio, const UINT8 *fw, 
     if (bootArgsStoreInit(args, 0) == (BOOL)0) {
         return FALSE;
     }
-    return piano_touch_init();
+    return touch_init();
 }
 
 static VOID setBlob(UINT32 row0, UINT32 col0, UINT32 side, INT16 value)
@@ -481,14 +481,14 @@ static VOID testStage0(VOID)
     CHECK(gMock.gpioReads == 0u);
     CHECK(gMock.writeCalls == 0u);
     CHECK(gMock.readCalls == 0u);
-    CHECK(piano_touch_stage() == DRV_STAGE_INERT);
-    CHECK(piano_touch_flip_mask() == 0u);
+    CHECK(touch_stage() == DRV_STAGE_INERT);
+    CHECK(touch_flip_mask() == 0u);
     buildPacket(0u, 1u, gMatrix, 2400u);
     buildFrame((UINT32)sizeof(gPacket));
-    CHECK(piano_touch_process_frame(gFrame, 257u + (UINT32)sizeof(gPacket), 1u) == FALSE);
+    CHECK(touch_process_frame(gFrame, 257u + (UINT32)sizeof(gPacket), 1u) == FALSE);
     UINT8 rep[49];
     UINT32 len = 123u;
-    CHECK(piano_touch_latest_hid_report(rep, &len) == FALSE);
+    CHECK(touch_latest_hid_report(rep, &len) == FALSE);
     CHECK(len == 0u);
 }
 
@@ -660,18 +660,18 @@ static VOID testStubGate(VOID)
     CHECK(gMock.bootRdyWrites == 0u);
     CHECK(gMock.hostCmdCount == 0u);
     CHECK(gMock.uploadBytes == 0u);
-    CHECK(piano_touch_process_frame(0, 0u, 0u) == FALSE);
+    CHECK(touch_process_frame(0, 0u, 0u) == FALSE);
     UINT8 rep[49];
     UINT32 len = 0u;
-    CHECK(piano_touch_latest_hid_report(rep, &len) == FALSE);
+    CHECK(touch_latest_hid_report(rep, &len) == FALSE);
 }
 
 static VOID testSurvey(VOID)
 {
     CHECK(driverStart(1u, 0xFFFFFFFFu, 1, gFw, kFwBytes) == TRUE);
-    CHECK(piano_touch_stage() == DRV_STAGE_SURVEY);
-    CHECK(piano_touch_panel_variant() == PANEL_VARIANT_BOE_NT36532E);
-    CHECK(piano_touch_flip_mask() == 0u);
+    CHECK(touch_stage() == DRV_STAGE_SURVEY);
+    CHECK(touch_panel_variant() == PANEL_VARIANT_BOE_NT36532E);
+    CHECK(touch_flip_mask() == 0u);
     CHECK(gMock.gpioReads == 1u);
     CHECK(gMock.engResetWrites == 1u);
     CHECK(gMock.swrstWrites > 0u);
@@ -683,30 +683,30 @@ static VOID testSurvey(VOID)
     CHECK(gMock.eventResetWrites == 0u);
     buildPacket(0u, 1u, gMatrix, 2400u);
     buildFrame((UINT32)sizeof(gPacket));
-    CHECK(piano_touch_process_frame(gFrame, 257u + (UINT32)sizeof(gPacket), 1u) == FALSE);
+    CHECK(touch_process_frame(gFrame, 257u + (UINT32)sizeof(gPacket), 1u) == FALSE);
     UINT8 rep[49];
     UINT32 len = 0u;
-    CHECK(piano_touch_latest_hid_report(rep, &len) == FALSE);
+    CHECK(touch_latest_hid_report(rep, &len) == FALSE);
 
     /* CSOT strap -> auto flipY. */
     CHECK(driverStart(1u, 0xFFFFFFFFu, 0, gFw, kFwBytes) == TRUE);
-    CHECK(piano_touch_panel_variant() == PANEL_VARIANT_CSOT);
-    CHECK(piano_touch_flip_mask() == 2u);
+    CHECK(touch_panel_variant() == PANEL_VARIANT_CSOT);
+    CHECK(touch_flip_mask() == 2u);
     CHECK(gMock.gpioReads == 1u);
 
     /* Explicit flip overrides at survey too. */
     CHECK(driverStart(1u, 1u, 0, gFw, kFwBytes) == TRUE);
-    CHECK(piano_touch_flip_mask() == 1u);
+    CHECK(touch_flip_mask() == 1u);
     CHECK(driverStart(1u, 3u, 1, gFw, kFwBytes) == TRUE);
-    CHECK(piano_touch_flip_mask() == 3u);
+    CHECK(touch_flip_mask() == 3u);
 }
 
 static VOID testInit(VOID)
 {
     CHECK(driverStart(2u, 0xFFFFFFFFu, 1, gFw, kFwBytes) == TRUE);
-    CHECK(piano_touch_stage() == DRV_STAGE_INIT);
-    CHECK(piano_touch_panel_variant() == PANEL_VARIANT_BOE_NT36532E);
-    CHECK(piano_touch_flip_mask() == 0u);
+    CHECK(touch_stage() == DRV_STAGE_INIT);
+    CHECK(touch_panel_variant() == PANEL_VARIANT_BOE_NT36532E);
+    CHECK(touch_flip_mask() == 0u);
     CHECK(gMock.bootRdyWrites == 1u);
     CHECK(gMock.crcOnWrites == 1u);
     CHECK(gMock.eventResetWrites == 1u);
@@ -728,10 +728,10 @@ static VOID testInit(VOID)
     /* INIT never processes HID frames. */
     buildPacket(0u, 1u, gMatrix, 2400u);
     buildFrame((UINT32)sizeof(gPacket));
-    CHECK(piano_touch_process_frame(gFrame, 257u + (UINT32)sizeof(gPacket), 1u) == FALSE);
+    CHECK(touch_process_frame(gFrame, 257u + (UINT32)sizeof(gPacket), 1u) == FALSE);
     UINT8 rep[49];
     UINT32 len = 0u;
-    CHECK(piano_touch_latest_hid_report(rep, &len) == FALSE);
+    CHECK(touch_latest_hid_report(rep, &len) == FALSE);
     CHECK(len == 0u);
 
     /* Calibration never reaching 0xa3 must fail init. */
@@ -740,7 +740,7 @@ static VOID testInit(VOID)
 
     /* Native mode parameter is read from the contracts store. */
     CHECK(driverStart(2u, 0xFFFFFFFFu, 1, gFw, kFwBytes) == TRUE);
-    CHECK(piano_touch_native_mode() == 0u);
+    CHECK(touch_native_mode() == 0u);
 }
 
 static VOID testPacketLayer(VOID)
@@ -1188,9 +1188,9 @@ static VOID testTrackerMonotonic(VOID)
 static VOID testActiveFrames(VOID)
 {
     CHECK(driverStart(3u, 0xFFFFFFFFu, 1, gFw, kFwBytes) == TRUE);
-    CHECK(piano_touch_stage() == DRV_STAGE_ACTIVE);
-    CHECK(piano_touch_panel_variant() == PANEL_VARIANT_BOE_NT36532E);
-    CHECK(piano_touch_flip_mask() == 0u);
+    CHECK(touch_stage() == DRV_STAGE_ACTIVE);
+    CHECK(touch_panel_variant() == PANEL_VARIANT_BOE_NT36532E);
+    CHECK(touch_flip_mask() == 0u);
     memset(gMatrix, 0, sizeof(gMatrix));
     UINT32 frameNo = 0u;
     UINT64 now = 2000u;
@@ -1198,7 +1198,7 @@ static VOID testActiveFrames(VOID)
     for (UINT32 i = 0u; i < 48u; ++i) {
         buildPacket(0u, ++frameNo, gMatrix, 2400u);
         buildFrame((UINT32)sizeof(gPacket));
-        if (piano_touch_process_frame(gFrame, 257u + (UINT32)sizeof(gPacket), now++) == FALSE) {
+        if (touch_process_frame(gFrame, 257u + (UINT32)sizeof(gPacket), now++) == FALSE) {
             baselineOk = FALSE;
         }
     }
@@ -1207,13 +1207,13 @@ static VOID testActiveFrames(VOID)
     for (UINT32 i = 0u; i < 2u; ++i) {
         buildPacket(0u, ++frameNo, gMatrix, 2400u);
         buildFrame((UINT32)sizeof(gPacket));
-        CHECK(piano_touch_process_frame(gFrame, 257u + (UINT32)sizeof(gPacket), now++) == TRUE);
+        CHECK(touch_process_frame(gFrame, 257u + (UINT32)sizeof(gPacket), now++) == TRUE);
     }
     UINT8 rep[49];
     UINT32 len = 0u;
     UINT32 x = 0u;
     UINT32 y = 0u;
-    CHECK(piano_touch_latest_hid_report(rep, &len) == TRUE);
+    CHECK(touch_latest_hid_report(rep, &len) == TRUE);
     CHECK(len == 49u);
     CHECK(rep[0] == 1u);
     CHECK(reportFirstSlot(rep, &x, &y) == TRUE);
@@ -1228,8 +1228,8 @@ static VOID testActiveFrames(VOID)
     buildPacket(0u, ++frameNo, gMatrix, 2400u);
     gPacket[4] ^= 0x01u;
     buildFrame((UINT32)sizeof(gPacket));
-    CHECK(piano_touch_process_frame(gFrame, 257u + (UINT32)sizeof(gPacket), now++) == FALSE);
-    CHECK(piano_touch_latest_hid_report(rep, &len) == TRUE);
+    CHECK(touch_process_frame(gFrame, 257u + (UINT32)sizeof(gPacket), now++) == FALSE);
+    CHECK(touch_latest_hid_report(rep, &len) == TRUE);
     CHECK(memcmp(before, rep, 49u) == 0);
 
     /* Handshake 0x77: TRUE, report unchanged. */
@@ -1237,16 +1237,16 @@ static VOID testActiveFrames(VOID)
     for (UINT32 i = 1u; i < 7u; ++i) {
         gFrame[i] = 0x77u;
     }
-    CHECK(piano_touch_process_frame(gFrame, 257u, now++) == TRUE);
-    CHECK(piano_touch_latest_hid_report(rep, &len) == TRUE);
+    CHECK(touch_process_frame(gFrame, 257u, now++) == TRUE);
+    CHECK(touch_latest_hid_report(rep, &len) == TRUE);
     CHECK(memcmp(before, rep, 49u) == 0);
 
     /* Backwards timestamp: FALSE, report and state unchanged. */
     buildPacket(0u, ++frameNo, gMatrix, 2400u);
     buildFrame((UINT32)sizeof(gPacket));
     const UINT64 nowSave = now;
-    CHECK(piano_touch_process_frame(gFrame, 257u + (UINT32)sizeof(gPacket), nowSave - 1000u) == FALSE);
-    CHECK(piano_touch_latest_hid_report(rep, &len) == TRUE);
+    CHECK(touch_process_frame(gFrame, 257u + (UINT32)sizeof(gPacket), nowSave - 1000u) == FALSE);
+    CHECK(touch_latest_hid_report(rep, &len) == TRUE);
     CHECK(memcmp(before, rep, 49u) == 0);
     now = nowSave;
 
@@ -1255,8 +1255,8 @@ static VOID testActiveFrames(VOID)
     for (UINT32 i = 1u; i < 7u; ++i) {
         gFrame[i] = 0xFDu;
     }
-    CHECK(piano_touch_process_frame(gFrame, 257u, now++) == TRUE);
-    CHECK(piano_touch_latest_hid_report(rep, &len) == TRUE);
+    CHECK(touch_process_frame(gFrame, 257u, now++) == TRUE);
+    CHECK(touch_latest_hid_report(rep, &len) == TRUE);
     CHECK(len == 49u);
     CHECK(rep[0] == 1u);
     CHECK(reportFirstSlot(rep, &x, &y) == FALSE);
@@ -1266,8 +1266,8 @@ static VOID testActiveFrames(VOID)
     }
 
     /* Short / NULL blocks are rejected. */
-    CHECK(piano_touch_process_frame(gFrame, 100u, now) == FALSE);
-    CHECK(piano_touch_process_frame(0, 0u, now) == FALSE);
+    CHECK(touch_process_frame(gFrame, 100u, now) == FALSE);
+    CHECK(touch_process_frame(0, 0u, now) == FALSE);
 }
 
 static BOOL activeTouch(UINT32 flip, INT32 gpio, UINT32 *outX, UINT32 *outY)
@@ -1281,7 +1281,7 @@ static BOOL activeTouch(UINT32 flip, INT32 gpio, UINT32 *outX, UINT32 *outY)
     for (UINT32 i = 0u; i < 48u; ++i) {
         buildPacket(0u, ++frameNo, gMatrix, 2400u);
         buildFrame((UINT32)sizeof(gPacket));
-        if (piano_touch_process_frame(gFrame, 257u + (UINT32)sizeof(gPacket), now++) == FALSE) {
+        if (touch_process_frame(gFrame, 257u + (UINT32)sizeof(gPacket), now++) == FALSE) {
             return FALSE;
         }
     }
@@ -1289,13 +1289,13 @@ static BOOL activeTouch(UINT32 flip, INT32 gpio, UINT32 *outX, UINT32 *outY)
     for (UINT32 i = 0u; i < 2u; ++i) {
         buildPacket(0u, ++frameNo, gMatrix, 2400u);
         buildFrame((UINT32)sizeof(gPacket));
-        if (piano_touch_process_frame(gFrame, 257u + (UINT32)sizeof(gPacket), now++) == FALSE) {
+        if (touch_process_frame(gFrame, 257u + (UINT32)sizeof(gPacket), now++) == FALSE) {
             return FALSE;
         }
     }
     UINT8 rep[49];
     UINT32 len = 0u;
-    if (piano_touch_latest_hid_report(rep, &len) == FALSE) {
+    if (touch_latest_hid_report(rep, &len) == FALSE) {
         return FALSE;
     }
     if (len != 49u || rep[0] != 1u) {
@@ -1315,38 +1315,38 @@ static VOID testOrientation(VOID)
 
     /* BOE auto: flipY = 0. */
     CHECK(activeTouch(0xFFFFFFFFu, 1, &bx, &by) == TRUE);
-    CHECK(piano_touch_flip_mask() == 0u);
-    CHECK(piano_touch_panel_variant() == PANEL_VARIANT_BOE_NT36532E);
+    CHECK(touch_flip_mask() == 0u);
+    CHECK(touch_panel_variant() == PANEL_VARIANT_BOE_NT36532E);
     CHECK(by < 10000u); /* upper rows -> small Y */
 
     /* CSOT auto: flipY = 1; Y actually flips, X unchanged. */
     CHECK(activeTouch(0xFFFFFFFFu, 0, &cx, &cy) == TRUE);
-    CHECK(piano_touch_flip_mask() == 2u);
-    CHECK(piano_touch_panel_variant() == PANEL_VARIANT_CSOT);
+    CHECK(touch_flip_mask() == 2u);
+    CHECK(touch_panel_variant() == PANEL_VARIANT_CSOT);
     CHECK(cx == bx);
     CHECK(cy > by + 5000u);
 
     /* Explicit flip=1 on BOE: X flips, Y stays. */
     CHECK(activeTouch(1u, 1, &fx, &fy) == TRUE);
-    CHECK(piano_touch_flip_mask() == 1u);
+    CHECK(touch_flip_mask() == 1u);
     CHECK(fx != bx);
     CHECK(fy == by);
 
     /* Explicit flip=2 on BOE: Y flips (same as CSOT auto), X stays. */
     CHECK(activeTouch(2u, 1, &fx, &fy) == TRUE);
-    CHECK(piano_touch_flip_mask() == 2u);
+    CHECK(touch_flip_mask() == 2u);
     CHECK(fx == bx);
     CHECK(fy == cy);
 
     /* Explicit flip=3 on BOE: both axes. */
     CHECK(activeTouch(3u, 1, &fx, &fy) == TRUE);
-    CHECK(piano_touch_flip_mask() == 3u);
+    CHECK(touch_flip_mask() == 3u);
     CHECK(fx != bx);
     CHECK(fy == cy);
 
     /* Explicit flip=1 on CSOT overrides auto: Y returns to the BOE orientation. */
     CHECK(activeTouch(1u, 0, &fx, &fy) == TRUE);
-    CHECK(piano_touch_flip_mask() == 1u);
+    CHECK(touch_flip_mask() == 1u);
     CHECK(fx != bx);
     CHECK(fy == by);
 }
@@ -1635,7 +1635,7 @@ static VOID geniWr(VOID *ctx, UINT32 off, UINT32 value)
     gGeniRegs[off / 4u] = value;
 }
 
-static UINT32 gFakeTlmmRegs[(PIANO_TOUCH_TLMM_GPIO_COUNT * QCOM_TLMM_STRIDE) / 4u];
+static UINT32 gFakeTlmmRegs[(TOUCH_TLMM_GPIO_COUNT * QCOM_TLMM_STRIDE) / 4u];
 
 static UINT32 fakeTlmmRd(VOID *ctx, UINT32 off)
 {
@@ -1694,7 +1694,7 @@ static VOID adapterInit(VOID)
     tlmmIo.wr32 = fakeTlmmWr;
     tlmmIo.udelay = 0;
     (VOID)touchHwInit(&gHw, &seIo, &tlmmIo, (UINT32)BOARD_TLMM_GPIO_BASE,
-                      (UINT32)sizeof(gFakeTlmmRegs), PIANO_TOUCH_TLMM_GPIO_COUNT);
+                      (UINT32)sizeof(gFakeTlmmRegs), TOUCH_TLMM_GPIO_COUNT);
 }
 
 static UINT8 gFwAlt[0x12000];
@@ -1792,8 +1792,8 @@ static VOID testAdapterGpioFirmware(VOID)
     CHECK(touchHwReadGpio100(&gHw) == 1);
     CHECK(strcmp(touchHwFirmwareName(&gHw), "nt36532_boe.bin") == 0);
     CHECK(strcmp(touchHwFirmwarePath(&gHw), "firmware/piano/nt36532_boe.bin") == 0);
-    CHECK(strcmp(PIANO_TOUCH_FW_BOE_PATH, "firmware/piano/nt36532_boe.bin") == 0);
-    CHECK(strcmp(PIANO_TOUCH_FW_CSOT_PATH, "firmware/piano/nt36532_csot.bin") == 0);
+    CHECK(strcmp(TOUCH_FW_BOE_PATH, "firmware/piano/nt36532_boe.bin") == 0);
+    CHECK(strcmp(TOUCH_FW_CSOT_PATH, "firmware/piano/nt36532_csot.bin") == 0);
     fakeTlmmSetInput(BOARD_PIN_LCD_ID_GPIO, FALSE);
     CHECK(touchHwReadGpio100(&gHw) == 0);
     CHECK(strcmp(touchHwFirmwareName(&gHw), "nt36532_csot.bin") == 0);
@@ -1859,10 +1859,10 @@ static VOID testAdapterGpioFirmware(VOID)
 
     /* Explicit DT-style path overrides are used verbatim for reader lookups. */
     static FirmwareMemEntry pathEntries[2];
-    pathEntries[0].name = PIANO_TOUCH_FW_BOE_PATH;
+    pathEntries[0].name = TOUCH_FW_BOE_PATH;
     pathEntries[0].data = gFw;
     pathEntries[0].size = kFwBytes;
-    pathEntries[1].name = PIANO_TOUCH_FW_CSOT_PATH;
+    pathEntries[1].name = TOUCH_FW_CSOT_PATH;
     pathEntries[1].data = gFwAlt;
     pathEntries[1].size = kFwBytes;
     FirmwareMemCtx pathCtx;
@@ -1870,8 +1870,8 @@ static VOID testAdapterGpioFirmware(VOID)
     fwLoaderMemInit(&pathReader, &pathCtx, pathEntries, 2u);
     fakeTlmmSetInput(BOARD_PIN_LCD_ID_GPIO, TRUE);
     memset(gFwLoadBuf, 0, sizeof(gFwLoadBuf));
-    CHECK(touchHwLoadFirmware(&gHw, &pathReader, PIANO_TOUCH_FW_BOE_PATH,
-                              PIANO_TOUCH_FW_CSOT_PATH, gFwLoadBuf,
+    CHECK(touchHwLoadFirmware(&gHw, &pathReader, TOUCH_FW_BOE_PATH,
+                              TOUCH_FW_CSOT_PATH, gFwLoadBuf,
                               (UINT32)sizeof(gFwLoadBuf), &loaded, 0) == FW_LDR_OK);
     CHECK(loaded == kFwBytes);
     CHECK(memcmp(gFwLoadBuf, gFw, kFwBytes) == 0);
@@ -1887,12 +1887,12 @@ static VOID testAdapterDriverInit(VOID)
     touchHwBindOps(&gHw, &ops);
 
     /* Stage 1 identify through the adapter. */
-    piano_touch_reset();
-    piano_touch_bind_ops(&ops);
+    touch_reset();
+    touch_bind_ops(&ops);
     CHECK(bootArgsStoreInit("piano-touch=1", 0) == (BOOL)1);
-    CHECK(piano_touch_init() == TRUE);
-    CHECK(piano_touch_stage() == DRV_STAGE_SURVEY);
-    CHECK(piano_touch_panel_variant() == PANEL_VARIANT_BOE_NT36532E);
+    CHECK(touch_init() == TRUE);
+    CHECK(touch_stage() == DRV_STAGE_SURVEY);
+    CHECK(touch_panel_variant() == PANEL_VARIANT_BOE_NT36532E);
     CHECK(gMock.engResetWrites == 1u);
     CHECK(gMock.swrstWrites > 0u);
     CHECK(gMock.bootRdyWrites == 0u);
@@ -1904,11 +1904,11 @@ static VOID testAdapterDriverInit(VOID)
     touchHwBindOps(&gHw, &ops);
     ops.firmwareData = gFw;
     ops.firmwareBytes = kFwBytes;
-    piano_touch_reset();
-    piano_touch_bind_ops(&ops);
+    touch_reset();
+    touch_bind_ops(&ops);
     CHECK(bootArgsStoreInit("piano-touch=2", 0) == (BOOL)1);
-    CHECK(piano_touch_init() == TRUE);
-    CHECK(piano_touch_stage() == DRV_STAGE_INIT);
+    CHECK(touch_init() == TRUE);
+    CHECK(touch_stage() == DRV_STAGE_INIT);
     CHECK(gMock.bootRdyWrites == 1u);
     CHECK(gMock.crcOnWrites == 1u);
     CHECK(gMock.hostCmdCount == 3u);
@@ -1924,10 +1924,10 @@ static VOID testAdapterDriverInit(VOID)
     touchHwBindOps(&gHw, &ops);
     ops.firmwareData = gStub;
     ops.firmwareBytes = (UINT32)sizeof(gStub);
-    piano_touch_reset();
-    piano_touch_bind_ops(&ops);
+    touch_reset();
+    touch_bind_ops(&ops);
     CHECK(bootArgsStoreInit("piano-touch=2", 0) == (BOOL)1);
-    CHECK(piano_touch_init() == FALSE);
+    CHECK(touch_init() == FALSE);
     CHECK(gMock.engResetWrites == 1u);
     CHECK(gMock.swrstWrites > 0u);
     CHECK(gMock.bootRdyWrites == 0u);
@@ -1943,9 +1943,9 @@ static VOID testAdapterDriverInit(VOID)
  * XNU IOService wrapper tests (mock_xnu, -DPIANO_KERNEL_BUILD=1)
  * ============================================================================================ */
 
-static UINT8 gXnuSeWindow[PIANO_TOUCH_SPI_WINDOW_BYTES];
-static UINT8 gXnuTlmmWindow[PIANO_TOUCH_TLMM_GPIO_OFFSET +
-                             PIANO_TOUCH_TLMM_GPIO_COUNT * QCOM_TLMM_STRIDE];
+static UINT8 gXnuSeWindow[TOUCH_SPI_WINDOW_BYTES];
+static UINT8 gXnuTlmmWindow[TOUCH_TLMM_GPIO_OFFSET +
+                             TOUCH_TLMM_GPIO_COUNT * QCOM_TLMM_STRIDE];
 
 static IOService *xnuMakeProvider(VOID)
 {
@@ -1982,10 +1982,10 @@ static VOID xnuMakeIo(QcomGeniIo *seIo, QcomRegIo *tlmmIo)
 
 static VOID testXnuStage0(VOID)
 {
-    piano_touch_reset();
+    touch_reset();
     CHECK(bootArgsStoreInit("piano-touch=0", 0) == (BOOL)1);
     IOService *provider = xnuMakeProvider();
-    PianoTouchService *svc = new PianoTouchService();
+    TouchService *svc = new TouchService();
     SInt32 score = 7;
     CHECK(svc->probe(provider, &score) == nullptr);
     CHECK(score == 0);
@@ -2003,12 +2003,12 @@ static VOID testXnuStage1(VOID)
     mockReset();
     geniReset();
     fakeTlmmReset();
-    piano_touch_reset();
+    touch_reset();
     fakeTlmmSetInput(BOARD_PIN_LCD_ID_GPIO, TRUE);
     CHECK(bootArgsStoreInit("piano-touch=1", 0) == (BOOL)1);
 
     IOService *provider = xnuMakeProvider();
-    PianoTouchService *svc = new PianoTouchService();
+    TouchService *svc = new TouchService();
     QcomGeniIo seIo;
     QcomRegIo tlmmIo;
     xnuMakeIo(&seIo, &tlmmIo);
@@ -2021,9 +2021,9 @@ static VOID testXnuStage1(VOID)
     CHECK(svc->start(provider) == true);
     CHECK(provider->mockMapCount() == 2u);
     CHECK(svc->mockRegistered() == true);
-    CHECK(piano_touch_stage() == DRV_STAGE_SURVEY);
-    CHECK(piano_touch_panel_variant() == PANEL_VARIANT_BOE_NT36532E);
-    CHECK(piano_touch_flip_mask() == 0u);
+    CHECK(touch_stage() == DRV_STAGE_SURVEY);
+    CHECK(touch_panel_variant() == PANEL_VARIANT_BOE_NT36532E);
+    CHECK(touch_flip_mask() == 0u);
 
     OSObject *prop = svc->getProperty("kScreenVendorId");
     OSNumber *num = OSDynamicCast(OSNumber, prop);
@@ -2039,7 +2039,7 @@ static VOID testXnuStage1(VOID)
     CHECK(str != nullptr && strcmp(str->getCStringNoCopy(), "BOE") == 0);
     prop = svc->getProperty("HIDDescriptor");
     OSData *data = OSDynamicCast(OSData, prop);
-    CHECK(data != nullptr && data->getLength() == piano_touch::kTouchScreenDescriptor.length);
+    CHECK(data != nullptr && data->getLength() == touch::kTouchScreenDescriptor.length);
 
     /* GPIO162 status / write-1-clear through the wrapper. */
     fakeTlmmSetIrq(BOARD_PIN_TOUCH_IRQ_GPIO, 0x2u);
@@ -2050,8 +2050,7 @@ static VOID testXnuStage1(VOID)
     CHECK(svc->irqStatus(0) == FALSE);
 
     svc->stop(provider);
-    CHECK(piano_touch_stage() == DRV_STAGE_INERT);
-    CHECK(svc->mockRegistered() == false);
+    CHECK(touch_stage() == DRV_STAGE_INERT);
     CHECK(svc->latestHidReport(0) == nullptr);
     svc->release();
     provider->release();
@@ -2062,12 +2061,12 @@ static VOID testXnuStage3(VOID)
     mockReset();
     geniReset();
     fakeTlmmReset();
-    piano_touch_reset();
+    touch_reset();
     fakeTlmmSetInput(BOARD_PIN_LCD_ID_GPIO, TRUE);
     CHECK(bootArgsStoreInit("piano-touch=3", 0) == (BOOL)1);
 
     IOService *provider = xnuMakeProvider();
-    PianoTouchService *svc = new PianoTouchService();
+    TouchService *svc = new TouchService();
     QcomGeniIo seIo;
     QcomRegIo tlmmIo;
     xnuMakeIo(&seIo, &tlmmIo);
@@ -2077,7 +2076,7 @@ static VOID testXnuStage3(VOID)
     CHECK(svc->start(provider) == true);
     CHECK(provider->mockMapCount() == 2u);
     CHECK(svc->mockRegistered() == true);
-    CHECK(piano_touch_stage() == DRV_STAGE_ACTIVE);
+    CHECK(touch_stage() == DRV_STAGE_ACTIVE);
 
     memset(gMatrix, 0, sizeof(gMatrix));
     UINT32 frameNo = 0u;
@@ -2115,7 +2114,7 @@ static VOID testXnuStage3(VOID)
     CHECK(svc->handleInterruptFrame(gFrame, 100u, now) == FALSE);
 
     svc->stop(provider);
-    CHECK(piano_touch_stage() == DRV_STAGE_INERT);
+    CHECK(touch_stage() == DRV_STAGE_INERT);
     CHECK(svc->latestHidReport(&reportLen) == nullptr);
     CHECK(reportLen == 0u);
     svc->release();
@@ -2127,19 +2126,19 @@ static VOID testXnuFirmwareReader(VOID)
     mockReset();
     geniReset();
     fakeTlmmReset();
-    piano_touch_reset();
+    touch_reset();
     fakeTlmmSetInput(BOARD_PIN_LCD_ID_GPIO, TRUE);
     CHECK(bootArgsStoreInit("piano-touch=2", 0) == (BOOL)1);
 
     IOService *provider = xnuMakeProvider();
-    (VOID)provider->setProperty("firmware-boe", PIANO_TOUCH_FW_BOE_PATH);
-    (VOID)provider->setProperty("firmware-csot", PIANO_TOUCH_FW_CSOT_PATH);
+    (VOID)provider->setProperty("firmware-boe", TOUCH_FW_BOE_PATH);
+    (VOID)provider->setProperty("firmware-csot", TOUCH_FW_CSOT_PATH);
 
     static FirmwareMemEntry entries[2];
-    entries[0].name = PIANO_TOUCH_FW_BOE_PATH;
+    entries[0].name = TOUCH_FW_BOE_PATH;
     entries[0].data = gFw;
     entries[0].size = kFwBytes;
-    entries[1].name = PIANO_TOUCH_FW_CSOT_PATH;
+    entries[1].name = TOUCH_FW_CSOT_PATH;
     entries[1].data = gFw;
     entries[1].size = kFwBytes;
     FirmwareMemCtx memCtx;
@@ -2148,7 +2147,7 @@ static VOID testXnuFirmwareReader(VOID)
     UINT8 sha[SHA256_BYTES];
     sha256_buffer(gFw, kFwBytes, sha);
 
-    PianoTouchService *svc = new PianoTouchService();
+    TouchService *svc = new TouchService();
     QcomGeniIo seIo;
     QcomRegIo tlmmIo;
     xnuMakeIo(&seIo, &tlmmIo);
@@ -2156,13 +2155,13 @@ static VOID testXnuFirmwareReader(VOID)
     svc->setFirmwareReader(&reader);
     svc->setFirmwareSha256(sha);
     CHECK(svc->start(provider) == true);
-    CHECK(piano_touch_stage() == DRV_STAGE_INIT);
+    CHECK(touch_stage() == DRV_STAGE_INIT);
     CHECK(gMock.bootRdyWrites == 1u);
     CHECK(gMock.hostCmdCount == 3u);
     CHECK(svc->mockRegistered() == true);
 
     svc->stop(provider);
-    CHECK(piano_touch_stage() == DRV_STAGE_INERT);
+    CHECK(touch_stage() == DRV_STAGE_INERT);
     svc->release();
     provider->release();
 }

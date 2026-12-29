@@ -1901,6 +1901,10 @@ static VOID UsbM31Delay(VOID *ctx, UINT32 us)
 
 static void test_usb(void)
 {
+    CHECK(QCOM_USB_DWC3_GSBUSCFG0 == 0x0C100u);
+    CHECK(QCOM_USB_DWC3_GCTL == 0x0C110u);
+    CHECK(QCOM_USB_DWC3_GSTS == 0x0C118u);
+    CHECK(QCOM_USB_DWC3_GSNPSID == 0x0C120u);
     gUsbRegs.assign(0x100000u / 4u, 0u);
     gUsbRegs[QCOM_USB_DWC3_GSNPSID / 4u] = QCOM_SOC_USB0_DWC3_CORE_ID;
     gUsbRegs[QCOM_USB_QSCRATCH_GENERAL_CFG / 4u] = 0xFFFFFFFFu;
@@ -2401,7 +2405,7 @@ static VOID test_bus_arbiter(void)
 static UINT32 gIrqAttachedSpi = 0u;
 static UINT32 gIrqDisabledSpi = 0u;
 static UINT32 gIrqHits[4] = { 0u, 0u, 0u, 0u };
-static INT32  MockAttachSpi(VOID *, UINT32 spi, PianoIrqHandlerFn, VOID *) { gIrqAttachedSpi = spi; return QCOM_OK; }
+static INT32  MockAttachSpi(VOID *, UINT32 spi, QcomIrqHandlerFn, VOID *) { gIrqAttachedSpi = spi; return QCOM_OK; }
 static VOID   MockDisableSpi(VOID *, UINT32 spi) { gIrqDisabledSpi = spi; }
 static VOID   MockIrqHandler(VOID *ctx, UINT32) { *static_cast<UINT32 *>(ctx) += 1u; }
 
@@ -2421,39 +2425,39 @@ static VOID test_irq_demux(void)
     gIrqAttachedSpi = 0u;
     gIrqDisabledSpi = 0u;
     gIrqHits[0] = gIrqHits[1] = gIrqHits[2] = 0u;
-    PianoIrqHostOps ops = { 0, MockAttachSpi, MockDisableSpi, 0 };
-    PianoIrqLine line;
-    pianoIrqLineInit(&line, 265u, 3u, 100u, &ops);
-    CHECK(pianoIrqLineAttach(&line, MockIrqHandler, &gIrqHits[0]) == QCOM_OK);
+    QcomIrqHostOps ops = { 0, MockAttachSpi, MockDisableSpi, 0 };
+    QcomIrqLine line;
+    qcomIrqLineInit(&line, 265u, 3u, 100u, &ops);
+    CHECK(qcomIrqLineAttach(&line, MockIrqHandler, &gIrqHits[0]) == QCOM_OK);
     CHECK(gIrqAttachedSpi == 265u);
-    CHECK(pianoIrqLineFire(&line, 10u) != (BOOL)0);
-    CHECK(pianoIrqLineFire(&line, 20u) != (BOOL)0);
-    CHECK(pianoIrqLineFire(&line, 30u) != (BOOL)0);
+    CHECK(qcomIrqLineFire(&line, 10u) != (BOOL)0);
+    CHECK(qcomIrqLineFire(&line, 20u) != (BOOL)0);
+    CHECK(qcomIrqLineFire(&line, 30u) != (BOOL)0);
     CHECK(gIrqHits[0] == 3u && !line.stormTripped);
-    CHECK(pianoIrqLineFire(&line, 40u) == (BOOL)0);
+    CHECK(qcomIrqLineFire(&line, 40u) == (BOOL)0);
     CHECK(line.stormTripped && gIrqDisabledSpi == 265u);
-    CHECK(pianoIrqLineFire(&line, 500u) == (BOOL)0);
+    CHECK(qcomIrqLineFire(&line, 500u) == (BOOL)0);
 
     /* TLMM SPI 208 multi-pin demux dispatches only registered pins with status != 0. */
     gMuxTlmmRegs.assign((220u * 0x1000u) / 4u, 0u);
     QcomRegIo tio = { 0, MuxTlmmRd, MuxTlmmWr, 0 };
     QcomTlmm tlmm;
     CHECK(qcomTlmmInit(&tlmm, &tio, 0u, 220u * 0x1000u, 220u) == QCOM_OK);
-    PianoTlmmIrqMux mux;
-    pianoIrqTlmmInit(&mux, 4u, 100u, &ops);
-    CHECK(pianoIrqTlmmRegister(&mux, 40u, MockIrqHandler, &gIrqHits[1]) == QCOM_OK);
-    CHECK(pianoIrqTlmmRegister(&mux, 162u, MockIrqHandler, &gIrqHits[2]) == QCOM_OK);
-    CHECK(pianoIrqTlmmRegister(&mux, 40u, MockIrqHandler, &gIrqHits[1]) == QCOM_ERR_BUSY);
+    QcomTlmmIrqMux mux;
+    qcomIrqTlmmInit(&mux, 4u, 100u, &ops);
+    CHECK(qcomIrqTlmmRegister(&mux, 40u, MockIrqHandler, &gIrqHits[1]) == QCOM_OK);
+    CHECK(qcomIrqTlmmRegister(&mux, 162u, MockIrqHandler, &gIrqHits[2]) == QCOM_OK);
+    CHECK(qcomIrqTlmmRegister(&mux, 40u, MockIrqHandler, &gIrqHits[1]) == QCOM_ERR_BUSY);
     gMuxTlmmRegs[(40u * 0x1000u + QCOM_TLMM_REG_INTR_STATUS) / 4u] = 1u;
     gMuxTlmmRegs[(99u * 0x1000u + QCOM_TLMM_REG_INTR_STATUS) / 4u] = 1u; /* unregistered */
-    CHECK(pianoIrqTlmmDispatch(&mux, &tlmm, 10u) == 1u);
+    CHECK(qcomIrqTlmmDispatch(&mux, &tlmm, 10u) == 1u);
     CHECK(gIrqHits[1] == 1u && gIrqHits[2] == 0u);
     CHECK(gMuxTlmmRegs[(40u * 0x1000u + QCOM_TLMM_REG_INTR_STATUS) / 4u] == 0u);
     gMuxTlmmRegs[(162u * 0x1000u + QCOM_TLMM_REG_INTR_STATUS) / 4u] = 1u;
-    CHECK(pianoIrqTlmmDispatch(&mux, &tlmm, 20u) == 1u);
+    CHECK(qcomIrqTlmmDispatch(&mux, &tlmm, 20u) == 1u);
     CHECK(gIrqHits[2] == 1u);
-    CHECK(pianoIrqTlmmUnregister(&mux, 40u) == QCOM_OK);
-    CHECK(pianoIrqTlmmUnregister(&mux, 40u) == QCOM_ERR_NODEV);
+    CHECK(qcomIrqTlmmUnregister(&mux, 40u) == QCOM_OK);
+    CHECK(qcomIrqTlmmUnregister(&mux, 40u) == QCOM_ERR_NODEV);
 }
 
 /* ============================================================================================

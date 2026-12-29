@@ -11,8 +11,8 @@ read -r -d '' HOST_TEST_C11_PROBE <<'PROBE' || true
 #include "types.h"
 #include "PowerBatteryDriver.h"
 _Static_assert(DRV_STAGE_INERT == 0 && DRV_STAGE_ACTIVE == 3, "stage ladder 0..3");
-_Static_assert(PIANO_POWER_PACK_COUNT == 2u, "dual-pack battery");
-int piano_power_c11_probe(void) {
+_Static_assert(POWER_PACK_COUNT == 2u, "dual-pack battery");
+int power_battery_c11_probe(void) {
     PowerBatteryBusOps ops = { 0, 0, 0, 0, 0, 0, 0, 0, 0 };
     return (int)(sizeof(ops) + (size_t)FEATURE_SW_POWER +
                  (size_t)FEATURE_PARAM_POWER_CHARGE_LIMIT);
@@ -24,7 +24,7 @@ read -r -d '' HOST_TEST_CXX_PROBE <<'PROBE' || true
 #include "Bq27z561Protocol.h"
 #include "Sc8541Safety.h"
 #include "PowerBatteryHwAdapter.h"
-using namespace pianopower;
+using namespace powerbattery;
 static_assert(kBq27I2cAddr == BOARD_I2C_ADDR_BQ27Z561 &&
               kSc8541I2cAddr == BOARD_I2C_ADDR_SC8541, "I2C addresses");
 static_assert(kPackDesignCapMah == 4620u && kCombinedDesignCapMah == 9240u,
@@ -33,7 +33,7 @@ static_assert(kThermalColdGuardDeciC == 150 && kThermalHotGuardDeciC == 450,
               "thermal guard thresholds");
 static_assert(kPowerArbiterOwnerTag == QCOM_ARBITER_TAG('P', 'W', 'R', 'B'),
               "arbiter owner tag");
-int piano_power_cxx_probe(void) {
+int power_battery_cxx_probe(void) {
     return (int)(kBq27I2cAddr + kSc8541I2cAddr + (isReadOnlyGaugeCommand(0x08u) ? 1u : 0u));
 }
 PROBE

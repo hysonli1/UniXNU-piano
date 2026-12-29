@@ -14,9 +14,9 @@ INCS        := . core/Common core/Contracts core/Board soc/Qcom
 IQUOTES     := .
 SRCS        := PowerBatteryDriver.cpp PowerBatteryHwAdapter.cpp
 KERNEL_SRCS := xnu/PowerBatteryXnu.cpp
-EXPORTS := piano_power_init piano_power_reset piano_power_bind_ops \
-           piano_power_stage piano_power_poll piano_power_get_battery \
-           piano_power_get_safety piano_power_get_spmi_survey \
-           piano_power_get_gpio_survey piano_power_get_telemetry \
-           piano_power_set_charge_limit piano_power_get_charge_limit
+EXPORTS := power_battery_init power_battery_reset power_battery_bind_ops \
+           power_battery_stage power_battery_poll power_battery_get_battery \
+           power_battery_get_safety power_battery_get_spmi_survey \
+           power_battery_get_gpio_survey power_battery_get_telemetry \
+           power_battery_set_charge_limit power_battery_get_charge_limit
 include $(BUILD_MODULE)

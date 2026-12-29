@@ -17,7 +17,7 @@
 #include "types.h"
 #include "BacklightHwAdapter.h"
 
-namespace pianobacklight {
+namespace backlight {
 
 namespace {
 
@@ -279,4 +279,4 @@ VOID HwAdapter::TlmmWrite(VOID *ctx, UINT32 offset, UINT32 value)
     self->tlmmWrites_++;
 }
 
-} /* namespace pianobacklight */
+} /* namespace backlight */

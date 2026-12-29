@@ -11,11 +11,13 @@
  *   cvp   (PAS 26) 0x9CB00000 + 0x00700000  EVASS / CVP (pas-id 0x1A)
  *   cdsp  (PAS 18) 0x9D200000 + 0x01900000  cdsp.mdt / cdsp_dtb.mdt
  *   soccp (PAS 51) 0x9EC00000 + 0x00180000  soccp.mbn
- *   adsp  (PAS 1)  0x9EE00000 + 0x04580000  adsp.mdt / adsp_dtb.mdt
+ *   adsp_dtb (PAS 36) 0x9ED80000 + 0x00080000  adsp_dtb.mdt (ELF32 span 0x26DBC)
+ *   adsp  (PAS 1)  0xB8200000 + 0x05780000  adsp.mdt (DTBO fragment@59 override; ELF32
+ *                  span 0x5780000 = 87.50 MiB, replacing pre-DTBO sun 0x9EE00000 + 0x4580000)
  *
  * PAS IDs verified against the SM8750 (sun) remoteproc driver match data in the Xiaomi
- * kernel (adsp=1, cdsp=18, mpss=4, soccp=51, spss=14) and the piano video loader (PAS 9).
- * `enabled` is the board-level DT status; mpss is explicitly disabled on piano.
+ * kernel (adsp=1, adsp_dtb=36, cdsp=18, mpss=4, soccp=51, spss=14) and the piano video loader
+ * (PAS 9). `enabled` is the board-level DT status; mpss is explicitly disabled on piano.
  *
  * Pure header-only C11 / C++20 data tables: types.h widths only, zero static constructors,
  * zero MMIO, zero IOKit.
@@ -75,9 +77,15 @@ extern "C" {
 #define BOARD_PAS_SOCCP_PHYS          0x9EC00000ULL
 #define BOARD_PAS_SOCCP_SIZE          0x00180000ULL
 
+#define BOARD_PAS_ADSP_DTB_ID         ((UINT32)36u)
+#define BOARD_PAS_ADSP_DTB_PHYS       0x9ED80000ULL
+#define BOARD_PAS_ADSP_DTB_SIZE       0x00080000ULL
+
+/* Verified OS4.0.5.0 DTBO fragment@59 override (NON-HLOS adsp.mdt reloc_span = 0x5780000).
+ * Pre-DTBO base sun slot was 0x9EE00000 + 0x04580000 (69.50 MiB), too small for adsp.mdt. */
 #define BOARD_PAS_ADSP_ID             ((UINT32)1u)
-#define BOARD_PAS_ADSP_PHYS           0x9EE00000ULL
-#define BOARD_PAS_ADSP_SIZE           0x04580000ULL
+#define BOARD_PAS_ADSP_PHYS           0xB8200000ULL
+#define BOARD_PAS_ADSP_SIZE           0x05780000ULL
 
 /* ============================================================================================
  * 2. PAS Region Table
@@ -94,7 +102,7 @@ typedef struct BoardPasRegion {
     BOOL         enabled;     /* board-level DT status (mpss is disabled on piano) */
 } BoardPasRegion;
 
-#define BOARD_PAS_REGION_COUNT 7u
+#define BOARD_PAS_REGION_COUNT 8u
 
 BOARD_PAS_CONSTEXPR BoardPasRegion
     kBoardPasRegions[BOARD_PAS_REGION_COUNT] = {
@@ -110,6 +118,8 @@ BOARD_PAS_CONSTEXPR BoardPasRegion
           BOARD_PAS_CDSP_SIZE, "cdsp.mdt", "cdsp_dtb.mdt", TRUE },
         { "soccp", "power", BOARD_PAS_SOCCP_ID, BOARD_PAS_SOCCP_PHYS,
           BOARD_PAS_SOCCP_SIZE, "soccp.mbn", NULL, TRUE },
+        { "adsp_dtb", "audio-dtb", BOARD_PAS_ADSP_DTB_ID, BOARD_PAS_ADSP_DTB_PHYS,
+          BOARD_PAS_ADSP_DTB_SIZE, "adsp_dtb.mdt", NULL, TRUE },
         { "adsp", "audio", BOARD_PAS_ADSP_ID, BOARD_PAS_ADSP_PHYS,
           BOARD_PAS_ADSP_SIZE, "adsp.mdt", "adsp_dtb.mdt", TRUE },
     };

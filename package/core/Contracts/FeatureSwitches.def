@@ -41,4 +41,7 @@ FEATURE_PARAM_SWITCH(FEATURE_PARAM_BUTTONS_IDLE_MS,    "piano-buttons-idle",  40
 FEATURE_PARAM_SWITCH(FEATURE_PARAM_POWER_CHARGE_LIMIT, "piano-charge-limit", 100u,   50u,  100u)
 FEATURE_PARAM_SWITCH(FEATURE_PARAM_THERMAL_POLL_MS,    "piano-thermal-poll", 1000u, 250u, 5000u)
 FEATURE_PARAM_SWITCH(FEATURE_PARAM_KB_BL_TIMEOUT_S,    "piano-kb-bl-timeout",  30u,   0u,  600u)
+FEATURE_PARAM_SWITCH(FEATURE_PARAM_USB_MODE,           "piano-usb-mode",        0u,   0u,    2u)
+FEATURE_PARAM_SWITCH(FEATURE_PARAM_USB_HANDOFF,        "piano-usb-handoff",     0u,   0u,    1u)
+FEATURE_PARAM_SWITCH(FEATURE_PARAM_ADSP_STOP,          "piano-adsp-stop",       0u,   0u,   20u)
 #endif

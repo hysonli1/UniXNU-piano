@@ -31,9 +31,9 @@ extern "C" {
     (((UINT32)(UINT8)(a) << 24) | ((UINT32)(UINT8)(b) << 16) | \
      ((UINT32)(UINT8)(c) << 8)  |  (UINT32)(UINT8)(d))
 
-#define QCOM_ARBITER_PIANO_UFS_SID     ((UINT16)0x60u)
-#define QCOM_ARBITER_PIANO_UFS_BANK_0  ((UINT32)0u)
-#define QCOM_ARBITER_PIANO_UFS_BANK_1  ((UINT32)1u)
+#define QCOM_ARBITER_UFS_SID           ((UINT16)0x60u)
+#define QCOM_ARBITER_UFS_BANK_0        ((UINT32)0u)
+#define QCOM_ARBITER_UFS_BANK_1        ((UINT32)1u)
 
 #define QCOM_MM_VOTE_MAX_CLIENTS       ((UINT32)16u)
 #define QCOM_WCN_MAX_CLIENTS           ((UINT32)8u)

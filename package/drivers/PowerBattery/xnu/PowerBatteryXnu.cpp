@@ -34,7 +34,7 @@
 #include "../PowerBatteryHwAdapter.h"
 #include "PowerBatteryXnu.h"
 
-OSDefineMetaClassAndStructors(PianoPowerBatteryService, IOService)
+OSDefineMetaClassAndStructors(PowerBatteryService, IOService)
 
 namespace {
 
@@ -74,7 +74,7 @@ UINT32 PowerWindowSize(IOByteCount length)
 
 } /* namespace */
 
-bool PianoPowerBatteryService::init(OSDictionary *dictionary)
+bool PowerBatteryService::init(OSDictionary *dictionary)
 {
     if (!IOService::init(dictionary)) {
         return false;
@@ -89,18 +89,18 @@ bool PianoPowerBatteryService::init(OSDictionary *dictionary)
     return true;
 }
 
-void PianoPowerBatteryService::free()
+void PowerBatteryService::free()
 {
     teardownTimer();
-    piano_power_reset();
-    piano_power_bind_ops(nullptr);
+    power_battery_reset();
+    power_battery_bind_ops(nullptr);
     adapter_.reset();
     releaseMaps();
     started_ = false;
     IOService::free();
 }
 
-IOService *PianoPowerBatteryService::probe(IOService *provider, SInt32 *score)
+IOService *PowerBatteryService::probe(IOService *provider, SInt32 *score)
 {
     if (provider == nullptr) {
         return nullptr;
@@ -114,7 +114,7 @@ IOService *PianoPowerBatteryService::probe(IOService *provider, SInt32 *score)
     return this;
 }
 
-bool PianoPowerBatteryService::windowLengthOk(IOService *provider, unsigned int index,
+bool PowerBatteryService::windowLengthOk(IOService *provider, unsigned int index,
                                               UINT32 minSize)
 {
     IODeviceMemory *memory;
@@ -129,7 +129,7 @@ bool PianoPowerBatteryService::windowLengthOk(IOService *provider, unsigned int 
     return true;
 }
 
-bool PianoPowerBatteryService::mapWindow(IOService *provider, unsigned int index,
+bool PowerBatteryService::mapWindow(IOService *provider, unsigned int index,
                                          UINT32 minSize, IOMemoryMap **outMap)
 {
     IOMemoryMap *map;
@@ -152,7 +152,7 @@ bool PianoPowerBatteryService::mapWindow(IOService *provider, unsigned int index
     return true;
 }
 
-void PianoPowerBatteryService::releaseMaps()
+void PowerBatteryService::releaseMaps()
 {
     for (UINT32 i = 0u; i < kMapCount; ++i) {
         if (maps_[i] != nullptr) {
@@ -162,7 +162,7 @@ void PianoPowerBatteryService::releaseMaps()
     }
 }
 
-void PianoPowerBatteryService::teardownTimer()
+void PowerBatteryService::teardownTimer()
 {
     if (pollTimer_ != nullptr) {
         pollTimer_->cancelTimeout();
@@ -175,9 +175,9 @@ void PianoPowerBatteryService::teardownTimer()
     workLoop_ = nullptr;
 }
 
-bool PianoPowerBatteryService::start(IOService *provider)
+bool PowerBatteryService::start(IOService *provider)
 {
-    pianopower::HwAdapterConfig config = {};
+    powerbattery::HwAdapterConfig config = {};
 
     if (provider == nullptr) {
         return false;
@@ -194,26 +194,26 @@ bool PianoPowerBatteryService::start(IOService *provider)
 
     releaseMaps();
     /* Pre-validate every required window before creating any mapping. */
-    if (!windowLengthOk(provider, kWinSpmiCore, pianopower::kMinSpmiCoreSize) ||
-        !windowLengthOk(provider, kWinSpmiCnfg, pianopower::kMinSpmiCnfgSize) ||
-        !windowLengthOk(provider, kWinSpmiObsrvr, pianopower::kMinSpmiObsrvrSize) ||
-        !windowLengthOk(provider, kWinTlmm, pianopower::kMinTlmmGpioSize)) {
+    if (!windowLengthOk(provider, kWinSpmiCore, powerbattery::kMinSpmiCoreSize) ||
+        !windowLengthOk(provider, kWinSpmiCnfg, powerbattery::kMinSpmiCnfgSize) ||
+        !windowLengthOk(provider, kWinSpmiObsrvr, powerbattery::kMinSpmiObsrvrSize) ||
+        !windowLengthOk(provider, kWinTlmm, powerbattery::kMinTlmmGpioSize)) {
         stop(provider);
         return false;
     }
 
-    if (!mapWindow(provider, kWinSpmiCore, pianopower::kMinSpmiCoreSize, &maps_[kWinSpmiCore]) ||
-        !mapWindow(provider, kWinSpmiCnfg, pianopower::kMinSpmiCnfgSize, &maps_[kWinSpmiCnfg]) ||
-        !mapWindow(provider, kWinSpmiObsrvr, pianopower::kMinSpmiObsrvrSize,
+    if (!mapWindow(provider, kWinSpmiCore, powerbattery::kMinSpmiCoreSize, &maps_[kWinSpmiCore]) ||
+        !mapWindow(provider, kWinSpmiCnfg, powerbattery::kMinSpmiCnfgSize, &maps_[kWinSpmiCnfg]) ||
+        !mapWindow(provider, kWinSpmiObsrvr, powerbattery::kMinSpmiObsrvrSize,
                    &maps_[kWinSpmiObsrvr]) ||
-        !mapWindow(provider, kWinTlmm, pianopower::kMinTlmmGpioSize, &maps_[kWinTlmm])) {
+        !mapWindow(provider, kWinTlmm, powerbattery::kMinTlmmGpioSize, &maps_[kWinTlmm])) {
         stop(provider);
         return false;
     }
 
     const IOVirtualAddress tlmmVa = maps_[kWinTlmm]->getVirtualAddress();
     const IOByteCount tlmmLen = maps_[kWinTlmm]->getLength();
-    if (tlmmLen >= (IOByteCount)kTlmmGpioOffset + (IOByteCount)pianopower::kMinTlmmGpioSize) {
+    if (tlmmLen >= (IOByteCount)kTlmmGpioOffset + (IOByteCount)powerbattery::kMinTlmmGpioSize) {
         config.tlmmBase = reinterpret_cast<VOID *>(tlmmVa + (IOVirtualAddress)kTlmmGpioOffset);
         config.tlmmSize = PowerWindowSize(tlmmLen - (IOByteCount)kTlmmGpioOffset);
     } else {
@@ -239,20 +239,20 @@ bool PianoPowerBatteryService::start(IOService *provider)
         return false;
     }
 
-    piano_power_bind_ops(adapter_.busOps());
-    if (!piano_power_init()) {
+    power_battery_bind_ops(adapter_.busOps());
+    if (!power_battery_init()) {
         stop(provider);
         return false;
     }
 
-    if (piano_power_stage() == DRV_STAGE_ACTIVE) {
+    if (power_battery_stage() == DRV_STAGE_ACTIVE) {
         workLoop_ = getWorkLoop();
         if (workLoop_ == nullptr) {
             stop(provider);
             return false;
         }
         pollTimer_ = IOTimerEventSource::timerEventSource(
-            this, &PianoPowerBatteryService::PollTimerFired);
+            this, &PowerBatteryService::PollTimerFired);
         if (pollTimer_ == nullptr ||
             workLoop_->addEventSource(pollTimer_) != kIOReturnSuccess) {
             stop(provider);
@@ -267,40 +267,40 @@ bool PianoPowerBatteryService::start(IOService *provider)
     return true;
 }
 
-void PianoPowerBatteryService::stop(IOService *provider)
+void PowerBatteryService::stop(IOService *provider)
 {
     teardownTimer();
-    piano_power_reset();
-    piano_power_bind_ops(nullptr);
+    power_battery_reset();
+    power_battery_bind_ops(nullptr);
     adapter_.reset();
     releaseMaps();
     started_ = false;
     IOService::stop(provider);
 }
 
-void PianoPowerBatteryService::PollTimerFired(OSObject *owner, IOTimerEventSource *sender)
+void PowerBatteryService::PollTimerFired(OSObject *owner, IOTimerEventSource *sender)
 {
-    PianoPowerBatteryService *self = OSDynamicCast(PianoPowerBatteryService, owner);
-    if (self == nullptr || !self->started_ || piano_power_stage() != DRV_STAGE_ACTIVE) {
+    PowerBatteryService *self = OSDynamicCast(PowerBatteryService, owner);
+    if (self == nullptr || !self->started_ || power_battery_stage() != DRV_STAGE_ACTIVE) {
         return;
     }
     (void)self->pollNow();
-    if (sender != nullptr && self->started_ && piano_power_stage() == DRV_STAGE_ACTIVE) {
+    if (sender != nullptr && self->started_ && power_battery_stage() == DRV_STAGE_ACTIVE) {
         (void)sender->setTimeoutMS(kPollIntervalMs);
     }
 }
 
-bool PianoPowerBatteryService::pollNow()
+bool PowerBatteryService::pollNow()
 {
     if (!started_) {
         return false;
     }
-    const BOOL ok = piano_power_poll();
+    const BOOL ok = power_battery_poll();
     publishState();
     return ok ? true : false;
 }
 
-bool PianoPowerBatteryService::publishNumber(const char *key, UINT32 value)
+bool PowerBatteryService::publishNumber(const char *key, UINT32 value)
 {
     OSNumber *number;
     bool ok;
@@ -317,55 +317,55 @@ bool PianoPowerBatteryService::publishNumber(const char *key, UINT32 value)
     return ok;
 }
 
-void PianoPowerBatteryService::publishState()
+void PowerBatteryService::publishState()
 {
     PowerBatteryAggregate batt = {};
     PowerSafetyState safety = {};
     PowerSpmiSurvey spmi = {};
     PowerSample sample = {};
     BOOL limitEnabled = FALSE;
-    const UINT32 limitPct = piano_power_get_charge_limit(&limitEnabled);
-    const BOOL haveBatt = piano_power_get_battery(&batt);
-    const BOOL haveSafety = piano_power_get_safety(&safety);
-    const BOOL haveSpmi = piano_power_get_spmi_survey(&spmi);
-    const BOOL haveSample = piano_power_get_telemetry(&sample);
+    const UINT32 limitPct = power_battery_get_charge_limit(&limitEnabled);
+    const BOOL haveBatt = power_battery_get_battery(&batt);
+    const BOOL haveSafety = power_battery_get_safety(&safety);
+    const BOOL haveSpmi = power_battery_get_spmi_survey(&spmi);
+    const BOOL haveSample = power_battery_get_telemetry(&sample);
     const UINT32 packMask = (haveBatt && batt.pack0Valid ? 1u : 0u) |
                             (haveBatt && batt.pack1Valid ? 2u : 0u);
 
-    (void)publishNumber(PIANO_PROP_POWER_STAGE, (UINT32)piano_power_stage());
-    (void)publishNumber(PIANO_PROP_POWER_PACK_MASK, packMask);
-    (void)publishNumber(PIANO_PROP_POWER_CHARGE_LIMIT, limitPct);
-    (void)publishNumber(PIANO_PROP_POWER_PUMP_DISABLED,
+    (void)publishNumber(PROP_POWER_STAGE, (UINT32)power_battery_stage());
+    (void)publishNumber(PROP_POWER_PACK_MASK, packMask);
+    (void)publishNumber(PROP_POWER_CHARGE_LIMIT, limitPct);
+    (void)publishNumber(PROP_POWER_PUMP_DISABLED,
                         (!haveSafety || !safety.pumpAllowed) ? 1u : 0u);
-    (void)publishNumber(PIANO_PROP_POWER_CHARGE_INHIBIT,
+    (void)publishNumber(PROP_POWER_CHARGE_INHIBIT,
                         (haveSafety && safety.chargeInhibited) ? 1u : 0u);
-    (void)publishNumber(PIANO_PROP_POWER_THERMAL_GUARD,
+    (void)publishNumber(PROP_POWER_THERMAL_GUARD,
                         haveSafety ? (UINT32)safety.thermalState : (UINT32)POWER_THERM_UNKNOWN);
-    (void)publishNumber(PIANO_PROP_POWER_SC8541_PRESENT,
+    (void)publishNumber(PROP_POWER_SC8541_PRESENT,
                         (haveSafety && safety.sc8541.present) ? 1u : 0u);
-    (void)publishNumber(PIANO_PROP_POWER_RTC_SECONDS, haveSpmi ? spmi.rtcCount : 0u);
-    (void)publishNumber(PIANO_PROP_POWER_PMIH_PRESENT,
+    (void)publishNumber(PROP_POWER_RTC_SECONDS, haveSpmi ? spmi.rtcCount : 0u);
+    (void)publishNumber(PROP_POWER_PMIH_PRESENT,
                         (haveSpmi && spmi.pmihPresent) ? 1u : 0u);
-    (void)publishNumber(PIANO_PROP_POWER_PON_REASON,
+    (void)publishNumber(PROP_POWER_PON_REASON,
                         haveSpmi ? (UINT32)spmi.restartReasonCode : 0u);
-    (void)publishNumber(PIANO_PROP_POWER_SOURCE_KNOWN,
+    (void)publishNumber(PROP_POWER_SOURCE_KNOWN,
                         (haveSample && sample.sourceKnown) ? 1u : 0u);
-    (void)publishNumber(PIANO_PROP_POWER_ONLINE,
+    (void)publishNumber(PROP_POWER_ONLINE,
                         (haveSample && sample.online) ? 1u : 0u);
 
     if (haveBatt && batt.valid) {
-        (void)publishNumber(PIANO_PROP_POWER_SOC_PCT, batt.socPct);
-        (void)publishNumber(PIANO_PROP_POWER_VOLTAGE_MV, batt.voltageMv);
-        (void)publishNumber(PIANO_PROP_POWER_CURRENT_MA, (UINT32)batt.currentMa);
-        (void)publishNumber(PIANO_PROP_POWER_REM_MAH, batt.remainingMah);
-        (void)publishNumber(PIANO_PROP_POWER_FCC_MAH, batt.fullChargeMah);
-        (void)publishNumber(PIANO_PROP_POWER_DESIGN_MAH, batt.designMah);
-        (void)publishNumber(PIANO_PROP_POWER_TEMP_DC, (UINT32)batt.maxTempDeciC);
-        (void)publishNumber(PIANO_PROP_POWER_CYCLES, batt.cycleCount);
+        (void)publishNumber(PROP_POWER_SOC_PCT, batt.socPct);
+        (void)publishNumber(PROP_POWER_VOLTAGE_MV, batt.voltageMv);
+        (void)publishNumber(PROP_POWER_CURRENT_MA, (UINT32)batt.currentMa);
+        (void)publishNumber(PROP_POWER_REM_MAH, batt.remainingMah);
+        (void)publishNumber(PROP_POWER_FCC_MAH, batt.fullChargeMah);
+        (void)publishNumber(PROP_POWER_DESIGN_MAH, batt.designMah);
+        (void)publishNumber(PROP_POWER_TEMP_DC, (UINT32)batt.maxTempDeciC);
+        (void)publishNumber(PROP_POWER_CYCLES, batt.cycleCount);
     }
 }
 
-IOReturn PianoPowerBatteryService::callPlatformFunction(const OSSymbol *functionName,
+IOReturn PowerBatteryService::callPlatformFunction(const OSSymbol *functionName,
                                                         bool waitForFunction, void *param1,
                                                         void *param2, void *param3,
                                                         void *param4)
@@ -377,7 +377,7 @@ IOReturn PianoPowerBatteryService::callPlatformFunction(const OSSymbol *function
                                 param2, param3, param4);
 }
 
-IOReturn PianoPowerBatteryService::callPlatformFunction(const char *functionName,
+IOReturn PowerBatteryService::callPlatformFunction(const char *functionName,
                                                         bool waitForFunction, void *param1,
                                                         void *param2, void *param3,
                                                         void *param4)
@@ -386,7 +386,7 @@ IOReturn PianoPowerBatteryService::callPlatformFunction(const char *functionName
         return IOService::callPlatformFunction(functionName, waitForFunction, param1, param2,
                                                param3, param4);
     }
-    const DriverStage stage = piano_power_stage();
+    const DriverStage stage = power_battery_stage();
     if (!started_ || (stage != DRV_STAGE_INIT && stage != DRV_STAGE_ACTIVE)) {
         return kIOReturnNotReady;
     }
@@ -394,7 +394,7 @@ IOReturn PianoPowerBatteryService::callPlatformFunction(const char *functionName
         return kIOReturnBadArgument;
     }
     const UINT32 percent = *reinterpret_cast<const UINT32 *>(param1);
-    if (!piano_power_set_charge_limit(percent)) {
+    if (!power_battery_set_charge_limit(percent)) {
         return kIOReturnBadArgument;
     }
     publishState();

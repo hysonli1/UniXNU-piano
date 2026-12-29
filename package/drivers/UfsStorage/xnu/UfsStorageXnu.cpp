@@ -33,9 +33,9 @@ VOID PublishNumberProperty(IOService *service, const char *key, UINT64 value, un
 
 } /* namespace */
 
-OSDefineMetaClassAndStructors(PianoUfsStorageService, IOService)
+OSDefineMetaClassAndStructors(UfsStorageService, IOService)
 
-IOService *PianoUfsStorageService::probe(IOService *provider, SInt32 *score)
+IOService *UfsStorageService::probe(IOService *provider, SInt32 *score)
 {
     if (provider == nullptr) {
         return nullptr;
@@ -50,7 +50,7 @@ IOService *PianoUfsStorageService::probe(IOService *provider, SInt32 *score)
     return this;
 }
 
-bool PianoUfsStorageService::start(IOService *provider)
+bool UfsStorageService::start(IOService *provider)
 {
     if (provider == nullptr) {
         return false;
@@ -63,8 +63,8 @@ bool PianoUfsStorageService::start(IOService *provider)
     }
 
     if (fOpsBound || fMmioMap != nullptr) {
-        piano_ufs_storage_reset();
-        piano_ufs_storage_bind_ops(0);
+        ufs_storage_reset();
+        ufs_storage_bind_ops(0);
     }
     if (fMmioMap != nullptr) {
         fMmioMap->release();
@@ -103,17 +103,17 @@ bool PianoUfsStorageService::start(IOService *provider)
 
     fMmioMap = map;
     fOpsBound = (BOOL)1;
-    piano_ufs_storage_bind_ops(&fOps);
-    if (piano_ufs_storage_init() == (BOOL)0) {
+    ufs_storage_bind_ops(&fOps);
+    if (ufs_storage_init() == (BOOL)0) {
         stop(provider);
         return false;
     }
 
-    PublishNumberProperty(this, "piano-stage", (UINT64)piano_ufs_storage_stage(), 32u);
+    PublishNumberProperty(this, "piano-stage", (UINT64)ufs_storage_stage(), 32u);
     PublishNumberProperty(this, "piano-ufs-publish-mode",
-                          (UINT64)piano_ufs_storage_publish_mode(), 32u);
+                          (UINT64)ufs_storage_publish_mode(), 32u);
     OSBoolean *writeEnabled = OSBoolean::withBoolean(
-        piano_ufs_storage_write_enabled() != (BOOL)0);
+        ufs_storage_write_enabled() != (BOOL)0);
     if (writeEnabled != nullptr) {
         (VOID)this->setProperty("piano-ufs-write-enabled", writeEnabled);
     }
@@ -122,11 +122,11 @@ bool PianoUfsStorageService::start(IOService *provider)
     return true;
 }
 
-void PianoUfsStorageService::stop(IOService *provider)
+void UfsStorageService::stop(IOService *provider)
 {
     if (fOpsBound || fMmioMap != nullptr) {
-        piano_ufs_storage_reset();
-        piano_ufs_storage_bind_ops(0);
+        ufs_storage_reset();
+        ufs_storage_bind_ops(0);
     }
     if (fMmioMap != nullptr) {
         fMmioMap->release();
@@ -137,11 +137,11 @@ void PianoUfsStorageService::stop(IOService *provider)
     IOService::stop(provider);
 }
 
-void PianoUfsStorageService::free()
+void UfsStorageService::free()
 {
     if (fOpsBound || fMmioMap != nullptr) {
-        piano_ufs_storage_reset();
-        piano_ufs_storage_bind_ops(0);
+        ufs_storage_reset();
+        ufs_storage_bind_ops(0);
     }
     if (fMmioMap != nullptr) {
         fMmioMap->release();
@@ -152,10 +152,10 @@ void PianoUfsStorageService::free()
     IOService::free();
 }
 
-IOReturn PianoUfsStorageService::checkAndSubmitWrite4k(UINT32 lun, UINT64 lba, UINT32 blocks)
+IOReturn UfsStorageService::checkAndSubmitWrite4k(UINT32 lun, UINT64 lba, UINT32 blocks)
 {
     /* Strictly delegated to the portable guard; never flips native_owner_root_accepted. */
-    if (piano_ufs_storage_check_write(lun, lba, blocks) == (BOOL)0) {
+    if (ufs_storage_check_write(lun, lba, blocks) == (BOOL)0) {
         return kIOReturnNotPermitted;
     }
     return kIOReturnSuccess;

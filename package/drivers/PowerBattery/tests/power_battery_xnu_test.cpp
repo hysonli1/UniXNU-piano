@@ -32,7 +32,7 @@ static UINT32 gCnfg[QCOM_SOC_SPMI_CNFG_SIZE / 4u];
 static UINT32 gObs[QCOM_SPMI_MAX_APIDS * QCOM_SPMI_OBS_STRIDE / 4u];
 static UINT32 gUnused[0x4000 / 4u];
 static UINT32 gTlmmFull[QCOM_SOC_TLMM_SIZE / 4u];
-static UINT32 gTlmmGpioOnly[pianopower::kMinTlmmGpioSize / 4u];
+static UINT32 gTlmmGpioOnly[powerbattery::kMinTlmmGpioSize / 4u];
 
 static int gChecks;
 static int gFailures;
@@ -140,13 +140,13 @@ static UINT32 propU32(IORegistryEntry *entry, const char *key, BOOL *found)
 static void testXnuStage0(void)
 {
     IOService provider;
-    PianoPowerBatteryService *svc;
+    PowerBatteryService *svc;
     SInt32 score = 0;
 
     seedStaticWindows();
     bootArgsStoreReset();
     addAllNubWindows(&provider, true);
-    svc = new PianoPowerBatteryService();
+    svc = new PowerBatteryService();
     CHECK(svc->init() == true);
     provider.mockResetMapCount();
     CHECK(svc->probe(&provider, &score) == nullptr);
@@ -162,7 +162,7 @@ static void testXnuStage1FullAndGpioOnly(void)
 {
     for (int mode = 0; mode < 2; ++mode) {
         IOService provider;
-        PianoPowerBatteryService *svc;
+        PowerBatteryService *svc;
         SInt32 score = 0;
         BOOL found = FALSE;
         UINT32 val = 80u;
@@ -171,7 +171,7 @@ static void testXnuStage1FullAndGpioOnly(void)
         telemetryReset();
         CHECK(bootArgsStoreInit("piano-power=1", "") == TRUE);
         addAllNubWindows(&provider, mode == 0);
-        svc = new PianoPowerBatteryService();
+        svc = new PowerBatteryService();
         CHECK(svc->init() == true);
         provider.mockResetMapCount();
         CHECK(svc->probe(&provider, &score) == svc && score == 1000);
@@ -180,16 +180,16 @@ static void testXnuStage1FullAndGpioOnly(void)
         CHECK(provider.mockMapCount() == 4u);
         CHECK(svc->mockRegistered() == true);
         CHECK(svc->pollTimer() == nullptr);
-        CHECK(propU32(svc, PIANO_PROP_POWER_STAGE, &found) == 1u && found == TRUE);
-        CHECK(propU32(svc, PIANO_PROP_POWER_PUMP_DISABLED, &found) == 1u && found == TRUE);
-        CHECK(propU32(svc, PIANO_PROP_POWER_PMIH_PRESENT, &found) == 1u && found == TRUE);
-        CHECK(propU32(svc, PIANO_PROP_POWER_RTC_SECONDS, &found) == 0x80u && found == TRUE);
-        CHECK(propU32(svc, PIANO_PROP_POWER_PON_REASON, &found) == 0x05u && found == TRUE);
+        CHECK(propU32(svc, PROP_POWER_STAGE, &found) == 1u && found == TRUE);
+        CHECK(propU32(svc, PROP_POWER_PUMP_DISABLED, &found) == 1u && found == TRUE);
+        CHECK(propU32(svc, PROP_POWER_PMIH_PRESENT, &found) == 1u && found == TRUE);
+        CHECK(propU32(svc, PROP_POWER_RTC_SECONDS, &found) == 0x80u && found == TRUE);
+        CHECK(propU32(svc, PROP_POWER_PON_REASON, &found) == 0x05u && found == TRUE);
         /* Charge limit PFN is NotReady in Stage 1. */
         CHECK(svc->callPlatformFunction(CROSS_PFN_POWER_CHARGE_LIMIT, false, &val, 0, 0, 0) ==
               kIOReturnNotReady);
         svc->stop(&provider);
-        CHECK(piano_power_stage() == DRV_STAGE_INERT);
+        CHECK(power_battery_stage() == DRV_STAGE_INERT);
         svc->release();
         provider.free();
     }
@@ -198,7 +198,7 @@ static void testXnuStage1FullAndGpioOnly(void)
 static void testXnuStage2And3(void)
 {
     IOService provider;
-    PianoPowerBatteryService *svc;
+    PowerBatteryService *svc;
     TelemetrySnapshot snap = {};
     OSSymbol *sym;
     UINT32 pct = 80u;
@@ -209,13 +209,13 @@ static void testXnuStage2And3(void)
     telemetryReset();
     CHECK(bootArgsStoreInit("piano-power=2", "") == TRUE);
     addAllNubWindows(&provider, true);
-    svc = new PianoPowerBatteryService();
+    svc = new PowerBatteryService();
     CHECK(svc->init() == true);
     CHECK(svc->start(&provider) == true);
     CHECK(svc->pollTimer() == nullptr);
     CHECK(svc->callPlatformFunction(CROSS_PFN_POWER_CHARGE_LIMIT, false, &pct, 0, 0, 0) ==
           kIOReturnSuccess);
-    CHECK(propU32(svc, PIANO_PROP_POWER_CHARGE_LIMIT, &found) == 80u && found == TRUE);
+    CHECK(propU32(svc, PROP_POWER_CHARGE_LIMIT, &found) == 80u && found == TRUE);
     svc->stop(&provider);
     svc->release();
     provider.free();
@@ -226,7 +226,7 @@ static void testXnuStage2And3(void)
     telemetryReset();
     CHECK(bootArgsStoreInit("piano-power=3", "") == TRUE);
     addAllNubWindows(&p3, true);
-    svc = new PianoPowerBatteryService();
+    svc = new PowerBatteryService();
     CHECK(svc->init() == true);
     p3.mockResetMapCount();
     CHECK(svc->start(&p3) == true);
@@ -240,13 +240,13 @@ static void testXnuStage2And3(void)
     CHECK(sym != nullptr);
     pct = 50u;
     CHECK(svc->callPlatformFunction(sym, false, &pct, 0, 0, 0) == kIOReturnSuccess);
-    CHECK(propU32(svc, PIANO_PROP_POWER_CHARGE_LIMIT, &found) == 50u && found == TRUE);
+    CHECK(propU32(svc, PROP_POWER_CHARGE_LIMIT, &found) == 50u && found == TRUE);
     pct = 100u;
     CHECK(svc->callPlatformFunction(sym, false, &pct, 0, 0, 0) == kIOReturnSuccess);
-    CHECK(propU32(svc, PIANO_PROP_POWER_CHARGE_LIMIT, &found) == 100u && found == TRUE);
+    CHECK(propU32(svc, PROP_POWER_CHARGE_LIMIT, &found) == 100u && found == TRUE);
     pct = 0u;
     CHECK(svc->callPlatformFunction(sym, false, &pct, 0, 0, 0) == kIOReturnSuccess);
-    CHECK(propU32(svc, PIANO_PROP_POWER_CHARGE_LIMIT, &found) == 100u && found == TRUE);
+    CHECK(propU32(svc, PROP_POWER_CHARGE_LIMIT, &found) == 100u && found == TRUE);
     sym->release();
 
     CHECK(svc->callPlatformFunction(CROSS_PFN_POWER_CHARGE_LIMIT, false, 0, 0, 0, 0) ==
@@ -271,7 +271,7 @@ static void testXnuStage2And3(void)
 
     svc->stop(&p3);
     CHECK(svc->pollTimer() == nullptr);
-    CHECK(piano_power_stage() == DRV_STAGE_INERT);
+    CHECK(power_battery_stage() == DRV_STAGE_INERT);
     CHECK(svc->callPlatformFunction(CROSS_PFN_POWER_CHARGE_LIMIT, false, &pct, 0, 0, 0) ==
           kIOReturnNotReady);
     svc->release();
@@ -281,7 +281,7 @@ static void testXnuStage2And3(void)
 static void testXnuStartFailure(void)
 {
     IOService provider;
-    PianoPowerBatteryService *svc;
+    PowerBatteryService *svc;
 
     seedStaticWindows();
     CHECK(bootArgsStoreInit("piano-power=1", "") == TRUE);
@@ -296,13 +296,13 @@ static void testXnuStartFailure(void)
     provider.mockAddDeviceMemory(2u, mem);
     mem->release();
 
-    svc = new PianoPowerBatteryService();
+    svc = new PowerBatteryService();
     CHECK(svc->init() == true);
     provider.mockResetMapCount();
     CHECK(svc->start(&provider) == false);
     CHECK(provider.mockMapCount() == 0u);
     CHECK(svc->mockRegistered() == false);
-    CHECK(piano_power_stage() == DRV_STAGE_INERT);
+    CHECK(power_battery_stage() == DRV_STAGE_INERT);
     svc->release();
     provider.free();
 }

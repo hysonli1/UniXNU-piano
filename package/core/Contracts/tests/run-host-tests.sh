@@ -27,15 +27,17 @@ echo "== Contracts C11/C++20 header probes"
 #include "HidSensorContract.h"
 #include "SmcBridgeContract.h"
 #include "PowerTelemetryContract.h"
+#include "AdspContract.h"
 _Static_assert(DMA_CPU_PAGE_SIZE == 16384u, "16K CPU page");
 _Static_assert(DMA_DEV_PAGE_SIZE == 4096u, "4K DEV page");
 _Static_assert(FEATURE_SW_COUNT == 21, "21 stage switches from FeatureSwitches.def");
-_Static_assert(FEATURE_PARAM_COUNT == 11, "11 param switches from FeatureSwitches.def");
+_Static_assert(FEATURE_PARAM_COUNT == 14, "14 param switches from FeatureSwitches.def");
 _Static_assert(FEATURE_SW_UFS == 0 && FEATURE_SW_VIDEO == FEATURE_SW_COUNT - 1, "stage enum order");
-_Static_assert(FEATURE_PARAM_UFS_MODE == 0 && FEATURE_PARAM_KB_BL_TIMEOUT_S == FEATURE_PARAM_COUNT - 1,
+_Static_assert(FEATURE_PARAM_UFS_MODE == 0 && FEATURE_PARAM_ADSP_STOP == FEATURE_PARAM_COUNT - 1,
                "param enum order");
 _Static_assert(TELEMETRY_ID_MAX == 16u, "telemetry identity bound");
 _Static_assert(sizeof(TelemetrySnapshot) <= 192u, "telemetry slot budget");
+_Static_assert(ADSP_CONTRACT_VERSION == 1u && QRTR_MAX_CLIENT_PORTS == 8u, "adsp contract");
 int contracts_c11_probe(void) { return (int)CONTRACTS_ABI_VERSION; }
 PROBE
 "$CXX" -std=c++20 -Wall -Wextra -Werror -I "$PKG" -I "$COMMON" -I "$CONTRACTS" -x c++ -fsyntax-only - <<'PROBE'
@@ -49,13 +51,15 @@ PROBE
 #include "HidSensorContract.h"
 #include "SmcBridgeContract.h"
 #include "PowerTelemetryContract.h"
+#include "AdspContract.h"
 static_assert(DMA_DEV_PAGES_PER_CPU_PAGE == 4u, "hybrid ratio");
 static_assert(FEATURE_SW_COUNT == 21, "21 stage switches from FeatureSwitches.def");
-static_assert(FEATURE_PARAM_COUNT == 11, "11 param switches from FeatureSwitches.def");
+static_assert(FEATURE_PARAM_COUNT == 14, "14 param switches from FeatureSwitches.def");
 static_assert(TELEMETRY_ID_MAX == 16u, "telemetry identity bound");
 static_assert(sizeof(TelemetrySnapshot) <= 192u, "telemetry slot budget");
+static_assert(ADSP_CONTRACT_VERSION == 1u && ADSP_CHARGER_PD_UP == 0x1FFFFFFFu, "adsp contract");
 PROBE
-echo "   ok 9 contract headers + FeatureSwitches.def compile as C11 and C++20"
+echo "   ok 10 contract headers + FeatureSwitches.def compile as C11 and C++20"
 
 if [ -n "$SAN_FLAGS" ]; then
     # shellcheck disable=SC2206

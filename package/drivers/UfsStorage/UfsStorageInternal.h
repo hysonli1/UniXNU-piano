@@ -2,15 +2,15 @@
 /* UfsStorageInternal.h — C++-only driver state layout shared by the production TU and
  * the host tests. Not part of the C ABI. */
 #pragma once
-#ifndef PIANO_UFS_STORAGE_INTERNAL_H
-#define PIANO_UFS_STORAGE_INTERNAL_H
+#ifndef UFS_STORAGE_INTERNAL_H
+#define UFS_STORAGE_INTERNAL_H
 
 #include "types.h"
 #include "UfsStorageDriver.h"
 #include "UfsAsyncEngine.h"
 #include "UfsDualBootGuard.h"
 
-namespace piano {
+namespace ufsstorage {
 namespace ufs {
 
 struct UfsDriverStats {
@@ -48,6 +48,6 @@ struct UfsDriverState {
 };
 
 } /* namespace ufs */
-} /* namespace piano */
+} /* namespace ufsstorage */
 
-#endif /* PIANO_UFS_STORAGE_INTERNAL_H */
+#endif /* UFS_STORAGE_INTERNAL_H */

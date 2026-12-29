@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: BSD-2-Clause-Patent */
-/* keyboard_xnu_test.cpp — ASan/UBSan host tests for PianoKeyboardService against
+/* keyboard_xnu_test.cpp — ASan/UBSan host tests for KeyboardService against
  * scripts/piano/mock_xnu.
  */
 #include "types.h"
@@ -17,7 +17,7 @@
 #include <cstdio>
 #include <cstring>
 
-using namespace pianokeyboard;
+using namespace keyboard;
 
 static UINT8  gSe6[BOARD_BUS_QUP_SE_SIZE];
 static UINT8  gSe13[BOARD_BUS_QUP_SE_SIZE];
@@ -236,7 +236,7 @@ static void testXnuStage0(void)
     addAllWindows(&provider, TRUE);
     bootArgsStoreReset();
 
-    PianoKeyboardService *svc = new PianoKeyboardService();
+    KeyboardService *svc = new KeyboardService();
     CHECK(svc->init() == true);
     SInt32 score = 999;
     provider.mockResetMapCount();
@@ -257,7 +257,7 @@ static void testXnuStage1(void)
     addAllWindows(&provider, TRUE);
     CHECK(bootArgsStoreInit("piano-kb=1", ""));
 
-    PianoKeyboardService *svc = new PianoKeyboardService();
+    KeyboardService *svc = new KeyboardService();
     CHECK(svc->init() == true);
     SInt32 score = 0;
     CHECK(svc->probe(&provider, &score) == svc && score == 1000);
@@ -267,18 +267,18 @@ static void testXnuStage1(void)
     CHECK(svc->hwAdapter()->rpmhWriteCount() == 0u);
 
     BOOL found = FALSE;
-    CHECK(propU32(svc, PIANO_PROP_KEYBOARD_STAGE, &found) == (UINT32)DRV_STAGE_SURVEY && found);
+    CHECK(propU32(svc, PROP_KEYBOARD_STAGE, &found) == (UINT32)DRV_STAGE_SURVEY && found);
     CHECK(propU32(svc, CROSS_PROP_KEYBOARD_HALL, &found) == 1u && found);
-    CHECK(propU32(svc, PIANO_PROP_KEYBOARD_TABLE_HALL, &found) == 1u && found);
-    CHECK(propU32(svc, PIANO_PROP_KEYBOARD_SUPPRESSED, &found) == 0u && found);
+    CHECK(propU32(svc, PROP_KEYBOARD_TABLE_HALL, &found) == 1u && found);
+    CHECK(propU32(svc, PROP_KEYBOARD_SUPPRESSED, &found) == 0u && found);
     CHECK(propU32(svc, "VendorID", &found) == kHidVendorId && found);
     CHECK(propU32(svc, "ProductID", &found) == kHidProductId && found);
-    CHECK(OSDynamicCast(OSData, svc->getProperty(PIANO_PROP_KEYBOARD_HID_DESC_KB)) != nullptr);
-    CHECK(OSDynamicCast(OSData, svc->getProperty(PIANO_PROP_KEYBOARD_HID_DESC_CONSUMER)) != nullptr);
-    CHECK(OSDynamicCast(OSData, svc->getProperty(PIANO_PROP_KEYBOARD_HID_DESC_TOUCHPAD)) != nullptr);
+    CHECK(OSDynamicCast(OSData, svc->getProperty(PROP_KEYBOARD_HID_DESC_KB)) != nullptr);
+    CHECK(OSDynamicCast(OSData, svc->getProperty(PROP_KEYBOARD_HID_DESC_CONSUMER)) != nullptr);
+    CHECK(OSDynamicCast(OSData, svc->getProperty(PROP_KEYBOARD_HID_DESC_TOUCHPAD)) != nullptr);
 
     svc->stop(&provider);
-    CHECK(piano_keyboard_stage() == DRV_STAGE_INERT);
+    CHECK(keyboard_stage() == DRV_STAGE_INERT);
     svc->release();
     provider.free();
 
@@ -286,12 +286,12 @@ static void testXnuStage1(void)
     IOService p2;
     seedHardware(FALSE, FALSE);
     addAllWindows(&p2, FALSE);
-    svc = new PianoKeyboardService();
+    svc = new KeyboardService();
     CHECK(svc->init() == true);
     CHECK(svc->start(&p2) == true);
     CHECK(propU32(svc, CROSS_PROP_KEYBOARD_HALL, &found) == 0u && found);
-    CHECK(propU32(svc, PIANO_PROP_KEYBOARD_TABLE_HALL, &found) == 0u && found);
-    CHECK(propU32(svc, PIANO_PROP_KEYBOARD_SUPPRESSED, &found) == 1u && found);
+    CHECK(propU32(svc, PROP_KEYBOARD_TABLE_HALL, &found) == 0u && found);
+    CHECK(propU32(svc, PROP_KEYBOARD_SUPPRESSED, &found) == 1u && found);
     svc->stop(&p2);
     svc->release();
     p2.free();
@@ -317,13 +317,13 @@ static void testXnuStage2And3(void)
 
     /* Stage 2: probe succeeds, Stage 3 PFNs refused with kIOReturnNotReady. */
     CHECK(bootArgsStoreInit("piano-kb=2", ""));
-    PianoKeyboardService *svc = new PianoKeyboardService();
+    KeyboardService *svc = new KeyboardService();
     CHECK(svc->init() == true);
     svc->setRegisterIo(&io);
     CHECK(svc->start(&provider) == true);
-    CHECK(piano_keyboard_stage() == DRV_STAGE_INIT);
+    CHECK(keyboard_stage() == DRV_STAGE_INIT);
     UINT32 val = 50u;
-    CHECK(svc->callPlatformFunction(PIANO_PFN_KEYBOARD_SET_BACKLIGHT, false, &val, 0, 0, 0) ==
+    CHECK(svc->callPlatformFunction(PFN_KEYBOARD_SET_BACKLIGHT, false, &val, 0, 0, 0) ==
           kIOReturnNotReady);
     svc->stop(&provider);
     svc->release();
@@ -331,11 +331,11 @@ static void testXnuStage2And3(void)
     /* Stage 3: handleFrame, pollOnce, hall suppression, sleep, PFNs. */
     rig.reset();
     CHECK(bootArgsStoreInit("piano-kb=3 piano-kb-bl-timeout=5", ""));
-    svc = new PianoKeyboardService();
+    svc = new KeyboardService();
     CHECK(svc->init() == true);
     svc->setRegisterIo(&io);
     CHECK(svc->start(&provider) == true);
-    CHECK(piano_keyboard_stage() == DRV_STAGE_ACTIVE);
+    CHECK(keyboard_stage() == DRV_STAGE_ACTIVE);
 
     UINT8 wire[kRxWireFrameBytes] = {};
     makeAttachFrame(0x23u, wire);
@@ -354,35 +354,35 @@ static void testXnuStage2And3(void)
 
     /* PFNs (char* and OSSymbol*). */
     val = 70u;
-    CHECK(svc->callPlatformFunction(PIANO_PFN_KEYBOARD_SET_BACKLIGHT, false, &val, 0, 0, 0) ==
+    CHECK(svc->callPlatformFunction(PFN_KEYBOARD_SET_BACKLIGHT, false, &val, 0, 0, 0) ==
           kIOReturnSuccess);
-    CHECK(propU32(svc, PIANO_PROP_KEYBOARD_BACKLIGHT, &found) == 70u && found);
+    CHECK(propU32(svc, PROP_KEYBOARD_BACKLIGHT, &found) == 70u && found);
 
-    OSSymbol *capsSym = OSSymbol::withCString(PIANO_PFN_KEYBOARD_SET_CAPS_LED);
+    OSSymbol *capsSym = OSSymbol::withCString(PFN_KEYBOARD_SET_CAPS_LED);
     val = 1u;
     CHECK(svc->callPlatformFunction(capsSym, false, &val, 0, 0, 0) == kIOReturnSuccess);
     capsSym->release();
-    CHECK(propU32(svc, PIANO_PROP_KEYBOARD_CAPS_LED, &found) == 1u && found);
+    CHECK(propU32(svc, PROP_KEYBOARD_CAPS_LED, &found) == 1u && found);
 
-    CHECK(svc->callPlatformFunction(PIANO_PFN_KEYBOARD_SET_SLEEP, false, nullptr, 0, 0, 0) ==
+    CHECK(svc->callPlatformFunction(PFN_KEYBOARD_SET_SLEEP, false, nullptr, 0, 0, 0) ==
           kIOReturnBadArgument);
     CHECK(svc->callPlatformFunction("piano-unknown-pfn", false, &val, 0, 0, 0) ==
           kIOReturnUnsupported);
 
     /* Sleep state via wrapper method. */
     CHECK(svc->setSleepState(TRUE, 2000u) == TRUE);
-    CHECK(propU32(svc, PIANO_PROP_KEYBOARD_SLEEPING, &found) == 1u && found);
+    CHECK(propU32(svc, PROP_KEYBOARD_SLEEPING, &found) == 1u && found);
     CHECK(svc->setSleepState(FALSE, 2500u) == TRUE);
-    CHECK(propU32(svc, PIANO_PROP_KEYBOARD_SLEEPING, &found) == 0u && found);
+    CHECK(propU32(svc, PROP_KEYBOARD_SLEEPING, &found) == 0u && found);
 
     /* Hall suppression through pollOnce. */
     rig.tlmm[(BOARD_PIN_HALL_LID_GPIO * BOARD_TLMM_GPIO_STRIDE + 4u) >> 2] = 0u;
     CHECK(svc->pollOnce(3000u) == TRUE);
     CHECK(propU32(svc, CROSS_PROP_KEYBOARD_HALL, &found) == 0u && found);
-    CHECK(propU32(svc, PIANO_PROP_KEYBOARD_SUPPRESSED, &found) == 1u && found);
+    CHECK(propU32(svc, PROP_KEYBOARD_SUPPRESSED, &found) == 1u && found);
 
     svc->stop(&provider);
-    CHECK(svc->callPlatformFunction(PIANO_PFN_KEYBOARD_SET_BACKLIGHT, false, &val, 0, 0, 0) ==
+    CHECK(svc->callPlatformFunction(PFN_KEYBOARD_SET_BACKLIGHT, false, &val, 0, 0, 0) ==
           kIOReturnNotReady);
     svc->release();
     provider.free();
@@ -397,11 +397,11 @@ static void testXnuStartFailure(void)
     /* Missing SE13 window -> start() fails cleanly, never registers. */
     IODeviceMemory *m = IODeviceMemory::withBuffer(gSe6, sizeof(gSe6), BOARD_BUS_SE6_I2C_BASE);
     provider.mockAddDeviceMemory(0u, m); m->release();
-    PianoKeyboardService *svc = new PianoKeyboardService();
+    KeyboardService *svc = new KeyboardService();
     CHECK(svc->init() == true);
     CHECK(svc->start(&provider) == false);
     CHECK(svc->mockRegistered() == false);
-    CHECK(piano_keyboard_stage() == DRV_STAGE_INERT);
+    CHECK(keyboard_stage() == DRV_STAGE_INERT);
     svc->release();
     provider.free();
 
@@ -414,7 +414,7 @@ static void testXnuStartFailure(void)
     p2.mockAddDeviceMemory(1u, m); m->release();
     m = IODeviceMemory::withBuffer(tinyTlmm, sizeof(tinyTlmm), BOARD_TLMM_GPIO_BASE);
     p2.mockAddDeviceMemory(2u, m); m->release();
-    svc = new PianoKeyboardService();
+    svc = new KeyboardService();
     CHECK(svc->init() == true);
     CHECK(svc->start(&p2) == false);
     CHECK(svc->mockRegistered() == false);

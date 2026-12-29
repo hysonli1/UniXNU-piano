@@ -12,7 +12,7 @@
 #include "types.h"
 #include "ButtonsHwAdapter.h"
 
-namespace piano_buttons {
+namespace buttons {
 
 namespace {
 
@@ -322,4 +322,4 @@ VOID HwAdapter::DelayUsCallback(VOID *ctx, UINT32 microseconds)
 #endif
 }
 
-} /* namespace piano_buttons */
+} /* namespace buttons */

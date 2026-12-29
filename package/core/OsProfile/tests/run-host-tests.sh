@@ -23,7 +23,7 @@ echo "== OsProfile C11/C++20 header probes"
 #include "core/OsProfile/PacCompat.h"
 #include "core/OsProfile/OsAbiOffsets.h"
 _Static_assert(sizeof(UINT32) == 4, "UINT32");
-_Static_assert(OS_ABI_OFFSETS_VERIFIED == 0, "ABI slots are TODO sentinels");
+_Static_assert(OS_ABI_OFFSETS_VERIFIED == 1, "26C5035r KC ABI fixtures verified");
 _Static_assert(OS_ABI_DEV_PAGE_SIZE == 4096u, "4 KiB device/SMMU page size");
 _Static_assert(sizeof(KcAbiFixture) > 0, "KC ABI fixture struct");
 int os_profile_c11_probe(void)
@@ -36,7 +36,7 @@ PROBE
 #include "core/OsProfile/OsIdentity.h"
 #include "core/OsProfile/PacCompat.h"
 #include "core/OsProfile/OsAbiOffsets.h"
-static_assert(OS_ABI_OFFSETS_VERIFIED == 0, "ABI slots are TODO sentinels");
+static_assert(OS_ABI_OFFSETS_VERIFIED == 1, "26C5035r KC ABI fixtures verified");
 static_assert(sizeof(OsIdentity) >= 7 * sizeof(VOID *), "identity layout");
 PROBE
 echo "   ok headers compile as C11 and C++20"

@@ -17,8 +17,8 @@
  * Header-only freestanding C++20: zero heap, zero static constructors, zero float.
  */
 #pragma once
-#ifndef PIANO_THERMAL_POLICY_H
-#define PIANO_THERMAL_POLICY_H
+#ifndef THERMAL_POLICY_H
+#define THERMAL_POLICY_H
 
 #include "types.h"
 #include "ThermalDriver.h"
@@ -32,7 +32,7 @@
 #include "spmi/QcomSpmiV7.h"
 #include "scmi/QcomScmiPerf.h"
 
-namespace pianothermal {
+namespace thermal {
 
 /* ---- 1. SM8750 (Sun v2 / piano) TSENS v2 controller & zone map ------------------------- */
 
@@ -351,13 +351,13 @@ public:
         /* Stage 2..3: discover CPU SCMI OPP levels (zero LEVEL_SET in Stage 2). */
         if ((UINT32)stage_ >= (UINT32)DRV_STAGE_INIT && ops_->describeLevels != 0) {
             BOOL anyDomain = FALSE;
-            for (UINT32 d = 0u; d < PIANO_THERMAL_CPU_DOMAINS; ++d) {
+            for (UINT32 d = 0u; d < THERMAL_CPU_DOMAINS; ++d) {
                 UINT32 count = 0u;
                 if (ops_->describeLevels(ops_->ctx, d, cpuLevels_[d],
-                                         PIANO_THERMAL_MAX_OPP_LEVELS, &count) != FALSE &&
+                                         THERMAL_MAX_OPP_LEVELS, &count) != FALSE &&
                     count > 0u) {
-                    if (count > PIANO_THERMAL_MAX_OPP_LEVELS) {
-                        count = PIANO_THERMAL_MAX_OPP_LEVELS;
+                    if (count > THERMAL_MAX_OPP_LEVELS) {
+                        count = THERMAL_MAX_OPP_LEVELS;
                     }
                     sortAscending(cpuLevels_[d], count);
                     cpuLevelCount_[d] = count;
@@ -448,7 +448,7 @@ public:
         out->adcValidMask = mask;
 
         out->gpuCeilingKhz = gpuCeilingKhz_;
-        for (UINT32 d = 0u; d < PIANO_THERMAL_CPU_DOMAINS; ++d) {
+        for (UINT32 d = 0u; d < THERMAL_CPU_DOMAINS; ++d) {
             out->cpuLevelCount[d] = cpuLevelCount_[d];
             out->cpuLevelApplied[d] = cpuLevelApplied_[d];
             out->cpuTargetLevel[d] = cpuTargetLevel_[d];
@@ -645,7 +645,7 @@ private:
             return;
         }
         const UINT32 permille = cpuCeilingPermille(pressure_, profile_);
-        for (UINT32 d = 0u; d < PIANO_THERMAL_CPU_DOMAINS; ++d) {
+        for (UINT32 d = 0u; d < THERMAL_CPU_DOMAINS; ++d) {
             if (cpuLevelCount_[d] == 0u) {
                 continue;
             }
@@ -675,11 +675,11 @@ private:
     INT32             adcMc_[BOARD_ADC_CORE_THERM_COUNT];
     UINT64            adcLastValidUs_[BOARD_ADC_CORE_THERM_COUNT];
 
-    UINT32            cpuLevels_[PIANO_THERMAL_CPU_DOMAINS][PIANO_THERMAL_MAX_OPP_LEVELS];
-    UINT32            cpuLevelCount_[PIANO_THERMAL_CPU_DOMAINS];
-    BOOL              cpuLevelApplied_[PIANO_THERMAL_CPU_DOMAINS];
-    UINT32            cpuAppliedLevel_[PIANO_THERMAL_CPU_DOMAINS];
-    UINT32            cpuTargetLevel_[PIANO_THERMAL_CPU_DOMAINS];
+    UINT32            cpuLevels_[THERMAL_CPU_DOMAINS][THERMAL_MAX_OPP_LEVELS];
+    UINT32            cpuLevelCount_[THERMAL_CPU_DOMAINS];
+    BOOL              cpuLevelApplied_[THERMAL_CPU_DOMAINS];
+    UINT32            cpuAppliedLevel_[THERMAL_CPU_DOMAINS];
+    UINT32            cpuTargetLevel_[THERMAL_CPU_DOMAINS];
 
     DriverStage       stage_;
     ThermalPressure   socPressure_;
@@ -708,6 +708,6 @@ private:
     UINT64            lastPollUs_;
 };
 
-} /* namespace pianothermal */
+} /* namespace thermal */
 
-#endif /* PIANO_THERMAL_POLICY_H */
+#endif /* THERMAL_POLICY_H */
