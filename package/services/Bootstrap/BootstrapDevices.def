@@ -236,6 +236,102 @@ BOOTSTRAP_BOARD_NUB(
         { "firmware-adsp-dtb", "firmware/piano/adsp_dtb.mdt" }
     )
 )
+
+/* Stage 3 Batch 3 Wave 3B: Wifi (WCN7860 PCIe0, 16 windows max). */
+BOOTSTRAP_BOARD_NUB(
+    wifi,
+    "piano-wifi",
+    "xiaomi,piano-wifi",
+    QCOM_SOC_SPI_TO_INTID(140u),
+    16u,
+    BOOTSTRAP_NUB_WINDOWS(
+        { BOARD_PCIE0_PARF_BASE,       BOARD_PCIE0_PARF_SIZE },
+        { BOARD_PCIE0_PHY_BASE,        BOARD_PCIE0_PHY_SIZE },
+        { BOARD_PCIE0_DM_CORE_BASE,    BOARD_PCIE0_DM_CORE_SIZE },
+        { BOARD_PCIE0_ELBI_BASE,       BOARD_PCIE0_ELBI_SIZE },
+        { BOARD_PCIE0_IATU_BASE,       BOARD_PCIE0_IATU_SIZE },
+        { BOARD_PCIE0_CONF_BASE,       BOARD_PCIE0_CONF_SIZE },
+        { BOARD_PCIE0_MEM_BASE,        BOARD_PCIE0_MEM_SIZE },
+        { QCOM_SOC_GCC_BASE,           QCOM_SOC_GCC_SIZE },
+        { 0x0F204000ULL,               0x00004000u },
+        { QCOM_SOC_TLMM_BASE,          QCOM_SOC_TLMM_SIZE },
+        { QCOM_SOC_APPS_SMMU_BASE,     QCOM_SOC_APPS_SMMU_SIZE },
+        { QCOM_SOC_CMD_DB_BASE,        QCOM_SOC_CMD_DB_SIZE },
+        { QCOM_SOC_APPS_RSC_DRV2_BASE, QCOM_SOC_APPS_RSC_DRV_SIZE },
+        { QCOM_SOC_SPMI_CORE_BASE,     QCOM_SOC_SPMI_CORE_SIZE },
+        { QCOM_SOC_SPMI0_CNFG_BASE,    QCOM_SOC_SPMI_CNFG_SIZE },
+        { QCOM_SOC_SPMI_OBSRVR_BASE,   QCOM_SOC_SPMI_OBSRVR_SIZE }
+    ),
+    2u,
+    BOOTSTRAP_NUB_PROPS(
+        { "pci-id",        "17cb:110e" },
+        { "firmware-amss", "image/peach/amss20.bin" }
+    )
+)
+
+/* Stage 3 Batch 3 Wave 3B: Bluetooth (WCN7860 QUP2 SE6 / UART14, 11 windows). */
+BOOTSTRAP_BOARD_NUB(
+    bluetooth,
+    "piano-bluetooth",
+    "xiaomi,piano-bluetooth",
+    QCOM_SOC_SPI_TO_INTID(BOARD_BUS_SE14_4UART_GIC_SPI),
+    11u,
+    BOOTSTRAP_NUB_WINDOWS(
+        { BOARD_BUS_SE14_4UART_BASE,   BOARD_BUS_QUP_SE_SIZE },
+        { BOARD_BUS_QUP_WRAP2_BASE,    BOARD_BUS_QUP_WRAP_SIZE },
+        { QCOM_SOC_GCC_BASE,           QCOM_SOC_GCC_SIZE },
+        { QCOM_SOC_TLMM_BASE,          QCOM_SOC_TLMM_SIZE },
+        { QCOM_SOC_APPS_SMMU_BASE,     QCOM_SOC_APPS_SMMU_SIZE },
+        { QCOM_SOC_CMD_DB_BASE,        QCOM_SOC_CMD_DB_SIZE },
+        { QCOM_SOC_APPS_RSC_DRV2_BASE, QCOM_SOC_APPS_RSC_DRV_SIZE },
+        { QCOM_SOC_SPMI_CORE_BASE,     QCOM_SOC_SPMI_CORE_SIZE },
+        { QCOM_SOC_SPMI0_CNFG_BASE,    QCOM_SOC_SPMI_CNFG_SIZE },
+        { QCOM_SOC_SPMI_OBSRVR_BASE,   QCOM_SOC_SPMI_OBSRVR_SIZE },
+        { QCOM_SOC_SPMI_CHNLS_BASE,    QCOM_SOC_SPMI_CHNLS_SIZE }
+    ),
+    2u,
+    BOOTSTRAP_NUB_PROPS(
+        { "uart-se",       "qup2-se6-uart14" },
+        { "firmware-part", "bluetooth_a" }
+    )
+)
+
+/* Stage 3 Batch 3 Wave 3B: Audio (4x FS19xx Hub SE0 + VA macro + LPI TLMM). */
+BOOTSTRAP_BOARD_NUB(
+    audio,
+    "piano-audio",
+    "xiaomi,piano-audio",
+    0u,
+    4u,
+    BOOTSTRAP_NUB_WINDOWS(
+        { QCOM_SOC_TLMM_BASE,      QCOM_SOC_TLMM_SIZE },
+        { QCOM_SOC_APPS_SMMU_BASE, QCOM_SOC_APPS_SMMU_SIZE },
+        { 0x07660000ULL,           0x00002000u },
+        { 0x07760000ULL,           0x00020000u }
+    ),
+    2u,
+    BOOTSTRAP_NUB_PROPS(
+        { "amps",        "foursemi,fs19xx@34..37" },
+        { "preset-file", "firmware/piano/fs19xx.fsm" }
+    )
+)
+
+/* Stage 3 Batch 3 Wave 3B: Sensors (ADSP SSC FastRPC client, Apps SMMU). */
+BOOTSTRAP_BOARD_NUB(
+    sensors,
+    "piano-sensors",
+    "xiaomi,piano-sensors",
+    0u,
+    1u,
+    BOOTSTRAP_NUB_WINDOWS(
+        { QCOM_SOC_APPS_SMMU_BASE, QCOM_SOC_APPS_SMMU_SIZE }
+    ),
+    2u,
+    BOOTSTRAP_NUB_PROPS(
+        { "fastrpc-channel", "fastrpcglink-apps-dsp" },
+        { "pack-file",       "firmware/piano/sensors-pack.bin" }
+    )
+)
 #endif /* BOOTSTRAP_BOARD_NUB */
 
 #ifdef BOOTSTRAP_DT_PERSONALITY
@@ -256,7 +352,7 @@ BOOTSTRAP_DT_PERSONALITY("TouchService", "IOPlatformDevice",
 BOOTSTRAP_DT_PERSONALITY("TouchService", "IOPlatformDevice",
                      "novatek,nt36532e", "org.unixnu.piano.Touch", 1000u)
 
-/* Software BoardNub entries (indices 7..18). */
+/* Software BoardNub entries (indices 7..22). */
 BOOTSTRAP_DT_PERSONALITY("BacklightService", "BoardNub",
                      "xiaomi,piano-backlight", "org.unixnu.piano.Backlight", 1000u)
 BOOTSTRAP_DT_PERSONALITY("TouchService", "BoardNub",
@@ -281,4 +377,12 @@ BOOTSTRAP_DT_PERSONALITY("UsbService", "BoardNub",
                      "xiaomi,piano-usb", "org.unixnu.piano.Usb", 1000u)
 BOOTSTRAP_DT_PERSONALITY("AdspService", "BoardNub",
                      "xiaomi,piano-adsp", "org.unixnu.piano.Adsp", 1000u)
+BOOTSTRAP_DT_PERSONALITY("WifiService", "BoardNub",
+                         "xiaomi,piano-wifi", "org.unixnu.piano.Wifi", 1000u)
+BOOTSTRAP_DT_PERSONALITY("BluetoothService", "BoardNub",
+                         "xiaomi,piano-bluetooth", "org.unixnu.piano.Bluetooth", 1000u)
+BOOTSTRAP_DT_PERSONALITY("AudioService", "BoardNub",
+                         "xiaomi,piano-audio", "org.unixnu.piano.Audio", 1000u)
+BOOTSTRAP_DT_PERSONALITY("SensorsService", "BoardNub",
+                         "xiaomi,piano-sensors", "org.unixnu.piano.Sensors", 1000u)
 #endif /* BOOTSTRAP_DT_PERSONALITY */

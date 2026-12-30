@@ -68,9 +68,16 @@ extern "C" {
 #define BOARD_SMMU_SID_USB_AUDIO_QMI   ((UINT16)0x100Bu)
 #define BOARD_SMMU_SID_AUDIO_ION_A     ((UINT16)0x1001u)
 #define BOARD_SMMU_SID_AUDIO_ION_B     ((UINT16)0x1041u)
+#define BOARD_SMMU_MASK_AUDIO_ION_A    ((UINT16)0x0080u)
+#define BOARD_SMMU_MASK_AUDIO_ION_B    ((UINT16)0x0020u)
+#define BOARD_SMMU_SID_FASTRPC_SNS_A   ((UINT16)0x1003u)
+#define BOARD_SMMU_MASK_FASTRPC_SNS_A  ((UINT16)0x0080u)
+#define BOARD_SMMU_SID_FASTRPC_SNS_B   ((UINT16)0x1043u)
+#define BOARD_SMMU_MASK_FASTRPC_SNS_B  ((UINT16)0x0020u)
 #define BOARD_SMMU_SID_VIDC_CB_NS      ((UINT16)0x1940u)
 #define BOARD_SMMU_SID_VIDC_CB_NS_PXL  ((UINT16)0x1947u)
 #define BOARD_SMMU_SID_PCIE0_BASE      ((UINT16)0x1400u)
+#define BOARD_SMMU_SID_PCIE0_EP        ((UINT16)0x1401u)
 #define BOARD_SMMU_SID_IPA_A           ((UINT16)0x04A0u)
 #define BOARD_SMMU_SID_IPA_B           ((UINT16)0x04A1u)
 #define BOARD_SMMU_SID_IPA_C           ((UINT16)0x04A2u)
@@ -108,8 +115,8 @@ static inline BOOL boardSmmuStreamsOverlap(UINT16 sidA, UINT16 maskA, UINT16 sid
     return ((diff & care) == 0u) ? TRUE : FALSE;
 }
 
-/* ---- Apps SMMU (0x15000000): 22 streams ---- */
-#define BOARD_APPS_SMMU_STREAM_COUNT 22u
+/* ---- Apps SMMU (0x15000000): 25 streams ---- */
+#define BOARD_APPS_SMMU_STREAM_COUNT 25u
 
 BOARD_SMMU_CONSTEXPR BoardSmmuStream
     kBoardAppsSmmuStreams[BOARD_APPS_SMMU_STREAM_COUNT] = {
@@ -137,6 +144,11 @@ BOARD_SMMU_CONSTEXPR BoardSmmuStream
         { "cam_icp_a", "camera", BOARD_SMMU_SID_CAM_ICP_A, 0u },
         { "cam_icp_b", "camera", BOARD_SMMU_SID_CAM_ICP_B, 0u },
         { "cam_icp_c", "camera", BOARD_SMMU_SID_CAM_ICP_C, 0u },
+        { "pcie0_ep", "wifi", BOARD_SMMU_SID_PCIE0_EP, 0u },
+        { "fastrpc_sns_a", "sensors", BOARD_SMMU_SID_FASTRPC_SNS_A,
+          BOARD_SMMU_MASK_FASTRPC_SNS_A },
+        { "fastrpc_sns_b", "sensors", BOARD_SMMU_SID_FASTRPC_SNS_B,
+          BOARD_SMMU_MASK_FASTRPC_SNS_B },
     };
 
 /* ---- KGSL SMMU (0x03DA0000): 4 GPU streams ---- */

@@ -116,7 +116,7 @@ static void TestPlanASwitchFoundation(void)
     UINTN i;
 
     CHECK(FEATURE_SW_COUNT == 21);
-    CHECK(FEATURE_PARAM_COUNT == 14);
+    CHECK(FEATURE_PARAM_COUNT == 20);
     CHECK(ARRAY_SIZE(kExpectedStageSwitches) == (UINTN)FEATURE_SW_COUNT);
     CHECK(ARRAY_SIZE(kExpectedParamSwitches) == (UINTN)FEATURE_PARAM_COUNT);
 
@@ -364,6 +364,24 @@ static void TestPlanASwitchFoundation(void)
     CHECK(featureGetParam(FEATURE_PARAM_USB_MODE) == 0u);
     CHECK(featureGetParam(FEATURE_PARAM_USB_HANDOFF) == 0u);
     CHECK(featureGetParam(FEATURE_PARAM_ADSP_STOP) == 0u);
+    CHECK(bootArgsStoreInit("piano-wifi-gen=3 piano-bt-baud=115200 piano-audio-gain=192 "
+                            "piano-audio-ceiling=1 piano-audio-tone=1 piano-sensors-rate=100",
+                            "") != FALSE);
+    CHECK(featureGetParam(FEATURE_PARAM_WIFI_GEN) == 3u);
+    CHECK(featureGetParam(FEATURE_PARAM_BT_BAUD) == 115200u);
+    CHECK(featureGetParam(FEATURE_PARAM_AUDIO_GAIN) == 192u);
+    CHECK(featureGetParam(FEATURE_PARAM_AUDIO_CEILING) == 1u);
+    CHECK(featureGetParam(FEATURE_PARAM_AUDIO_TONE) == 1u);
+    CHECK(featureGetParam(FEATURE_PARAM_SENSORS_RATE) == 100u);
+    CHECK(bootArgsStoreInit("piano-wifi-gen=4 piano-bt-baud=9600 piano-audio-gain=193 "
+                            "piano-audio-ceiling=0 piano-audio-tone=2 piano-sensors-rate=101",
+                            "") != FALSE);
+    CHECK(featureGetParam(FEATURE_PARAM_WIFI_GEN) == 2u);
+    CHECK(featureGetParam(FEATURE_PARAM_BT_BAUD) == 3200000u);
+    CHECK(featureGetParam(FEATURE_PARAM_AUDIO_GAIN) == 160u);
+    CHECK(featureGetParam(FEATURE_PARAM_AUDIO_CEILING) == 20u);
+    CHECK(featureGetParam(FEATURE_PARAM_AUDIO_TONE) == 0u);
+    CHECK(featureGetParam(FEATURE_PARAM_SENSORS_RATE) == 10u);
 
     bootArgsStoreReset();
     CHECK(bootArgsStoreLine()[0] == '\0');
@@ -398,11 +416,37 @@ static void TestPrivilegeAndCrossDriver(void)
     CHECK(std::strcmp(CROSS_PFN_ADSP_PORT_EVENT, "piano-adsp-port-event") == 0);
     CHECK(std::strcmp(CROSS_PFN_USB_HANDOFF, "piano-usb-handoff") == 0);
     CHECK(std::strcmp(CROSS_PFN_USBC_SNAPSHOT, "piano-usbc-snapshot") == 0);
+    CHECK(std::strcmp(CROSS_PFN_NULLETH_STAND_DOWN, "PianoNullEthernetStandDown") == 0);
+    CHECK(std::strcmp(CROSS_PFN_ALS_LIGHT_TARGET, "piano-als-light-target") == 0);
+    CHECK(std::strcmp(CROSS_PFN_DISPLAY_ROTATION, "piano-display-rotation") == 0);
+    CHECK(std::strcmp(CROSS_PROP_SENSORS_LUX, "piano-sensors-lux") == 0);
+    CHECK(std::strcmp(CROSS_PROP_SENSORS_LIGHT_TARGET, "piano-sensors-light-target") == 0);
+    CHECK(std::strcmp(CROSS_PROP_SENSORS_EDGE, "piano-sensors-edge") == 0);
+    CHECK(std::strcmp(CROSS_PROP_SENSORS_SEQ, "piano-sensors-seq") == 0);
+    CHECK(std::strcmp(CROSS_PROP_WIFI_ASSOCIATED, "piano-wifi-associated") == 0);
+    CHECK(std::strcmp(CROSS_PROP_BT_READY, "piano-bt-ready") == 0);
+    CHECK(std::strcmp(CROSS_PROP_AUDIO_ACTIVE, "piano-audio-active") == 0);
 
     CHECK(ADSP_MAX_MESSAGE == 1056u && ADSP_MAX_CHANNELS == 6u);
     CHECK(QRTR_PORT_ANY == 0xFFFFFFFFu && QRTR_FIRST_CLIENT_PORT == 16u);
     CHECK(QRTR_MAX_PAYLOAD == 1024u && ADSP_HEALTH_CRASH_MAX == 80u);
     CHECK(ADSP_QUIET_SLEEP == BIT(0) && ADSP_QUIET_THERMAL == BIT(1));
+    CHECK(std::strcmp(ADSP_CH_AUDIO_GPR, "adsp_apps") == 0);
+    CHECK(std::strcmp(ADSP_CH_FASTRPC_SNS, "fastrpcglink-apps-dsp") == 0);
+    CHECK(ADSP_QRTR_SVC_SNS == 0x190u && ADSP_FASTRPC_PD_SENSORS == 2u);
+    CHECK(ADSP_DSP_MEM_SENSORS_BASE == ADSP_DSP_MEM_BASE);
+    CHECK(ADSP_DSP_MEM_SENSORS_BASE + ADSP_DSP_MEM_SENSORS_SIZE == ADSP_DSP_MEM_AUDIO_BASE);
+    CHECK(ADSP_DSP_MEM_AUDIO_BASE + ADSP_DSP_MEM_AUDIO_SIZE == ADSP_DSP_MEM_CDSP_BASE);
+    CHECK(ADSP_DSP_MEM_CDSP_BASE + ADSP_DSP_MEM_CDSP_SIZE ==
+          ADSP_DSP_MEM_BASE + ADSP_DSP_MEM_SIZE);
+    CHECK(adspDspRangeInSlice(ADSP_DSP_MEM_SENSORS_BASE, 0x1000ULL,
+                              ADSP_DSP_MEM_SENSORS_BASE, ADSP_DSP_MEM_SENSORS_SIZE) != FALSE);
+    CHECK(adspDspRangeInSlice(ADSP_DSP_MEM_SENSORS_BASE, ADSP_DSP_MEM_SENSORS_SIZE + 1ULL,
+                              ADSP_DSP_MEM_SENSORS_BASE, ADSP_DSP_MEM_SENSORS_SIZE) == FALSE);
+    CHECK(adspDspRangeInSlice(0xFFFFFFFFFFFFF000ULL, 0x2000ULL,
+                              ADSP_DSP_MEM_SENSORS_BASE, ADSP_DSP_MEM_SENSORS_SIZE) == FALSE);
+    CHECK(adspDspRangeInSlice(ADSP_DSP_MEM_AUDIO_BASE, 0ULL,
+                              ADSP_DSP_MEM_AUDIO_BASE, ADSP_DSP_MEM_AUDIO_SIZE) == FALSE);
     CHECK(USBC_ORIENT_UNKNOWN == 0 && USBC_ORIENT_NORMAL == 1 && USBC_ORIENT_REVERSE == 2);
     CHECK(USBC_ROLE_NONE == 0 && USBC_ROLE_DEVICE == 1 && USBC_ROLE_HOST == 2);
     CHECK(USBC_MUX_SAFE == 0 && USBC_MUX_USB_ONLY == 1 &&

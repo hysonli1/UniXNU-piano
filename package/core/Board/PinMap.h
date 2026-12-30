@@ -127,6 +127,24 @@ extern "C" {
 #define BOARD_PIN_SE3_I2C_SDA_GPIO      ((UINT32)44u)
 #define BOARD_PIN_SE3_I2C_SCL_GPIO      ((UINT32)45u)
 
+/* PCIe0 root complex control pins (WCN7860). */
+#define BOARD_PIN_PCIE0_PERST_GPIO      ((UINT32)102u)
+#define BOARD_PIN_PCIE0_WAKE_GPIO       ((UINT32)104u)
+
+/* Bluetooth QUP2 SE6 / UART14 4-wire pins. */
+#define BOARD_PIN_BT_UART_CTS_GPIO      ((UINT32)24u)
+#define BOARD_PIN_BT_UART_RTS_GPIO      ((UINT32)25u)
+#define BOARD_PIN_BT_UART_TX_GPIO       ((UINT32)26u)
+#define BOARD_PIN_BT_UART_RX_GPIO       ((UINT32)27u)
+
+/* Audio Hub I2C0 (4x FS19xx amps) and LPAIF Secondary TDM pins. */
+#define BOARD_PIN_HUB_I2C0_SDA_GPIO     ((UINT32)64u)
+#define BOARD_PIN_HUB_I2C0_SCL_GPIO     ((UINT32)65u)
+#define BOARD_PIN_TDM1_SCK_GPIO         ((UINT32)121u)
+#define BOARD_PIN_TDM1_DATA0_GPIO       ((UINT32)122u)
+#define BOARD_PIN_TDM1_WS_GPIO          ((UINT32)123u)
+#define BOARD_PIN_TDM1_DATA1_GPIO       ((UINT32)124u)
+
 /* ============================================================================================
  * 3. Pin Truth Table
  * ============================================================================================ */
@@ -139,7 +157,7 @@ typedef struct BoardPin {
     BOOL         shared; /* TRUE iff the same pad is intentionally listed for another function */
 } BoardPin;
 
-#define BOARD_PIN_COUNT 43u
+#define BOARD_PIN_COUNT 55u
 
 BOARD_PIN_CONSTEXPR BoardPin kBoardPins[BOARD_PIN_COUNT] = {
     /* Display (2 pins) */
@@ -212,6 +230,24 @@ BOARD_PIN_CONSTEXPR BoardPin kBoardPins[BOARD_PIN_COUNT] = {
     { "usb_orientation", "usb", 61u, "status", FALSE },
     { "se3_i2c_sda", "usb", 44u, "control", FALSE },
     { "se3_i2c_scl", "usb", 45u, "control", FALSE },
+
+    /* PCIe0 control (2 pins) */
+    { "pcie0_perst", "wifi", 102u, "reset", FALSE },
+    { "pcie0_wake", "wifi", 104u, "irq", FALSE },
+
+    /* Bluetooth QUP2 SE6 / UART14 (4 pins) */
+    { "bt_uart_cts", "bluetooth", 24u, "control", FALSE },
+    { "bt_uart_rts", "bluetooth", 25u, "control", FALSE },
+    { "bt_uart_tx", "bluetooth", 26u, "control", FALSE },
+    { "bt_uart_rx", "bluetooth", 27u, "control", FALSE },
+
+    /* Audio Hub I2C0 & Secondary TDM (6 pins) */
+    { "hub_i2c0_sda", "audio", 64u, "control", FALSE },
+    { "hub_i2c0_scl", "audio", 65u, "control", FALSE },
+    { "tdm1_sck", "audio", 121u, "control", FALSE },
+    { "tdm1_data0", "audio", 122u, "control", FALSE },
+    { "tdm1_ws", "audio", 123u, "control", FALSE },
+    { "tdm1_data1", "audio", 124u, "control", FALSE },
 };
 
 /* ============================================================================================

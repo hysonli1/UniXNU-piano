@@ -164,10 +164,18 @@ const PersonalityExpect kPersonalityExpect[] = {
       "org.unixnu.piano.Usb" },
     { "AdspService", "BoardNub", "xiaomi,piano-adsp",
       "org.unixnu.piano.Adsp" },
+    { "WifiService", "BoardNub", "xiaomi,piano-wifi",
+      "org.unixnu.piano.Wifi" },
+    { "BluetoothService", "BoardNub", "xiaomi,piano-bluetooth",
+      "org.unixnu.piano.Bluetooth" },
+    { "AudioService", "BoardNub", "xiaomi,piano-audio",
+      "org.unixnu.piano.Audio" },
+    { "SensorsService", "BoardNub", "xiaomi,piano-sensors",
+      "org.unixnu.piano.Sensors" },
 };
 
 constexpr UINT32 kExpectedPersonalityCount = (UINT32)ARRAY_SIZE(kPersonalityExpect);
-constexpr UINT32 kExpectedNubCount = 12u;
+constexpr UINT32 kExpectedNubCount = 16u;
 
 void TestPersonalities(void)
 {
@@ -407,6 +415,31 @@ void TestBoardNubs(void)
     CHECK(nubs[11].windows[5].base == QCOM_SOC_CMD_DB_BASE);
     CHECK(nubs[11].gicIntId == QCOM_SOC_IPCC_GIC_INTID);
     CHECK(nubs[11].propCount == 2u);
+    CHECK(std::strcmp(nubs[12].name, "piano-wifi") == 0);
+    CHECK(nubs[12].windowCount == 16u);
+    CHECK(nubs[12].windows[0].base == BOARD_PCIE0_PARF_BASE);
+    CHECK(nubs[12].windows[6].base == BOARD_PCIE0_MEM_BASE);
+    CHECK(nubs[12].windows[15].base == QCOM_SOC_SPMI_OBSRVR_BASE);
+    CHECK(nubs[12].gicIntId == QCOM_SOC_SPI_TO_INTID(140u));
+    CHECK(nubs[12].propCount == 2u);
+    CHECK(std::strcmp(nubs[13].name, "piano-bluetooth") == 0);
+    CHECK(nubs[13].windowCount == 11u);
+    CHECK(nubs[13].windows[0].base == BOARD_BUS_SE14_4UART_BASE);
+    CHECK(nubs[13].windows[1].base == BOARD_BUS_QUP_WRAP2_BASE);
+    CHECK(nubs[13].windows[10].base == QCOM_SOC_SPMI_CHNLS_BASE);
+    CHECK(nubs[13].gicIntId == QCOM_SOC_SPI_TO_INTID(BOARD_BUS_SE14_4UART_GIC_SPI));
+    CHECK(nubs[13].propCount == 2u);
+    CHECK(std::strcmp(nubs[14].name, "piano-audio") == 0);
+    CHECK(nubs[14].windowCount == 4u);
+    CHECK(nubs[14].windows[2].base == 0x07660000ULL);
+    CHECK(nubs[14].windows[3].base == 0x07760000ULL);
+    CHECK(nubs[14].gicIntId == 0u);
+    CHECK(nubs[14].propCount == 2u);
+    CHECK(std::strcmp(nubs[15].name, "piano-sensors") == 0);
+    CHECK(nubs[15].windowCount == 1u);
+    CHECK(nubs[15].windows[0].base == QCOM_SOC_APPS_SMMU_BASE);
+    CHECK(nubs[15].gicIntId == 0u);
+    CHECK(nubs[15].propCount == 2u);
 
     ResetAll();
     gIOCatalogue->mockReset();
@@ -425,7 +458,7 @@ void TestBoardNubs(void)
     CHECK(service->start(provider) == true);
     CHECK(service->mockChildCount() == kExpectedNubCount);
 
-    /* Ownership: parent release() frees all 12 attached BoardNub children cleanly. */
+    /* Ownership: parent release() frees all 16 attached BoardNub children cleanly. */
     service->release();
     provider->release();
     IORegistryEntry::mockClearPaths();

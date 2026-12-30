@@ -28,6 +28,23 @@ extern "C" {
 #define ADSP_QUIET_THERMAL        BIT(1)
 #define ADSP_CHARGER_PD_UP        ((UINT32)0x1FFFFFFFu)
 
+/* Client GLINK channel names, QRTR service IDs, and FastRPC protection domain. */
+#define ADSP_CH_AUDIO_GPR         "adsp_apps"
+#define ADSP_CH_FASTRPC_SNS       "fastrpcglink-apps-dsp"
+#define ADSP_QRTR_SVC_SNS         ((UINT32)0x190u) /* QMI Service 400 (SSC/QSH) */
+#define ADSP_FASTRPC_PD_SENSORS   ((UINT32)2u)
+
+/* Verified < 4 GiB pil-tail DSP DMA slices (0x9EE00000..0xA3400000, 70 MiB).
+ * Safe after OS4.0.5.0 DTBO fragment@59 relocated adsp to 0xB8200000+0x5780000. */
+#define ADSP_DSP_MEM_BASE         0x9EE00000ULL
+#define ADSP_DSP_MEM_SIZE         0x04600000ULL
+#define ADSP_DSP_MEM_SENSORS_BASE 0x9EE00000ULL
+#define ADSP_DSP_MEM_SENSORS_SIZE 0x00800000ULL /* 8 MiB FastRPC arena */
+#define ADSP_DSP_MEM_AUDIO_BASE   0x9F600000ULL
+#define ADSP_DSP_MEM_AUDIO_SIZE   0x00200000ULL /* 2 MiB AudioReach DMA slice */
+#define ADSP_DSP_MEM_CDSP_BASE    0x9F800000ULL
+#define ADSP_DSP_MEM_CDSP_SIZE    0x03C00000ULL /* 60 MiB CDSP RPC pool */
+
 typedef enum UsbcOrientation {
     USBC_ORIENT_UNKNOWN = 0,
     USBC_ORIENT_NORMAL  = 1,
@@ -108,6 +125,22 @@ static inline BOOL adspHealthIsUsable(const AdspHealthSnapshot *h)
         return (BOOL)0;
     }
     return (BOOL)1;
+}
+
+/* Overflow-safe containment check for a DSP DMA buffer within a pil-tail slice. */
+static inline BOOL adspDspRangeInSlice(UINT64 pa, UINT64 size,
+                                       UINT64 sliceBase, UINT64 sliceSize)
+{
+    if (size == 0ULL || sliceSize == 0ULL) {
+        return (BOOL)0;
+    }
+    if (pa < sliceBase) {
+        return (BOOL)0;
+    }
+    if ((pa - sliceBase) > sliceSize) {
+        return (BOOL)0;
+    }
+    return (size <= (sliceSize - (pa - sliceBase))) ? (BOOL)1 : (BOOL)0;
 }
 
 #ifdef __cplusplus

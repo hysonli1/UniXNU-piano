@@ -19,6 +19,13 @@ extern "C" {
 #define CROSS_PROP_THERMAL_STATE      "thermal-state"
 #define CROSS_PROP_TOUCH_ROTATION     "piano-touch-rotation"
 #define CROSS_PROP_SPEAKER_ROTATION   "piano-speaker-rotation"
+#define CROSS_PROP_SENSORS_LUX          "piano-sensors-lux"
+#define CROSS_PROP_SENSORS_LIGHT_TARGET "piano-sensors-light-target"
+#define CROSS_PROP_SENSORS_EDGE         "piano-sensors-edge"
+#define CROSS_PROP_SENSORS_SEQ          "piano-sensors-seq"
+#define CROSS_PROP_WIFI_ASSOCIATED      "piano-wifi-associated"
+#define CROSS_PROP_BT_READY             "piano-bt-ready"
+#define CROSS_PROP_AUDIO_ACTIVE         "piano-audio-active"
 
 /* Standard IOService::callPlatformFunction names. */
 #define CROSS_PFN_GPU_CEILING         "piano-gpu-ceiling"
@@ -30,6 +37,9 @@ extern "C" {
 #define CROSS_PFN_ADSP_PORT_EVENT     "piano-adsp-port-event"
 #define CROSS_PFN_USB_HANDOFF         "piano-usb-handoff"
 #define CROSS_PFN_USBC_SNAPSHOT       "piano-usbc-snapshot"
+#define CROSS_PFN_NULLETH_STAND_DOWN    "PianoNullEthernetStandDown"
+#define CROSS_PFN_ALS_LIGHT_TARGET      "piano-als-light-target"
+#define CROSS_PFN_DISPLAY_ROTATION      "piano-display-rotation"
 
 /* Multi-client min-wins ceiling arbiter (e.g. GPU max clock kHz). */
 #define CEILING_SLOTS               ((UINT32)8u)

@@ -44,4 +44,10 @@ FEATURE_PARAM_SWITCH(FEATURE_PARAM_KB_BL_TIMEOUT_S,    "piano-kb-bl-timeout",  3
 FEATURE_PARAM_SWITCH(FEATURE_PARAM_USB_MODE,           "piano-usb-mode",        0u,   0u,    2u)
 FEATURE_PARAM_SWITCH(FEATURE_PARAM_USB_HANDOFF,        "piano-usb-handoff",     0u,   0u,    1u)
 FEATURE_PARAM_SWITCH(FEATURE_PARAM_ADSP_STOP,          "piano-adsp-stop",       0u,   0u,   20u)
+FEATURE_PARAM_SWITCH(FEATURE_PARAM_WIFI_GEN,          "piano-wifi-gen",          2u,      1u,       3u)
+FEATURE_PARAM_SWITCH(FEATURE_PARAM_BT_BAUD,           "piano-bt-baud",     3200000u, 115200u, 3200000u)
+FEATURE_PARAM_SWITCH(FEATURE_PARAM_AUDIO_GAIN,        "piano-audio-gain",      160u,      0u,     192u)
+FEATURE_PARAM_SWITCH(FEATURE_PARAM_AUDIO_CEILING,     "piano-audio-ceiling",    20u,      1u,      60u)
+FEATURE_PARAM_SWITCH(FEATURE_PARAM_AUDIO_TONE,        "piano-audio-tone",        0u,      0u,       1u)
+FEATURE_PARAM_SWITCH(FEATURE_PARAM_SENSORS_RATE,      "piano-sensors-rate",     10u,      1u,     100u)
 #endif

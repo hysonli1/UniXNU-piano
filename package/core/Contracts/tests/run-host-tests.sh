@@ -31,9 +31,9 @@ echo "== Contracts C11/C++20 header probes"
 _Static_assert(DMA_CPU_PAGE_SIZE == 16384u, "16K CPU page");
 _Static_assert(DMA_DEV_PAGE_SIZE == 4096u, "4K DEV page");
 _Static_assert(FEATURE_SW_COUNT == 21, "21 stage switches from FeatureSwitches.def");
-_Static_assert(FEATURE_PARAM_COUNT == 14, "14 param switches from FeatureSwitches.def");
+_Static_assert(FEATURE_PARAM_COUNT == 20, "20 param switches from FeatureSwitches.def");
 _Static_assert(FEATURE_SW_UFS == 0 && FEATURE_SW_VIDEO == FEATURE_SW_COUNT - 1, "stage enum order");
-_Static_assert(FEATURE_PARAM_UFS_MODE == 0 && FEATURE_PARAM_ADSP_STOP == FEATURE_PARAM_COUNT - 1,
+_Static_assert(FEATURE_PARAM_UFS_MODE == 0 && FEATURE_PARAM_SENSORS_RATE == FEATURE_PARAM_COUNT - 1,
                "param enum order");
 _Static_assert(TELEMETRY_ID_MAX == 16u, "telemetry identity bound");
 _Static_assert(sizeof(TelemetrySnapshot) <= 192u, "telemetry slot budget");
@@ -54,7 +54,7 @@ PROBE
 #include "AdspContract.h"
 static_assert(DMA_DEV_PAGES_PER_CPU_PAGE == 4u, "hybrid ratio");
 static_assert(FEATURE_SW_COUNT == 21, "21 stage switches from FeatureSwitches.def");
-static_assert(FEATURE_PARAM_COUNT == 14, "14 param switches from FeatureSwitches.def");
+static_assert(FEATURE_PARAM_COUNT == 20, "20 param switches from FeatureSwitches.def");
 static_assert(TELEMETRY_ID_MAX == 16u, "telemetry identity bound");
 static_assert(sizeof(TelemetrySnapshot) <= 192u, "telemetry slot budget");
 static_assert(ADSP_CONTRACT_VERSION == 1u && ADSP_CHARGER_PD_UP == 0x1FFFFFFFu, "adsp contract");

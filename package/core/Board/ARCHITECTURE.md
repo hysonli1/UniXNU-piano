@@ -14,9 +14,9 @@
 | 文件 | 内容 |
 |---|---|
 | `BoardIdentity.h` | `piano`、`SM8750`、Sun v2、`Oryon 6E+2P` (E=6, P=2)、`Adreno 830`、12G+256G、3200×2136、面板 `p81_35_02_0b`/`p81_42_02_0a`、msm-id `0x26a`/`0x20000`、board-id `0x40008`/`0`、基线 `OS4.0.5.0.XPYCNXM`、目标 `macos-27.3-26C5035r`、`Mac17,11`、`T6050` |
-| `PinMap.h` | TLMM 几何 `0x0F000000`+16 MiB、GPIO CTRL `0x0F100000`+`n*0x1000`、216 GPIO；43 条命名引脚（含 USB 方向 GPIO61 与 SE3 I2C GPIO44/45）、9 个固件保留 GPIO（36–39/48–51/74）、共享检测（仅 gpio11/80 两对 hall/pogo 同时 `shared=TRUE`） |
+| `PinMap.h` | TLMM 几何 `0x0F000000`+16 MiB、GPIO CTRL `0x0F100000`+`n*0x1000`、216 GPIO；55 条命名引脚（含 USB 61/44/45、PCIe0 102/104、BT UART14 24..27、Audio Hub I2C0 64/65 与 TDM1 121..124）、9 个固件保留 GPIO（36–39/48–51/74）、共享检测（仅 gpio11/80 两对 hall/pogo 同时 `shared=TRUE`） |
 | `BusMap.h` | 3 个 QUPv3 wrapper（`0xAC0000`/`0x8C0000`/`0x9C0000`）、14 个活动 SE（16 KiB、GIC SPI `0x163..0x1D3`）、15 个 I2C 从设备、2 个 SPI 设备、10 个非 QUP 窗口（PCIe0 `0x1C00000` PARF/PHY/DBI/ELBI/iATU/conf/SM/mem + `swr_rx 0x6AD0000` + `swr_bt 0x6CA0000`） |
-| `SmmuMap.h` | Apps SMMU `0x15000000`+1 MiB，22 条流；独立 KGSL SMMU `0x03DA0000`+256 KiB，4 条 GPU 流；15-bit SID 掩码规则；`sde_unsec=0x800 mask 0x02`、`sde_sec=0x801` |
+| `SmmuMap.h` | Apps SMMU `0x15000000`+1 MiB，25 条流（含 `pcie0_ep=0x1401`、`fastrpc_sns_a=0x1003/0x80`、`fastrpc_sns_b=0x1043/0x20`）；独立 KGSL SMMU `0x03DA0000`+256 KiB，4 条 GPU 流；15-bit SID 掩码规则；`sde_unsec=0x800 mask 0x02`、`sde_sec=0x801` |
 | `PasMap.h` | 8 路 PAS carveout（mpss 4 disabled、spss 14、video 9、cvp 26、cdsp 18、soccp 51、adsp_dtb 36 @ `0x9ED80000+0x80000`、adsp 1 @ DTBO `0xB8200000+0x5780000`），含物理基址/大小/固件名 |
 | `PowerMap.h` | 17 个 SPMI0 PMIC SID（0..15 合法；同 SID 多 die 允许）、21 路 ADC5-Gen3（11 路核心热敏 + 10 路辅助；code 高 4 位即 SID）、6 个 RPMh 资源（`gfx.lvl`/`cx.lvl`/`mx.lvl`/`mmcx.lvl`/`MC4`/`SH5`）、39 条保留内存/12G 内存窗口 |
 | `BoardInit.{h,cpp}` | 4 条精简早期/延迟启动槽位（`hwmon`/`apps_smmu_adopt`/`ufs_storage`/`late_init`）与 `board_hwmon_init()`（遥测槽复位 + 身份） |
